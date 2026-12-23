@@ -1134,7 +1134,7 @@ $("wipe-save-btn").onclick=()=>{
 </script>
 </body>
 </html>
-<!-- === PASTE AT THE BOTTOM OF index.html (CLEAN FIREBASE REALTIME MULTIPLAYER) === -->
+<!-- === UNIFIED FIREBASE MULTIPLAYER + OWNER LOCK (PASTE BELOW </html>) === -->
 <style>
 .mp-room-bar{padding:10px 14px;background:#f8f9fa;border-bottom:1px solid #e3e5e8;display:flex;flex-direction:column;gap:6px}
 .mp-room-row{display:flex;gap:6px;align-items:center}
@@ -1143,14 +1143,22 @@ $("wipe-save-btn").onclick=()=>{
 .mp-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-right:5px}
 .mp-dot.live{background:#23a55a;box-shadow:0 0 6px #23a55a}
 .mp-peer-badge{font-size:.64rem;font-weight:800;text-transform:uppercase;padding:2px 5px;border-radius:5px;background:rgba(0,0,0,.08);color:#222;margin-left:5px}
+.owner-lock-btn{padding:3px 8px;border-radius:6px;border:1px solid #d4d4d4;background:#fff;font-size:.72rem;font-weight:700;color:#444;cursor:pointer}
+.owner-lock-btn.unlocked{background:#fff8db;border-color:#f5b800;color:#8a5a00}
 .visitor-banner-bar{background:#fff;border:1px solid #e0e0e0;border-radius:12px;padding:12px 16px;font-size:.86rem;color:#444;display:flex;align-items:center;justify-content:space-between}
 </style>
 
 <script>
 (()=>{
+  const SITE_OWNER_NAME = "huxagon";
+  // Put your private owner passphrase here (and in Firebase Rules):
+  const OWNER_SECRET_KEY = "YOUR_NEW_PRIVATE_KEY_HERE";
+  const OWNER_AUTH_KEY = "pc_verified_owner_token_v1";
+  const UID_KEY = "pc_firebase_uid_v1";
+
   const firebaseConfig = {
     apiKey: "AIzaSyAoYRFvdaT-H-iKfT4PYx7ApB7Y4rpUSis",
-        authDomain: "profile-customizer" + ".firebaseapp.com",
+    authDomain: "profile-customizer" + ".firebaseapp.com",
     databaseURL: "https://profile-customizer-default-rtdb" + ".firebaseio.com",
     projectId: "profile-customizer",
     storageBucket: "profile-customizer" + ".firebasestorage.app",
@@ -1158,36 +1166,60 @@ $("wipe-save-btn").onclick=()=>{
     appId: "1:942636479115:web:36e20ee75af702bde65a8e"
   };
 
-  function loadScript(src){
-    return new Promise((res,rej)=>{
-      const s=document.createElement("script");
-      s.src=src;s.onload=res;s.onerror=rej;
-      document.head.appendChild(s);
-    });
+  let myUid = localStorage.getItem(UID_KEY);
+  if (!myUid) {
+    myUid = "usr_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem(UID_KEY, myUid);
   }
 
-  const UID_KEY="pc_firebase_uid_v1";
-  let myUid=localStorage.getItem(UID_KEY);
-  if(!myUid){
-    myUid="usr_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
-    localStorage.setItem(UID_KEY,myUid);
-  }
+  const isVerifiedOwner = () => localStorage.getItem(OWNER_AUTH_KEY) === OWNER_SECRET_KEY;
 
-  const urlParams=new URLSearchParams(location.search);
-  let roomName=(urlParams.get("room")||"global-lobby").replace(/[^a-z0-9_-]/gi,"").slice(0,24)||"global-lobby";
+  const urlParams = new URLSearchParams(location.search);
+  let roomName = (urlParams.get("room") || "global-lobby").replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || "global-lobby";
 
-  let myOwnProfile=playerProfile;
-  let viewingUid=null;
-  const cloudProfiles=new Map();
-  const cloudImages=new Map();
-  const cloudLikes=new Map();
+  let myOwnProfile = playerProfile;
+  let viewingUid = null; // null = viewing your own profile
+  const roomProfiles = new Map(); // uid -> merged profile
+  const roomAvatars = new Map();  // uid -> Image
+  const roomLikes = new Map();    // uid -> { count, likedByMe }
 
-  const sideHdr=document.querySelector(".sidebar-header");
-  if(sideHdr){
-    sideHdr.insertAdjacentHTML("afterend",`
+  // 1. Add Owner Login button + Room Bar to Left Sidebar
+  const sideHdr = document.querySelector(".sidebar-header");
+  if (sideHdr) {
+    const lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.id = "owner-verify-btn";
+    lockBtn.className = "owner-lock-btn";
+    sideHdr.appendChild(lockBtn);
+
+    const syncLockBtn = () => {
+      const ok = isVerifiedOwner();
+      lockBtn.textContent = ok ? "👑 Owner" : "Owner Login";
+      lockBtn.classList.toggle("unlocked", ok);
+    };
+    lockBtn.onclick = () => {
+      if (isVerifiedOwner()) {
+        localStorage.removeItem(OWNER_AUTH_KEY);
+        syncLockBtn();
+        location.reload();
+        return;
+      }
+      const val = prompt("Enter your Owner Secret Key:");
+      if (val && val.trim() === OWNER_SECRET_KEY) {
+        localStorage.setItem(OWNER_AUTH_KEY, OWNER_SECRET_KEY);
+        syncLockBtn();
+        alert("Welcome back, huxagon!");
+        location.reload();
+      } else if (val !== null) {
+        alert("Incorrect Owner Key.");
+      }
+    };
+    syncLockBtn();
+
+    sideHdr.insertAdjacentHTML("afterend", `
       <div class="mp-room-bar">
         <div class="mp-status-line">
-          <span><span class="mp-dot" id="mp-conn-dot"></span><span id="mp-conn-text">Loading SDK...</span></span>
+          <span><span class="mp-dot" id="mp-conn-dot"></span><span id="mp-conn-text">Connecting...</span></span>
           <button type="button" id="mp-copy-invite" class="btn mini-reset-btn" style="padding:2px 7px;font-size:.72rem">Copy Invite</button>
         </div>
         <div class="mp-room-row">
@@ -1198,790 +1230,470 @@ $("wipe-save-btn").onclick=()=>{
     `);
   }
 
-  const leftCol=document.querySelector(".profile-two-col .profile-col:first-child");
-  const setSec=$("settings-section");
-  const visitorBar=document.createElement("div");
-  visitorBar.id="mp-visitor-bar";visitorBar.className="visitor-banner-bar hidden";
-  visitorBar.innerHTML=`<span id="mp-visitor-txt">Viewing player</span><button type="button" id="mp-back-to-me" class="btn mini-reset-btn">My Profile</button>`;
-  if(leftCol)leftCol.appendChild(visitorBar);
+  // Add Visitor Bar & Trust Button
+  const leftCol = document.querySelector(".profile-two-col .profile-col:first-child");
+  const visitorBar = document.createElement("div");
+  visitorBar.id = "mp-visitor-bar";
+  visitorBar.className = "visitor-banner-bar hidden";
+  visitorBar.innerHTML = `<span id="mp-visitor-txt">Viewing profile</span><button type="button" id="mp-back-to-me" class="btn mini-reset-btn">My Profile</button>`;
+  if (leftCol) leftCol.appendChild(visitorBar);
 
-  const topNavRight=document.querySelector(".top-nav-right");
-  const trustBtn=document.createElement("button");
-  trustBtn.type="button";trustBtn.id="mp-trust-btn";trustBtn.className="trust-action-btn hidden";
-  if(topNavRight)topNavRight.appendChild(trustBtn);
+  const topNavRight = document.querySelector(".top-nav-right");
+  const trustBtn = document.createElement("button");
+  trustBtn.type = "button";
+  trustBtn.id = "mp-trust-btn";
+  trustBtn.className = "trust-action-btn hidden";
+  if (topNavRight) topNavRight.appendChild(trustBtn);
 
-  let db=null;
-  const activeRefs=[];
-
-  function setStatus(live,txt){
-    $("mp-conn-dot")?.classList.toggle("live",live);
-    if($("mp-conn-text"))$("mp-conn-text").textContent=txt;
-  }
-
-  function sanitizeForCloud(prof){
-    if(!prof)return null;
-    const galPhotos=(prof.gal?.photos||[]).slice(0,25);
-    const song=prof.mus?.song&&prof.mus.song.src.length<2_000_000?prof.mus.song:null;
-    return {
-      ...prof,
-      uid:myUid,
-      mus:{...prof.mus,song},
-      gal:{...prof.gal,photos:galPhotos}
+  // Block non-owners from naming themselves "huxagon"
+  const origSaveName = $("save-name-btn")?.onclick;
+  if ($("save-name-btn")) {
+    $("save-name-btn").onclick = () => {
+      const typed = ($("new-username-input")?.value || "").trim().toLowerCase();
+      if (typed === SITE_OWNER_NAME.toLowerCase() && !isVerifiedOwner()) {
+        alert('The username "huxagon" is reserved for the site owner!');
+        return;
+      }
+      if (origSaveName) origSaveName();
     };
   }
 
-  function pushMyProfileToCloud(){
-    if(!db||!myOwnProfile)return;
-    const clean=sanitizeForCloud(myOwnProfile);
-    if(!clean)return;
-    db.ref(`rooms/${roomName}/profiles/${myUid}`).set(clean).catch(err=>console.warn("Cloud write error:",err));
+  let db = null;
+  let activeRefs = [];
+
+  function setStatus(live, text) {
+    $("mp-conn-dot")?.classList.toggle("live", live);
+    if ($("mp-conn-text")) $("mp-conn-text").textContent = text;
   }
 
-  function detachRoomListeners(){
-    activeRefs.forEach(([ref,ev,fn])=>ref.off(ev,fn));
-    activeRefs.length=0;
-  }
-
-  function connectToFirebaseRoom(newRoom){
-    roomName=(newRoom||"global-lobby").replace(/[^a-z0-9_-]/gi,"").slice(0,24)||"global-lobby";
-    $("mp-room-input").value=roomName;
-    detachRoomListeners();
-    cloudProfiles.clear();
-    cloudLikes.clear();
-
-    if(!db){
-      setStatus(false,"Database offline");
-      renderCloudSidebar();
-      return;
-    }
-
-    const connRef=db.ref(".info/connected");
-    const onConn=snap=>{
-      if(snap.val()===true){
-        setStatus(true,`Live: ${roomName}`);
-        const myPresRef=db.ref(`rooms/${roomName}/profiles/${myUid}/presence`);
-        myPresRef.onDisconnect().set("invisible");
-        if(myOwnProfile)pushMyProfileToCloud();
-      }else{
-        setStatus(false,"Connecting...");
+  function pushMyProfile() {
+    if (!db || !myOwnProfile) return;
+    const isHux = (myOwnProfile.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase();
+    const payload = {
+      ...myOwnProfile,
+      uid: myUid,
+      ownerKey: isHux && isVerifiedOwner() ? OWNER_SECRET_KEY : null,
+      mus: {
+        ...myOwnProfile.mus,
+        song: myOwnProfile.mus?.song && myOwnProfile.mus.song.src.length < 2_000_000 ? myOwnProfile.mus.song : null
+      },
+      gal: {
+        ...myOwnProfile.gal,
+        photos: (myOwnProfile.gal?.photos || []).slice(0, 25)
       }
     };
-    connRef.on("value",onConn);
-    activeRefs.push([connRef,"value",onConn]);
-
-    const profRef=db.ref(`rooms/${roomName}/profiles`);
-    const onProfVal=snap=>{
-      const data=snap.val()||{};
-      cloudProfiles.clear();
-      Object.entries(data).forEach(([uid,rawProf])=>{
-        if(!rawProf?.username)return;
-        const merged=mergeProfileData(rawProf);
-        merged.uid=uid;
-        cloudProfiles.set(uid,merged);
-
-        if(uid===myUid){
-          if(myOwnProfile&&Array.isArray(merged.fd?.posts)){
-            myOwnProfile.fd.posts=merged.fd.posts;
-            if(!viewingUid)renderFeed();
-          }
-        }else if(merged.avatarDataUrl&&cloudImages.get(uid)?.src!==merged.avatarDataUrl){
-          const im=new Image();
-          im.onload=()=>{cloudImages.set(uid,im);renderCloudSidebar();if(viewingUid===uid)syncViewMode()};
-          im.src=merged.avatarDataUrl;
-        }
-      });
-
-      renderCloudSidebar();
-      if(viewingUid&&cloudProfiles.has(viewingUid)){
-        playerProfile=cloudProfiles.get(viewingUid);
-        syncViewMode();
-      }
-    };
-    profRef.on("value",onProfVal);
-    activeRefs.push([profRef,"value",onProfVal]);
-
-    const likesRef=db.ref(`rooms/${roomName}/likes`);
-    const onLikesVal=snap=>{
-      const data=snap.val()||{};
-      cloudLikes.clear();
-      Object.entries(data).forEach(([targetUid,byMap])=>{
-        const voters=byMap&&typeof byMap==="object"?Object.keys(byMap):[];
-        cloudLikes.set(targetUid,{count:voters.length,likedByMe:voters.includes(myUid)});
-      });
-      syncLikeDisplay();
-    };
-    likesRef.on("value",onLikesVal);
-    activeRefs.push([likesRef,"value",onLikesVal]);
-
-    const chatRef=db.ref(`rooms/${roomName}/chat`).limitToLast(100);
-    const onChatVal=snap=>{
-      const data=snap.val()||{};
-      const arr=Object.entries(data)
-        .map(([k,v])=>({...v,fbKey:k,isOwner:v.senderUid===myUid}))
-        .sort((a,b)=>(a.ts||0)-(b.ts||0));
-      chatMessages=arr.slice(-100);
-      renderChat();
-    };
-    chatRef.on("value",onChatVal);
-    activeRefs.push([chatRef,"value",onChatVal]);
+    db.ref(`rooms/${roomName}/profiles/${myUid}`).set(payload).catch((e) => console.warn("Write blocked:", e));
   }
 
-  function renderCloudSidebar(){
-    if(!myOwnProfile&&playerProfile&&!viewingUid)myOwnProfile=playerProfile;
-    const list=$("profile-list");if(!list)return;
+  // Master Sidebar Renderer (runs after EVERY updateVisuals & Firebase update so nothing overwrites it!)
+  function renderUnifiedSidebar() {
+    if (!myOwnProfile && playerProfile && !viewingUid) myOwnProfile = playerProfile;
+    const list = $("profile-list");
+    if (!list) return;
 
-    const entries=[];
-    if(myOwnProfile)entries.push({uid:myUid,profile:myOwnProfile,isMe:true});
-    cloudProfiles.forEach((prof,uid)=>{
-      if(uid!==myUid)entries.push({uid,profile:prof,isMe:false});
+    const combined = new Map();
+    roomProfiles.forEach((p, uid) => combined.set(uid, p));
+    if (myOwnProfile) combined.set(myUid, myOwnProfile);
+
+    const entries = Array.from(combined.entries()).map(([uid, prof]) => ({
+      uid,
+      prof,
+      isMe: uid === myUid,
+      isSiteOwner: (prof.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase()
+    }));
+
+    // Sort: 1) Site Owner ("huxagon") pinned at top, 2) Current user ("YOU"), 3) Others
+    entries.sort((a, b) => {
+      if (a.isSiteOwner !== b.isSiteOwner) return a.isSiteOwner ? -1 : 1;
+      if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+      return a.prof.username.localeCompare(b.prof.username);
     });
 
-    const onlineCnt=entries.filter(e=>e.profile.presence!=="invisible").length;
-    $("sidebar-title").textContent=`Profiles (${entries.length})`;
-    $("online-count-pill").textContent=`${onlineCnt} Online`;
-    $("online-count-pill").style.backgroundColor=onlineCnt>0?"#e8f8ee":"#f2f3f5";
-    $("online-count-pill").style.color=onlineCnt>0?"#1a7f37":"#666";
+    const total = entries.length;
+    const online = entries.filter((e) => e.prof.presence !== "invisible").length;
 
-    if(entries.length===0){
-      list.innerHTML=`<li class="empty-state">Click + Create My Profile below to begin</li>`;
+    $("sidebar-title").textContent = `Profiles (${total})`;
+    $("online-count-pill").textContent = `${online} Online`;
+    $("online-count-pill").style.backgroundColor = online > 0 ? "#e8f8ee" : "#f2f3f5";
+    $("online-count-pill").style.color = online > 0 ? "#1a7f37" : "#666666";
+
+    if (total === 0) {
+      list.innerHTML = `<li class="empty-state">Click + Create My Profile below to begin</li>`;
       return;
     }
 
-    const q=($("sidebar-user-search")?.value||"").trim().toLowerCase();
-    list.innerHTML="";
+    const q = ($("sidebar-user-search")?.value || "").trim().toLowerCase();
+    list.innerHTML = "";
 
-    entries.forEach(ent=>{
-      const p=ent.profile,b=p.bn,nick=(p.nickname||"").trim(),[,,fcss]=getFont(b.font);
-      const li=document.createElement("li");
-      li.className="profile-row";
-      li.style.backgroundColor=b.bg;li.style.borderColor=b.brd;li.style.boxShadow=`2px 2px 0 ${b.brd}`;
-      if(q&&!p.username.toLowerCase().includes(q)&&!nick.toLowerCase().includes(q))li.classList.add("hidden");
+    entries.forEach((ent) => {
+      const p = ent.prof;
+      const b = p.bn;
+      const nick = (p.nickname || "").trim();
+      const [, , fcss] = getFont(b.font);
+      const canEdit = ent.isMe && (!ent.isSiteOwner || isVerifiedOwner());
 
-      li.innerHTML=`
+      const li = document.createElement("li");
+      li.className = "profile-row";
+      li.style.backgroundColor = b.bg;
+      li.style.borderColor = b.brd;
+      li.style.boxShadow = `2px 2px 0 ${b.brd}`;
+      if (q && !p.username.toLowerCase().includes(q) && !nick.toLowerCase().includes(q)) {
+        li.classList.add("hidden");
+      }
+
+      li.innerHTML = `
         <div class="profile-row-left">
           <div class="sidebar-avatar-wrap">
-            ${ent.isMe?`<canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas>`:""}
+            ${ent.isSiteOwner ? `<canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas>` : ""}
             <canvas class="av-cv" width="720" height="720" style="width:42px;height:42px"></canvas>
             <span class="status-dot"><canvas class="pres-cv" width="18" height="18" style="width:14px;height:14px"></canvas></span>
           </div>
           <div class="row-text-group">
-            <div class="row-username" style="color:${esc(b.ncol)};font-family:${fcss}">${esc(p.username)}${ent.isMe?`<span class="mp-peer-badge">YOU</span>`:""}</div>
-            <div class="row-aka ${nick?"":"hidden"}" style="color:${esc(b.nkcol)};font-family:${fcss}">${nick?`aka ${esc(nick)}`:""}</div>
+            <div class="row-username" style="color:${esc(b.ncol)};font-family:${fcss}">${esc(p.username)}${ent.isMe ? `<span class="mp-peer-badge">YOU</span>` : ""}</div>
+            <div class="row-aka ${nick ? "" : "hidden"}" style="color:${esc(b.nkcol)};font-family:${fcss}">${nick ? `aka ${esc(nick)}` : ""}</div>
           </div>
         </div>
-        ${ent.isMe?`<button type="button" class="edit-btn" title="Customize Your Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button>`:""}
+        ${canEdit ? `<button type="button" class="edit-btn" title="Customize Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button>` : ""}
       `;
 
-      if(ent.isMe){
-        drawCrown(li.querySelector(".owner-gem-crown-sidebar"));
-        drawPencil(li.querySelector(".pen-cv"));
-      }
-      renderAvatar(li.querySelector("canvas.av-cv"),ent.isMe?cachedAvatarImg:(cloudImages.get(ent.uid)||null),p.defaultEmoji,p.avatarShape);
-      drawPresence(li.querySelector("canvas.pres-cv"),p.presence,"#fff");
+      if (ent.isSiteOwner) drawCrown(li.querySelector(".owner-gem-crown-sidebar"));
+      if (canEdit) drawPencil(li.querySelector(".pen-cv"));
 
-      li.onclick=()=>{
-        if(ent.isMe){viewingUid=null;playerProfile=myOwnProfile}
-        else{viewingUid=ent.uid;playerProfile=cloudProfiles.get(ent.uid)}
+      const imgObj = ent.isMe ? cachedAvatarImg : (roomAvatars.get(ent.uid) || null);
+      renderAvatar(li.querySelector("canvas.av-cv"), imgObj, p.defaultEmoji, p.avatarShape);
+      drawPresence(li.querySelector("canvas.pres-cv"), p.presence, "#fff");
+
+      li.onclick = () => {
+        if (ent.isMe) {
+          viewingUid = null;
+          playerProfile = myOwnProfile;
+        } else {
+          viewingUid = ent.uid;
+          playerProfile = roomProfiles.get(ent.uid);
+        }
         openProfile();
       };
+
       list.appendChild(li);
     });
   }
 
-  function syncLikeDisplay(){
-    const targetUid=viewingUid||myUid;
-    const info=cloudLikes.get(targetUid)||{count:0,likedByMe:false};
-    $("profile-like-btn").classList.toggle("liked",info.likedByMe);
-    $("profile-like-count").textContent=String(info.count);
-    drawHeart($("profile-heart-canvas"),info.likedByMe);
-  }
+  function syncViewProtectionAndState() {
+    const isOther = Boolean(viewingUid);
+    const isHux = (playerProfile?.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase();
+    const lockAllEdits = isOther || (isHux && !isVerifiedOwner());
 
-  function syncViewMode(){
-    const isOther=Boolean(viewingUid);
-    setSec?.classList.toggle("hidden",isOther);
-    visitorBar?.classList.toggle("hidden",!isOther);
-    $("choose-song-btn")?.classList.toggle("hidden",isOther);
-    $("gal-upload-btn")?.classList.toggle("hidden",isOther||(playerProfile?.gal?.photos?.length||0)>=100);
-    document.querySelector(".owner-gem-crown-banner")?.classList.toggle("hidden",isOther);
-    syncLikeDisplay();
+    $("settings-section")?.classList.toggle("hidden", lockAllEdits);
+    visitorBar?.classList.toggle("hidden", !isOther);
+    $("choose-song-btn")?.classList.toggle("hidden", lockAllEdits);
+    $("gal-upload-btn")?.classList.toggle("hidden", lockAllEdits || (playerProfile?.gal?.photos?.length || 0) >= 100);
+    document.querySelectorAll(".gallery-del-btn, .trash-delete-btn").forEach((b) => {
+      if (lockAllEdits) b.remove();
+    });
 
-    if(isOther&&playerProfile){
-      $("mp-visitor-txt").textContent=`Viewing ${playerProfile.username}'s profile`;
+    // Crown on main showcase banner ONLY for Site Owner ("huxagon")
+    const bannerWrap = $("banner-avatar-wrap");
+    if (bannerWrap) {
+      let bc = bannerWrap.querySelector(".owner-gem-crown-banner");
+      if (isHux) {
+        if (!bc) {
+          bc = document.createElement("canvas");
+          bc.className = "owner-gem-crown-banner";
+          bc.width = 44;
+          bc.height = 32;
+          bannerWrap.appendChild(bc);
+          drawCrown(bc);
+        }
+        bc.classList.remove("hidden");
+      } else if (bc) {
+        bc.classList.add("hidden");
+      }
+    }
+
+    // Likes UI
+    const targetUid = viewingUid || myUid;
+    const lk = roomLikes.get(targetUid) || { count: 0, likedByMe: false };
+    $("profile-like-btn")?.classList.toggle("liked", lk.likedByMe);
+    if ($("profile-like-count")) $("profile-like-count").textContent = String(lk.count);
+    drawHeart($("profile-heart-canvas"), lk.likedByMe);
+
+    // Visitor Bar & Trust Button
+    if (isOther && playerProfile) {
+      $("mp-visitor-txt").textContent = `Viewing ${playerProfile.username}'s profile`;
       trustBtn.classList.remove("hidden");
-      const trusted=(myOwnProfile?.trusted||[]).includes(viewingUid);
-      trustBtn.textContent=trusted?"Distrust User":"Trust User";
-      trustBtn.classList.toggle("is-trusted",trusted);
+      const trusted = (myOwnProfile?.trusted || []).includes(viewingUid);
+      trustBtn.textContent = trusted ? "Distrust User" : "Trust User";
+      trustBtn.classList.toggle("is-trusted", trusted);
 
-      const perm=playerProfile.fd?.perm||"anyone";
-      const allowed=perm==="anyone"||(perm==="trusted"&&(playerProfile.trusted||[]).includes(myUid));
-      $("feed-composer-wrap")?.classList.toggle("hidden",!allowed);
-      $("feed-locked-notice")?.classList.toggle("hidden",allowed);
-    }else{
+      const perm = playerProfile.fd?.perm || "anyone";
+      const allowed = perm === "anyone" || (perm === "trusted" && (playerProfile.trusted || []).includes(myUid));
+      $("feed-composer-wrap")?.classList.toggle("hidden", !allowed);
+      $("feed-locked-notice")?.classList.toggle("hidden", allowed);
+    } else {
       trustBtn.classList.add("hidden");
     }
   }
 
-  window.buildSidebar=renderCloudSidebar;
+  // Hook into Core Functions so Unified Sidebar & Protection ALWAYS win
+  window.buildSidebar = renderUnifiedSidebar;
 
-  window.syncAvatars=function(){
-    if(!playerProfile)return;
-    renderAvatar($("full-avatar-canvas"),viewingUid?(cloudImages.get(viewingUid)||null):cachedAvatarImg,playerProfile.defaultEmoji,playerProfile.avatarShape);
-    renderCloudSidebar();
+  window.syncAvatars = function () {
+    if (!playerProfile) return;
+    const imgObj = viewingUid ? (roomAvatars.get(viewingUid) || null) : cachedAvatarImg;
+    renderAvatar($("full-avatar-canvas"), imgObj, playerProfile.defaultEmoji, playerProfile.avatarShape);
+    renderUnifiedSidebar();
   };
-
-  const origUpd=window.updateVisuals;
-  window.updateVisuals=function(){
-    origUpd();
-    renderCloudSidebar();
-    syncViewMode();
-  };
-
-  const origOpen=window.openProfile;
-  window.openProfile=function(){
-    origOpen();
-    syncViewMode();
-  };
-
-  const origSave=window.saveAll;
-  window.saveAll=function(now=false){
-    if(!viewingUid){
-      myOwnProfile=playerProfile;
-      origSave(now);
-      if(now)pushMyProfileToCloud();
-    }
-  };
-
-  $("profile-like-btn").onclick=()=>{
-    if(!playerProfile||!db)return;
-    const targetUid=viewingUid||myUid;
-    const info=cloudLikes.get(targetUid)||{count:0,likedByMe:false};
-    const likeRef=db.ref(`rooms/${roomName}/likes/${targetUid}/${myUid}`);
-    if(info.likedByMe)likeRef.remove();
-    else likeRef.set(true);
-  };
-
-  trustBtn.onclick=()=>{
-    if(!viewingUid||!myOwnProfile)return;
-    myOwnProfile.trusted=myOwnProfile.trusted||[];
-    if(myOwnProfile.trusted.includes(viewingUid)){
-      myOwnProfile.trusted=myOwnProfile.trusted.filter(x=>x!==viewingUid);
-    }else{
-      myOwnProfile.trusted.push(viewingUid);
-    }
-    origSave(true);
-    pushMyProfileToCloud();
-    syncViewMode();
-  };
-
-  const ownerFeedPost=$("feed-post-btn").onclick;
-  function submitCloudFeedPost(){
-    if(!viewingUid){
-      ownerFeedPost();
-      pushMyProfileToCloud();
-      return;
-    }
-    if(!myOwnProfile||!db)return;
-    const txt=$("feed-message-input").value.trim();
-    if(!txt)return;
-
-    const postObj={
-      id:`p_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
-      isOwner:false,
-      senderUid:myUid,
-      username:myOwnProfile.username,
-      nickname:myOwnProfile.nickname||"",
-      font:myOwnProfile.bn.font,
-      message:txt
-    };
-
-    const currentPosts=Array.isArray(playerProfile.fd?.posts)?[...playerProfile.fd.posts]:[];
-    currentPosts.unshift(postObj);
-    $("feed-message-input").value="";
-    db.ref(`rooms/${roomName}/profiles/${viewingUid}/fd/posts`).set(currentPosts);
-  }
-  $("feed-post-btn").onclick=submitCloudFeedPost;
-  $("feed-message-input").onkeydown=e=>{if(e.key==="Enter")submitCloudFeedPost()};
-
-  $("room-chat-send").onclick=()=>{
-    if(!myOwnProfile||!db)return;
-    const txt=$("room-chat-input").value.trim();
-    if(!txt)return;
-    $("room-chat-input").value="";
-    db.ref(`rooms/${roomName}/chat`).push({
-      senderUid:myUid,
-      name:myOwnProfile.username,
-      color:myOwnProfile.bn.ncol,
-      font:myOwnProfile.bn.font,
-      text:txt,
-      imageUrl:"",
-      ts:Date.now()
-    });
-  };
-
-  $("in-chat-img-file").onchange=async e=>{
-    const f=e.target.files[0];
-    if(!f||!myOwnProfile||!db)return;
-    const url=await compressFile(f,480,0.75);
-    const txt=$("room-chat-input").value.trim();
-    $("room-chat-input").value="";
-    db.ref(`rooms/${roomName}/chat`).push({
-      senderUid:myUid,
-      name:myOwnProfile.username,
-      color:myOwnProfile.bn.ncol,
-      font:myOwnProfile.bn.font,
-      text:txt,
-      imageUrl:url,
-      ts:Date.now()
-    });
-  };
-
-  const origRenderChat=window.renderChat;
-  window.renderChat=function(){
-    origRenderChat();
-    const lis=$("room-chat-messages")?.querySelectorAll(".chat-msg-line")||[];
-    const recent=chatMessages.slice(-100);
-    lis.forEach((li,idx)=>{
-      const m=recent[idx];
-      const link=li.querySelector(".chat-user-link");
-      if(link&&m?.senderUid){
-        link.onclick=()=>{
-          if(m.senderUid===myUid&&myOwnProfile){
-            viewingUid=null;playerProfile=myOwnProfile;openProfile();
-          }else if(cloudProfiles.has(m.senderUid)){
-            viewingUid=m.senderUid;playerProfile=cloudProfiles.get(m.senderUid);openProfile();
-          }
-        };
-      }
-    });
-  };
-
-  $("mp-back-to-me").onclick=()=>{
-    if(!myOwnProfile)return;
-    viewingUid=null;playerProfile=myOwnProfile;openProfile();
-  };
-
-  $("mp-join-btn").onclick=()=>connectToFirebaseRoom($("mp-room-input").value);
-  $("mp-room-input").onkeydown=e=>{if(e.key==="Enter")connectToFirebaseRoom($("mp-room-input").value)};
-
-  $("mp-copy-invite").onclick=async()=>{
-    const shareUrl=new URL(location.href);
-    shareUrl.searchParams.set("room",roomName);
-    try{await navigator.clipboard.writeText(shareUrl.toString())}catch(e){}
-    const btn=$("mp-copy-invite");
-    btn.textContent="Copied!";
-    setTimeout(()=>btn.textContent="Copy Invite",1800);
-  };
-
-  // Load full Firebase compat SDK scripts sequentially, then connect!
-  (async()=>{
-    try{
-      const fbBase = "https://www.gstatic" + ".com/firebasejs/10.14.1/";
-      await loadScript(fbBase + "firebase-app-compat.js");
-      await loadScript(fbBase + "firebase-database-compat.js");
-      if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
-      db=firebase.database();
-      if(playerProfile&&!viewingUid)myOwnProfile=playerProfile;
-      connectToFirebaseRoom(roomName);
-    }catch(err){
-      console.error("Failed to load Firebase SDK:",err);
-      setStatus(false,"Database offline");
-    }
-  })();
-})();
-</script>
-<!-- === PASTE AT THE BOTTOM OF index.html (ROOT-LEVEL FONT FILES) === -->
-<style>
-@font-face{font-family:'F_AmaticSC';src:url('AmaticSC-Regular.ttf')}
-@font-face{font-family:'F_Annie';src:url('AnnieUseYourTelescope-Regular.ttf')}
-@font-face{font-family:'F_Balsamiq';src:url('BalsamiqSans-Regular.ttf')}
-@font-face{font-family:'F_Bytesized';src:url('Bytesized-Regular.ttf')}
-@font-face{font-family:'F_Caveat';src:url('Caveat-VariableFont_wght.ttf')}
-@font-face{font-family:'F_ComicNeue';src:url('ComicNeue-Regular.ttf')}
-@font-face{font-family:'F_Fredoka';src:url('Fredoka-VariableFont_wdth,wght.ttf')}
-@font-face{font-family:'F_GoogleSans';src:url('GoogleSans-VariableFont_GRAD,opsz,wght.ttf')}
-@font-face{font-family:'F_IndieFlower';src:url('IndieFlower-Regular.ttf')}
-@font-face{font-family:'F_Josefin';src:url('JosefinSans-VariableFont_wght.ttf')}
-@font-face{font-family:'F_Jost';src:url('Jost-VariableFont_wght.ttf')}
-@font-face{font-family:'F_Merriweather';src:url('Merriweather-VariableFont_opsz,wdth,wght.ttf')}
-@font-face{font-family:'F_Montserrat';src:url('Montserrat-VariableFont_wght.ttf')}
-@font-face{font-family:'F_NixieOne';src:url('NixieOne-Regular.ttf')}
-@font-face{font-family:'F_NotoSans';src:url('NotoSans-Regular.ttf')}
-@font-face{font-family:'F_Nunito';src:url('Nunito-VariableFont_wght.ttf')}
-@font-face{font-family:'F_Orbitron';src:url('Orbitron-VariableFont_wght.ttf')}
-@font-face{font-family:'F_OSPixel';src:url('OSPixelSans.ttf')}
-@font-face{font-family:'F_Overpass';src:url('Overpass-VariableFont_wght.ttf')}
-@font-face{font-family:'F_PatrickHand';src:url('PatrickHand-Regular.ttf')}
-@font-face{font-family:'F_Marker';src:url('PermanentMarker-Regular.ttf')}
-@font-face{font-family:'F_PTSans';src:url('PTSans-Regular.ttf')}
-@font-face{font-family:'F_Quicksand';src:url('Quicksand-VariableFont_wght.ttf')}
-@font-face{font-family:'F_Rajdhani';src:url('Rajdhani-Regular.ttf')}
-@font-face{font-family:'F_Roboto';src:url('Roboto-VariableFont_wdth,wght.ttf')}
-@font-face{font-family:'F_SueEllen';src:url('SueEllenFrancisco-Regular.ttf')}
-@font-face{font-family:'F_Ubuntu';src:url('Ubuntu-Regular.ttf')}
-</style>
-<!-- === PASTE AT THE BOTTOM OF index.html (PIN SITE OWNER AT TOP + OWNER-ONLY CROWN) === -->
-<script>
-(() => {
-  const SITE_OWNER_USERNAME = "huxagon";
-
-  function isSiteOwner(prof) {
-    if (!prof) return false;
-    return (prof.username || "").trim().toLowerCase() === SITE_OWNER_USERNAME.toLowerCase();
-  }
-
-  // 1. Re-sort sidebar so the Site Owner ("huxagon") is ALWAYS pinned at #1
-  //    and ONLY the Site Owner receives the tilted yellow gem crown
-  const listEl = $("profile-list");
-  if (listEl) {
-    const pinOwnerObserver = new MutationObserver(() => {
-      const rows = Array.from(listEl.querySelectorAll(".profile-row"));
-      if (!rows.length) return;
-
-      rows.forEach((row) => {
-        const nameText = (row.querySelector(".row-username")?.textContent || "")
-          .replace(/YOU$/i, "")
-          .trim()
-          .toLowerCase();
-        const ownerRow = nameText === SITE_OWNER_USERNAME.toLowerCase();
-        const avWrap = row.querySelector(".sidebar-avatar-wrap");
-
-        if (ownerRow) {
-          // Pin Site Owner to the very top of the list
-          if (listEl.firstElementChild !== row) {
-            listEl.insertBefore(row, listEl.firstElementChild);
-          }
-          // Ensure Site Owner always has the tilted gem crown
-          if (avWrap && !avWrap.querySelector(".owner-gem-crown-sidebar")) {
-            const sc = document.createElement("canvas");
-            sc.className = "owner-gem-crown-sidebar";
-            sc.width = 28;
-            sc.height = 20;
-            avWrap.appendChild(sc);
-            drawCrown(sc);
-          }
-        } else {
-          // Remove crown from non-owner visitors
-          avWrap?.querySelector(".owner-gem-crown-sidebar")?.remove();
-        }
-      });
-    });
-
-    pinOwnerObserver.observe(listEl, { childList: true });
-  }
-
-  // 2. Also ensure the Main Banner Crown ONLY appears on the Site Owner's profile
-  function syncBannerOwnerCrown() {
-    const bannerWrap = $("banner-avatar-wrap");
-    if (!bannerWrap) return;
-    let bc = bannerWrap.querySelector(".owner-gem-crown-banner");
-    if (isSiteOwner(playerProfile)) {
-      if (!bc) {
-        bc = document.createElement("canvas");
-        bc.className = "owner-gem-crown-banner";
-        bc.width = 44;
-        bc.height = 32;
-        bannerWrap.appendChild(bc);
-        drawCrown(bc);
-      }
-      bc.classList.remove("hidden");
-    } else if (bc) {
-      bc.classList.add("hidden");
-    }
-  }
 
   const origUpd = window.updateVisuals;
   window.updateVisuals = function () {
     origUpd();
-    syncBannerOwnerCrown();
+    renderUnifiedSidebar();
+    syncViewProtectionAndState();
   };
 
   const origOpen = window.openProfile;
   window.openProfile = function () {
     origOpen();
-    syncBannerOwnerCrown();
+    syncViewProtectionAndState();
   };
 
-  syncBannerOwnerCrown();
-})();
-</script>
-<!-- === PASTE AT THE BOTTOM OF index.html (OWNER LOCK + SECRET KEY RECOGNITION) === -->
-<style>
-.owner-lock-btn{padding:3px 8px;border-radius:6px;border:1px solid #d4d4d4;background:#fff;font-size:.72rem;font-weight:700;color:#444;cursor:pointer}
-.owner-lock-btn.unlocked{background:#fff8db;border-color:#f5b800;color:#8a5a00}
-</style>
-
-<script>
-(()=>{
-  const SITE_OWNER_NAME = "huxagon";
-  // CHANGE THIS TO YOUR OWN SECRET PASSPHRASE (keep it private!):
-  const OWNER_SECRET_KEY = "r41nb0wc4t 133185";
-  const OWNER_AUTH_STORAGE = "pc_verified_owner_token_v1";
-
-  function amIVerifiedOwner() {
-    return localStorage.getItem(OWNER_AUTH_STORAGE) === OWNER_SECRET_KEY;
-  }
-
-  // 1. Add a discreet "Owner Unlock" / "Owner Verified" button to the sidebar header
-  const sideHdr = document.querySelector(".sidebar-header");
-  if (sideHdr) {
-    const lockBtn = document.createElement("button");
-    lockBtn.type = "button";
-    lockBtn.id = "owner-verify-btn";
-    lockBtn.className = "owner-lock-btn";
-    sideHdr.appendChild(lockBtn);
-
-    function syncLockBtn() {
-      const ok = amIVerifiedOwner();
-      lockBtn.textContent = ok ? "👑 Owner" : "Owner Login";
-      lockBtn.classList.toggle("unlocked", ok);
-      lockBtn.title = ok ? "Verified site owner (click to lock)" : "Verify site owner key";
+  const origSave = window.saveAll;
+  window.saveAll = function (now = false) {
+    if (!viewingUid) {
+      myOwnProfile = playerProfile;
+      origSave(now);
+      if (now) pushMyProfile();
     }
+  };
 
-    lockBtn.onclick = () => {
-      if (amIVerifiedOwner()) {
-        localStorage.removeItem(OWNER_AUTH_STORAGE);
-        syncLockBtn();
-        location.reload();
-        return;
-      }
-      const entered = prompt("Enter your Owner Secret Key:");
-      if (entered === null) return;
-      if (entered.trim() === OWNER_SECRET_KEY) {
-        localStorage.setItem(OWNER_AUTH_STORAGE, OWNER_SECRET_KEY);
-        syncLockBtn();
-        alert("Welcome back, huxagon! Owner access unlocked on this browser.");
-        location.reload();
-      } else {
-        alert("Incorrect Owner Key.");
-      }
+  // Interactive Controls (Likes, Trust, Feed, Chat)
+  $("profile-like-btn").onclick = () => {
+    if (!playerProfile || !db) return;
+    const targetUid = viewingUid || myUid;
+    const lk = roomLikes.get(targetUid) || { count: 0, likedByMe: false };
+    const ref = db.ref(`rooms/${roomName}/likes/${targetUid}/${myUid}`);
+    if (lk.likedByMe) ref.remove();
+    else ref.set(true);
+  };
+
+  trustBtn.onclick = () => {
+    if (!viewingUid || !myOwnProfile) return;
+    myOwnProfile.trusted = myOwnProfile.trusted || [];
+    if (myOwnProfile.trusted.includes(viewingUid)) {
+      myOwnProfile.trusted = myOwnProfile.trusted.filter((x) => x !== viewingUid);
+    } else {
+      myOwnProfile.trusted.push(viewingUid);
+    }
+    origSave(true);
+    pushMyProfile();
+    syncViewProtectionAndState();
+  };
+
+  const ownerPostFn = $("feed-post-btn").onclick;
+  function sendFeedPost() {
+    if (!viewingUid) {
+      ownerPostFn();
+      pushMyProfile();
+      return;
+    }
+    if (!myOwnProfile || !db) return;
+    const txt = $("feed-message-input").value.trim();
+    if (!txt) return;
+    const postObj = {
+      id: `p_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      isOwner: false,
+      senderUid: myUid,
+      username: myOwnProfile.username,
+      nickname: myOwnProfile.nickname || "",
+      font: myOwnProfile.bn.font,
+      message: txt
     };
-
-    syncLockBtn();
+    const posts = Array.isArray(playerProfile.fd?.posts) ? [...playerProfile.fd.posts] : [];
+    posts.unshift(postObj);
+    $("feed-message-input").value = "";
+    db.ref(`rooms/${roomName}/profiles/${viewingUid}/fd/posts`).set(posts);
   }
+  $("feed-post-btn").onclick = sendFeedPost;
+  $("feed-message-input").onkeydown = (e) => { if (e.key === "Enter") sendFeedPost(); };
 
-  // 2. Prevent anyone who is NOT verified from naming their profile "huxagon"
-  const oldSaveName = $("save-name-btn")?.onclick;
-  if ($("save-name-btn")) {
-    $("save-name-btn").onclick = () => {
-      const typed = ($("new-username-input")?.value || "").trim().toLowerCase();
-      if (typed === SITE_OWNER_NAME.toLowerCase() && !amIVerifiedOwner()) {
-        alert('The username "huxagon" is reserved for the site owner!');
-        return;
-      }
-      if (oldSaveName) oldSaveName();
-    };
-  }
-
-  // Also block importing a Save Code or JSON backup with "huxagon" unless verified
-  const oldApplyCode = $("apply-save-code-btn")?.onclick;
-  if ($("apply-save-code-btn")) {
-    $("apply-save-code-btn").onclick = () => {
-      try {
-        const raw = $("profile-code-box").value.trim().replace(/^PCS2_/, "");
-        const parsed = JSON.parse(atob(raw));
-        if ((parsed?.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase() && !amIVerifiedOwner()) {
-          $("code-status-msg").classList.add("err");
-          $("code-status-msg").textContent = 'The username "huxagon" is reserved for the site owner.';
-          return;
-        }
-      } catch (e) {}
-      if (oldApplyCode) oldApplyCode();
-    };
-  }
-
-  // 3. Enforce strict Read-Only Lock whenever a non-verified visitor views "huxagon"
-  function enforceOwnerProtection() {
-    if (!playerProfile) return;
-    const isHuxagon = (playerProfile.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase();
-
-    if (isHuxagon && !amIVerifiedOwner()) {
-      // Force hide all editing controls, modals, song uploader, gallery uploader, and delete buttons
-      $("settings-section")?.classList.add("hidden");
-      $("choose-song-btn")?.classList.add("hidden");
-      $("gal-upload-btn")?.classList.add("hidden");
-      document.querySelectorAll(".gallery-del-btn, .trash-delete-btn").forEach((b) => b.remove());
-    } else if (isHuxagon && amIVerifiedOwner()) {
-      // Attach ownerProof token when pushing your profile to Firebase so database rules recognize you
-      playerProfile.ownerKey = OWNER_SECRET_KEY;
-    }
-  }
-
-  const prevUpd = window.updateVisuals;
-  window.updateVisuals = function () {
-    prevUpd();
-    enforceOwnerProtection();
-  };
-
-  const prevOpen = window.openProfile;
-  window.openProfile = function () {
-    prevOpen();
-    enforceOwnerProtection();
-  };
-
-  const prevFeed = window.renderFeed;
-  window.renderFeed = function () {
-    prevFeed();
-    enforceOwnerProtection();
-  };
-
-  enforceOwnerProtection();
-})();
-</script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX MULTI-USER SIDEBAR DISPLAY) === -->
-<script>
-(()=>{
-  const SITE_OWNER = "huxagon";
-  const OWNER_KEY_STORAGE = "pc_verified_owner_token_v1";
-  const MY_UID = localStorage.getItem("pc_firebase_uid_v1") || "";
-
-  // Wait for Firebase db to be ready, then attach a direct, un-overridable room listener
-  const waitDb = setInterval(() => {
-    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
-    clearInterval(waitDb);
-
-    const db = firebase.database();
-    const roomInput = $("mp-room-input");
-    let currentRoom = (roomInput?.value || "global-lobby").trim() || "global-lobby";
-    let roomRef = null;
-    const avatarCache = new Map();
-
-    function renderAllRoomUsers(profilesObj) {
-      const list = $("profile-list");
-      if (!list) return;
-
-      const entries = Object.entries(profilesObj || {})
-        .filter(([, p]) => p && p.username)
-        .map(([uid, raw]) => ({
-          uid,
-          prof: mergeProfileData(raw),
-          isMe: uid === MY_UID,
-          isOwner: (raw.username || "").trim().toLowerCase() === SITE_OWNER.toLowerCase()
-        }));
-
-      // Sort: 1) Site Owner ("huxagon") at very top, 2) Current user ("YOU"), 3) Everyone else
-      entries.sort((a, b) => {
-        if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
-        if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
-        return a.prof.username.localeCompare(b.prof.username);
-      });
-
-      const totalCount = entries.length;
-      const onlineCount = entries.filter((e) => e.prof.presence !== "invisible").length;
-
-      $("sidebar-title").textContent = `Profiles (${totalCount})`;
-      $("online-count-pill").textContent = `${onlineCount} Online`;
-      $("online-count-pill").style.backgroundColor = onlineCount > 0 ? "#e8f8ee" : "#f2f3f5";
-      $("online-count-pill").style.color = onlineCount > 0 ? "#1a7f37" : "#666666";
-
-      if (totalCount === 0) {
-        list.innerHTML = `<li class="empty-state">Click + Create My Profile below to begin</li>`;
-        return;
-      }
-
-      const searchQ = ($("sidebar-user-search")?.value || "").trim().toLowerCase();
-      list.innerHTML = "";
-
-      entries.forEach((ent) => {
-        const p = ent.prof;
-        const b = p.bn;
-        const nick = (p.nickname || "").trim();
-        const [, , fcss] = getFont(b.font);
-
-        const li = document.createElement("li");
-        li.className = "profile-row";
-        li.style.backgroundColor = b.bg;
-        li.style.borderColor = b.brd;
-        li.style.boxShadow = `2px 2px 0 ${b.brd}`;
-
-        if (searchQ && !p.username.toLowerCase().includes(searchQ) && !nick.toLowerCase().includes(searchQ)) {
-          li.classList.add("hidden");
-        }
-
-        const verifiedOwner = Boolean(localStorage.getItem(OWNER_KEY_STORAGE));
-        const canEditThis = ent.isMe && (!ent.isOwner || verifiedOwner);
-
-        li.innerHTML = `
-          <div class="profile-row-left">
-            <div class="sidebar-avatar-wrap">
-              ${ent.isOwner ? `<canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas>` : ""}
-              <canvas class="av-cv" width="720" height="720" style="width:42px;height:42px"></canvas>
-              <span class="status-dot"><canvas class="pres-cv" width="18" height="18" style="width:14px;height:14px"></canvas></span>
-            </div>
-            <div class="row-text-group">
-              <div class="row-username" style="color:${esc(b.ncol)};font-family:${fcss}">${esc(p.username)}${ent.isMe ? `<span class="mp-peer-badge">YOU</span>` : ""}</div>
-              <div class="row-aka ${nick ? "" : "hidden"}" style="color:${esc(b.nkcol)};font-family:${fcss}">${nick ? `aka ${esc(nick)}` : ""}</div>
-            </div>
-          </div>
-          ${canEditThis ? `<button type="button" class="edit-btn" title="Customize Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button>` : ""}
-        `;
-
-        if (ent.isOwner) {
-          drawCrown(li.querySelector(".owner-gem-crown-sidebar"));
-        }
-        if (canEditThis) {
-          drawPencil(li.querySelector(".pen-cv"));
-        }
-
-        // Load & draw avatar
-        const avCanvas = li.querySelector("canvas.av-cv");
-        if (ent.isMe && cachedAvatarImg) {
-          renderAvatar(avCanvas, cachedAvatarImg, p.defaultEmoji, p.avatarShape);
-        } else if (p.avatarDataUrl) {
-          if (avatarCache.has(p.avatarDataUrl)) {
-            renderAvatar(avCanvas, avatarCache.get(p.avatarDataUrl), p.defaultEmoji, p.avatarShape);
-          } else {
-            renderAvatar(avCanvas, null, p.defaultEmoji, p.avatarShape);
-            const im = new Image();
-            im.onload = () => {
-              avatarCache.set(p.avatarDataUrl, im);
-              renderAvatar(avCanvas, im, p.defaultEmoji, p.avatarShape);
-            };
-            im.src = p.avatarDataUrl;
-          }
-        } else {
-          renderAvatar(avCanvas, null, p.defaultEmoji, p.avatarShape);
-        }
-
-        drawPresence(li.querySelector("canvas.pres-cv"), p.presence, "#fff");
-
-        // Click card to open that user's profile
-        li.onclick = () => {
-          playerProfile = p;
-          if (p.avatarDataUrl && avatarCache.has(p.avatarDataUrl)) {
-            cachedAvatarImg = avatarCache.get(p.avatarDataUrl);
-          } else if (!ent.isMe) {
-            cachedAvatarImg = null;
-          }
-          openProfile();
-
-          // Hide settings & edit controls if viewing someone else's profile
-          const isOtherUser = !canEditThis;
-          $("settings-section")?.classList.toggle("hidden", isOtherUser);
-          $("choose-song-btn")?.classList.toggle("hidden", isOtherUser);
-          $("gal-upload-btn")?.classList.toggle("hidden", isOtherUser || (p.gal?.photos?.length || 0) >= 100);
-          document.querySelectorAll(".gallery-del-btn, .trash-delete-btn").forEach((b) => {
-            if (isOtherUser) b.remove();
-          });
-        };
-
-        list.appendChild(li);
-      });
-    }
-
-    function watchRoom(rName) {
-      if (roomRef) roomRef.off();
-      currentRoom = (rName || "global-lobby").trim() || "global-lobby";
-      roomRef = db.ref(`rooms/${currentRoom}/profiles`);
-      roomRef.on("value", (snap) => {
-        renderAllRoomUsers(snap.val() || {});
-      });
-    }
-
-    $("mp-join-btn")?.addEventListener("click", () => {
-      setTimeout(() => watchRoom($("mp-room-input")?.value), 50);
+  $("room-chat-send").onclick = () => {
+    if (!myOwnProfile || !db) return;
+    const txt = $("room-chat-input").value.trim();
+    if (!txt) return;
+    $("room-chat-input").value = "";
+    db.ref(`rooms/${roomName}/chat`).push({
+      senderUid: myUid,
+      name: myOwnProfile.username,
+      color: myOwnProfile.bn.ncol,
+      font: myOwnProfile.bn.font,
+      text: txt,
+      imageUrl: "",
+      ts: Date.now()
     });
+  };
 
-    watchRoom(currentRoom);
-  }, 200);
+  $("in-chat-img-file").onchange = async (e) => {
+    const f = e.target.files[0];
+    if (!f || !myOwnProfile || !db) return;
+    const url = await compressFile(f, 480, 0.75);
+    const txt = $("room-chat-input").value.trim();
+    $("room-chat-input").value = "";
+    db.ref(`rooms/${roomName}/chat`).push({
+      senderUid: myUid,
+      name: myOwnProfile.username,
+      color: myOwnProfile.bn.ncol,
+      font: myOwnProfile.bn.font,
+      text: txt,
+      imageUrl: url,
+      ts: Date.now()
+    });
+  };
+
+  const origRenderChat = window.renderChat;
+  window.renderChat = function () {
+    origRenderChat();
+    const lis = $("room-chat-messages")?.querySelectorAll(".chat-msg-line") || [];
+    const recent = chatMessages.slice(-100);
+    lis.forEach((li, idx) => {
+      const m = recent[idx];
+      const link = li.querySelector(".chat-user-link");
+      if (link && m?.senderUid) {
+        link.onclick = () => {
+          if (m.senderUid === myUid && myOwnProfile) {
+            viewingUid = null;
+            playerProfile = myOwnProfile;
+            openProfile();
+          } else if (roomProfiles.has(m.senderUid)) {
+            viewingUid = m.senderUid;
+            playerProfile = roomProfiles.get(m.senderUid);
+            openProfile();
+          }
+        };
+      }
+    });
+  };
+
+  $("mp-back-to-me").onclick = () => {
+    if (!myOwnProfile) return;
+    viewingUid = null;
+    playerProfile = myOwnProfile;
+    openProfile();
+  };
+
+  function connectRoom(newRoom) {
+    roomName = (newRoom || "global-lobby").replace(/[^a-z0-9_-]/gi, "").slice(0, 24) || "global-lobby";
+    $("mp-room-input").value = roomName;
+    activeRefs.forEach(([r, ev, fn]) => r.off(ev, fn));
+    activeRefs = [];
+    roomProfiles.clear();
+    roomLikes.clear();
+    if (!db) return;
+
+    const connRef = db.ref(".info/connected");
+    const onConn = (s) => {
+      if (s.val() === true) {
+        setStatus(true, `Live: ${roomName}`);
+        db.ref(`rooms/${roomName}/profiles/${myUid}/presence`).onDisconnect().set("invisible");
+        if (myOwnProfile) pushMyProfile();
+      } else {
+        setStatus(false, "Connecting...");
+      }
+    };
+    connRef.on("value", onConn);
+    activeRefs.push([connRef, "value", onConn]);
+
+    const profRef = db.ref(`rooms/${roomName}/profiles`);
+    const onProf = (s) => {
+      const data = s.val() || {};
+      roomProfiles.clear();
+      Object.entries(data).forEach(([uid, raw]) => {
+        if (!raw?.username) return;
+        const merged = mergeProfileData(raw);
+        merged.uid = uid;
+        roomProfiles.set(uid, merged);
+
+        if (uid === myUid && myOwnProfile && Array.isArray(merged.fd?.posts)) {
+          myOwnProfile.fd.posts = merged.fd.posts;
+          if (!viewingUid) renderFeed();
+        } else if (uid !== myUid && merged.avatarDataUrl && roomAvatars.get(uid)?.src !== merged.avatarDataUrl) {
+          const im = new Image();
+          im.onload = () => {
+            roomAvatars.set(uid, im);
+            renderUnifiedSidebar();
+            if (viewingUid === uid) window.syncAvatars();
+          };
+          im.src = merged.avatarDataUrl;
+        }
+      });
+
+      renderUnifiedSidebar();
+      if (viewingUid && roomProfiles.has(viewingUid)) {
+        playerProfile = roomProfiles.get(viewingUid);
+        syncViewProtectionAndState();
+      }
+    };
+    profRef.on("value", onProf);
+    activeRefs.push([profRef, "value", onProf]);
+
+    const likesRef = db.ref(`rooms/${roomName}/likes`);
+    const onLikes = (s) => {
+      const data = s.val() || {};
+      roomLikes.clear();
+      Object.entries(data).forEach(([targetUid, map]) => {
+        const voters = map && typeof map === "object" ? Object.keys(map) : [];
+        roomLikes.set(targetUid, { count: voters.length, likedByMe: voters.includes(myUid) });
+      });
+      syncViewProtectionAndState();
+    };
+    likesRef.on("value", onLikes);
+    activeRefs.push([likesRef, "value", onLikes]);
+
+    const chatRef = db.ref(`rooms/${roomName}/chat`).limitToLast(100);
+    const onChat = (s) => {
+      const data = s.val() || {};
+      chatMessages = Object.entries(data)
+        .map(([k, v]) => ({ ...v, fbKey: k, isOwner: v.senderUid === myUid }))
+        .sort((a, b) => (a.ts || 0) - (b.ts || 0))
+        .slice(-100);
+      renderChat();
+    };
+    chatRef.on("value", onChat);
+    activeRefs.push([chatRef, "value", onChat]);
+  }
+
+  $("mp-join-btn").onclick = () => connectRoom($("mp-room-input").value);
+  $("mp-room-input").onkeydown = (e) => { if (e.key === "Enter") connectRoom($("mp-room-input").value); };
+  $("mp-copy-invite").onclick = async () => {
+    const u = new URL(location.href);
+    u.searchParams.set("room", roomName);
+    try { await navigator.clipboard.writeText(u.toString()); } catch (e) {}
+    $("mp-copy-invite").textContent = "Copied!";
+    setTimeout(() => ($("mp-copy-invite").textContent = "Copy Invite"), 1800);
+  };
+
+  // Load Firebase SDKs dynamically & start
+  function loadScript(src) {
+    return new Promise((res, rej) => {
+      const s = document.createElement("script");
+      s.src = src;
+      s.onload = res;
+      s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
+
+  (async () => {
+    try {
+      const fbBase = "https://www.gstatic" + ".com/firebasejs/10.14.1/";
+      await loadScript(fbBase + "firebase-app-compat.js");
+      await loadScript(fbBase + "firebase-database-compat.js");
+      if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+      db = firebase.database();
+      if (playerProfile && !viewingUid) myOwnProfile = playerProfile;
+      connectRoom(roomName);
+    } catch (e) {
+      setStatus(false, "Database offline");
+    }
+  })();
 })();
 </script>
