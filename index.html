@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1.0"><title>Profile Customizer</title>
+<style>
+@font-face{font-family:'F_AmaticSC';src:url('Fonts/AmaticSC-Regular.ttf')}
+@font-face{font-family:'F_Annie';src:url('Fonts/AnnieUseYourTelescope-Regular.ttf')}
+@font-face{font-family:'F_Balsamiq';src:url('Fonts/BalsamiqSans-Regular.ttf')}
+@font-face{font-family:'F_Bytesized';src:url('Fonts/Bytesized-Regular.ttf')}
+@font-face{font-family:'F_Caveat';src:url('Fonts/Caveat-VariableFont_wght.ttf')}
+@font-face{font-family:'F_ComicNeue';src:url('Fonts/ComicNeue-Regular.ttf')}
+@font-face{font-family:'F_Fredoka';src:url('Fonts/Fredoka-VariableFont_wdth,wght.ttf')}
+@font-face{font-family:'F_GoogleSans';src:url('Fonts/GoogleSans-VariableFont_GRAD,opsz,wght.ttf')}
+@font-face{font-family:'F_IndieFlower';src:url('Fonts/IndieFlower-Regular.ttf')}
+@font-face{font-family:'F_Josefin';src:url('Fonts/JosefinSans-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Jost';src:url('Fonts/Jost-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Merriweather';src:url('Fonts/Merriweather-VariableFont_opsz,wdth,wght.ttf')}
+@font-face{font-family:'F_Montserrat';src:url('Fonts/Montserrat-VariableFont_wght.ttf')}
+@font-face{font-family:'F_NixieOne';src:url('Fonts/NixieOne-Regular.ttf')}
+@font-face{font-family:'F_NotoSans';src:url('Fonts/NotoSans-Regular.ttf')}
+@font-face{font-family:'F_Nunito';src:url('Fonts/Nunito-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Orbitron';src:url('Fonts/Orbitron-VariableFont_wght.ttf')}
+@font-face{font-family:'F_OSPixel';src:url('Fonts/OSPixelSans.ttf')}
+@font-face{font-family:'F_Overpass';src:url('Fonts/Overpass-VariableFont_wght.ttf')}
+@font-face{font-family:'F_PatrickHand';src:url('Fonts/PatrickHand-Regular.ttf')}
+@font-face{font-family:'F_Marker';src:url('Fonts/PermanentMarker-Regular.ttf')}
+@font-face{font-family:'F_PTSans';src:url('Fonts/PTSans-Regular.ttf')}
+@font-face{font-family:'F_Quicksand';src:url('Fonts/Quicksand-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Rajdhani';src:url('Fonts/Rajdhani-Regular.ttf')}
+@font-face{font-family:'F_Roboto';src:url('Fonts/Roboto-VariableFont_wdth,wght.ttf')}
+@font-face{font-family:'F_SueEllen';src:url('Fonts/SueEllenFrancisco-Regular.ttf')}
+@font-face{font-family:'F_Ubuntu';src:url('Fonts/Ubuntu-Regular.ttf')}
+
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}
+body{background:#f6f7f9;color:#111;height:100vh;overflow:hidden}
+.hidden{display:none!important}
+#profile-view,#profile-view :is(button:not(.custom-font-option),input,select,textarea,summary,td,span,div,h2),#profile-list :is(.row-username,.row-aka),.modal-box,.modal-box :is(h3,label,input,textarea,button){font-family:var(--chosen-profile-font,system-ui,-apple-system,sans-serif)}
+.feed-post-item,.feed-post-item :is(div,span){font-family:var(--post-font,system-ui,-apple-system,sans-serif)!important}
+.chat-msg-line,.chat-msg-line :is(strong,span){font-family:var(--chat-font,system-ui,-apple-system,sans-serif)!important}
+
+#app-shell{display:flex;width:100vw;height:100vh}
+#member-sidebar{width:280px;min-width:280px;background:#fff;border-right:1px solid #e3e5e8;display:flex;flex-direction:column;height:100vh;z-index:10}
+.sidebar-header{padding:14px 16px;border-bottom:1px solid #e3e5e8;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.sidebar-title{font-size:.85rem;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:#4f5660}
+.sidebar-search-input{flex:1;min-width:105px;padding:5px 9px;border:1px solid #d4d4d4;border-radius:7px;font-size:.82rem;background:#f8f9fa;color:#111;outline:none}
+.sidebar-search-input:focus{border-color:#111;background:#fff}
+.online-pill{font-size:.75rem;font-weight:700;background:#e8f8ee;color:#1a7f37;padding:2px 8px;border-radius:999px}
+#sidebar-list-wrap{flex:1;overflow-y:auto;padding:12px 10px;background:#fff}
+#profile-list{list-style:none}
+.empty-state{color:#747f8d;text-align:center;padding:28px 12px;font-size:.88rem}
+
+.profile-row{position:relative;overflow:visible;display:flex;align-items:center;justify-content:space-between;padding:12px;border-radius:12px;border:2px solid #111;background:#fff;box-shadow:2px 2px 0 #111;margin-bottom:8px;cursor:pointer;transition:transform .12s}
+.profile-row:hover{transform:translateY(-1px)}
+.profile-row-left{display:flex;align-items:center;gap:10px;min-width:0;overflow:visible}
+.sidebar-avatar-wrap{position:relative;display:inline-flex;flex-shrink:0;overflow:visible}
+.status-dot{position:absolute;bottom:-2px;right:-2px;display:inline-flex}
+.owner-gem-crown-sidebar{position:absolute;top:-10px;left:-9px;transform:rotate(-24deg);pointer-events:none;z-index:5;filter:drop-shadow(0 1px 2px rgba(0,0,0,.25))}
+.row-text-group{min-width:0}
+.row-username{font-size:.98rem;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row-aka{font-size:.82rem;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edit-btn{background:rgba(255,255,255,.9);border:1px solid rgba(0,0,0,.15);border-radius:7px;padding:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.edit-btn:hover{background:#fff}
+
+.sidebar-footer{padding:12px 14px;border-top:1px solid #e3e5e8;background:#fafafa}
+#add-profile-btn{width:100%;height:42px;border-radius:10px;background:#111;color:#fff;border:none;font-size:.95rem;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px}
+#add-profile-btn:disabled{background:#e0e0e0;color:#888;cursor:not-allowed}
+
+#main-stage{position:relative;flex:1;height:100vh;overflow-y:auto;padding:28px 24px 70px 24px;display:flex;justify-content:center;align-items:flex-start;background-color:var(--stage-bg-col,#f6f7f9)}
+#fandom-bg-layer{position:fixed;top:0;left:280px;right:0;bottom:0;pointer-events:none;z-index:0;background-repeat:no-repeat;background-position:top center;background-size:cover}
+#fandom-bg-layer.mode-header{height:34vh;bottom:auto;-webkit-mask-image:linear-gradient(to bottom,#000 0%,#000 45%,transparent 100%);mask-image:linear-gradient(to bottom,#000 0%,#000 45%,transparent 100%)}
+.stage-container{position:relative;z-index:1;width:100%;max-width:1100px}
+
+#stage-empty-placeholder{text-align:center;padding:80px 24px;color:#747f8d;background:#fff;border:1px dashed #d4d7dc;border-radius:16px;margin:20px auto;max-width:600px}
+#stage-empty-placeholder h2{font-size:1.2rem;color:#111;margin-bottom:8px}
+
+.top-nav{margin-bottom:14px;display:flex;align-items:center;justify-content:space-between}
+.top-nav-right{display:inline-flex;align-items:center;gap:10px}
+.like-heart-btn{display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:999px;border:1.5px solid #111;background:#fff;color:#111;font-size:.88rem;font-weight:700;cursor:pointer}
+.like-heart-btn.liked{border-color:#e11d48;background:#fff1f2;color:#e11d48}
+.trust-action-btn{padding:7px 14px;border-radius:8px;font-size:.86rem;font-weight:700;cursor:pointer;border:1.5px solid #111;background:#111;color:#fff}
+.trust-action-btn.is-trusted{background:#fff5f5;color:#c53030;border-color:#feb2b2}
+
+.profile-two-col{display:grid;grid-template-columns:1fr 1fr;gap:24px;align-items:start}
+.profile-col{display:flex;flex-direction:column;gap:20px;min-width:0}
+
+.gpu-pattern-layer{position:absolute;inset:-96px;pointer-events:none;z-index:0;will-change:transform}
+.showcase-banner>:not(.gpu-pattern-layer),.bio-panel-card>:not(.gpu-pattern-layer),.bio-panel-header>:not(.gpu-pattern-layer),.music-player-card>:not(.gpu-pattern-layer),.gallery-card>:not(.gpu-pattern-layer),.feed-section>:not(.gpu-pattern-layer){position:relative;z-index:1}
+
+.showcase-banner{position:relative;overflow:hidden;width:100%;background:#fff;border:2px solid #111;border-radius:16px;padding:28px 24px;display:flex;align-items:center;justify-content:center;gap:20px;box-shadow:4px 4px 0 #111}
+.avatar-wrapper{position:relative;display:inline-flex;flex-shrink:0}
+.card-status-badge{position:absolute;bottom:2px;right:2px;display:inline-flex}
+.owner-gem-crown-banner{position:absolute;top:-15px;left:-13px;transform:rotate(-24deg);pointer-events:none;z-index:5;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+.showcase-banner-info{display:flex;flex-direction:column;justify-content:center;min-width:0}
+.full-profile-name{font-size:1.75rem;font-weight:800;line-height:1.2;word-break:break-word}
+.aka-line{font-size:1rem;font-weight:500;margin-top:4px}
+.status-bubble-pill{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.15);font-size:.84rem;font-weight:600;color:#222;max-width:340px}
+
+.bio-panel-card,.music-player-card,.gallery-card,.feed-section{position:relative;overflow:hidden;background:#fff;border:2px solid #111;border-radius:16px;box-shadow:4px 4px 0 #111}
+.bio-panel-header,.music-player-header,.gallery-header,.feed-header{position:relative;overflow:hidden;padding:10px 18px;border-bottom:2px solid #111;background:#fafafa;font-size:.95rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.bio-panel-header .gpu-pattern-layer{inset:-48px}
+.bio-panel-body{padding:18px;font-size:.98rem;line-height:1.5;white-space:pre-wrap;word-break:break-word;min-height:82px}
+.bio-panel-empty{color:#888;font-style:italic}
+
+.music-hdr-left,.gallery-hdr-left{display:inline-flex;align-items:center;gap:8px}
+.music-player-body,.gallery-body,.feed-inner-body{padding:14px 18px}
+.music-track-title{font-size:.86rem;font-weight:700;margin-bottom:8px;display:flex;align-items:center;gap:6px}
+.music-audio-el{width:100%;height:38px}
+.gallery-count-pill,.feed-perm-badge{font-size:.75rem;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(0,0,0,.08)}
+.gallery-scroll-track{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px}
+.gallery-thumb-item{position:relative;flex:0 0 auto;width:114px;height:114px;border-radius:10px;border:1.5px solid rgba(0,0,0,.18);overflow:hidden;background:#f4f4f4;cursor:pointer}
+.gallery-thumb-item.shape-square{border-radius:2px}
+.gallery-thumb-item.shape-polaroid{padding:6px 6px 20px 6px;background:#fff;border-radius:4px;box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.gallery-thumb-item img{width:100%;height:100%;object-fit:cover;display:block}
+.gallery-del-btn{position:absolute;top:5px;right:5px;width:22px;height:22px;border-radius:50%;border:none;background:rgba(197,48,48,.92);color:#fff;font-size:12px;font-weight:800;cursor:pointer}
+
+.feed-composer{display:flex;gap:8px;margin-bottom:14px}
+.feed-composer input{flex:1;padding:10px 12px;border:1px solid #d4d4d4;border-radius:8px;font-size:.92rem}
+.feed-locked-notice{font-size:.85rem;color:#777;background:#f8f9fa;border:1px dashed #d4d4d4;border-radius:8px;padding:10px;margin-bottom:14px;text-align:center}
+#feed-posts-list{list-style:none;display:flex;flex-direction:column;gap:10px;max-height:280px;overflow-y:auto;padding-right:4px}
+.feed-post-item{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:12px 14px;border:1.5px solid #e5e5e5;border-radius:10px;background:#fafafa}
+.feed-post-content{min-width:0;flex:1}
+.feed-author-line{font-size:.94rem;font-weight:700;margin-bottom:4px}
+.feed-says-label{font-weight:500}
+.feed-post-body{font-size:.95rem;line-height:1.4;white-space:pre-wrap;word-break:break-word}
+.trash-delete-btn{background:#fff5f5;border:1px solid #feb2b2;color:#c53030;border-radius:8px;width:32px;height:32px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0}
+
+.settings-section{width:100%;background:rgba(255,255,255,.94);padding:16px;border-radius:16px;border:1px solid #e0e0e0}
+.settings-section-title{font-size:.8rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#666;margin-bottom:10px}
+.settings-category{border:1px solid #e0e0e0;border-radius:12px;background:#fff;margin-bottom:10px;overflow:hidden}
+.settings-category[open]{overflow:visible}
+.settings-category summary{list-style:none;padding:13px 16px;font-weight:700;font-size:.94rem;color:#111;cursor:pointer;display:flex;align-items:center;justify-content:space-between;user-select:none;background:#fafafa;border-radius:12px}
+.settings-category summary::-webkit-details-marker{display:none}
+.settings-category summary::after{content:"▸";font-size:.9rem;color:#666;transition:transform .15s}
+.settings-category[open] summary{border-bottom:1px solid #e5e5e5;border-bottom-left-radius:0;border-bottom-right-radius:0}
+.settings-category[open] summary::after{transform:rotate(90deg)}
+.sub-category-wrap{padding:10px 12px;background:#fff;display:flex;flex-direction:column;gap:8px}
+.sub-category{border:1px solid #e6e8eb;border-radius:10px;background:#fff;overflow:hidden}
+.sub-category[open]{overflow:visible}
+.sub-category summary{padding:10px 14px!important;font-size:.86rem!important;background:#f7f8fa!important;border-radius:10px!important}
+.sub-category[open] summary{border-bottom:1px solid #e6e8eb!important;border-bottom-left-radius:0!important;border-bottom-right-radius:0!important}
+.settings-table{width:100%;border-collapse:collapse}
+.settings-table tr{border-bottom:1px solid #e5e5e5}
+.settings-table tr:last-child{border-bottom:none}
+.settings-table td{padding:11px 14px;vertical-align:middle}
+.settings-label-cell{font-weight:600;font-size:.9rem;color:#111;width:48%}
+.settings-desc{display:block;font-size:.78rem;font-weight:400;color:#777;margin-top:2px}
+.settings-action-cell{text-align:right}
+
+.btn{background:#fff;border:1px solid #d4d4d4;border-radius:8px;padding:7px 13px;font-size:.88rem;font-weight:500;cursor:pointer;color:#111}
+.btn:hover{background:#f4f4f4}
+.btn-primary{background:#111;color:#fff;border-color:#111}
+.btn-primary:hover{background:#333}
+.mini-reset-btn{padding:6px 10px;font-size:.8rem}
+.color-control-wrap{display:inline-flex;align-items:center;gap:8px}
+.color-swatch-input{-webkit-appearance:none;appearance:none;width:34px;height:34px;border:1px solid #ccc;border-radius:8px;padding:2px;background:#fff;cursor:pointer}
+.color-swatch-input::-webkit-color-swatch-wrapper{padding:0}
+.color-swatch-input::-webkit-color-swatch{border:none;border-radius:5px}
+.pattern-select{padding:7px 11px;border:1px solid #d4d4d4;border-radius:8px;font-size:.88rem;font-weight:500;background:#fff;color:#111;cursor:pointer}
+
+.custom-font-picker{position:relative;display:inline-block;min-width:205px;text-align:left}
+.custom-font-trigger{width:100%;padding:7px 12px;border:1px solid #d4d4d4;border-radius:8px;background:#fff;color:#111;font-size:.92rem;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.custom-font-trigger::after{content:"▾";font-family:system-ui,sans-serif!important;font-size:.85rem;color:#555}
+.custom-font-menu{position:absolute;right:0;top:calc(100% + 4px);width:240px;max-height:250px;overflow-y:auto;background:#fff;border:1px solid #d4d4d4;border-radius:10px;box-shadow:0 10px 26px rgba(0,0,0,.16);z-index:300;padding:4px}
+.custom-font-option{width:100%;text-align:left;background:transparent;border:none;border-radius:6px;padding:8px 10px;font-size:.98rem;color:#111;cursor:pointer;display:block}
+.custom-font-option:hover{background:#f2f3f5}
+.custom-font-option.selected{background:#111;color:#fff}
+
+.toggle-pill-group{display:inline-flex;border:1px solid #d4d4d4;border-radius:8px;overflow:hidden}
+.toggle-pill-btn{border:none;background:#fff;color:#111;padding:6px 13px;font-size:.84rem;font-weight:600;cursor:pointer}
+.toggle-pill-btn.active{background:#111;color:#fff}
+.slider-control-wrap{display:inline-flex;align-items:center;gap:8px}
+.slider-control-wrap input[type=range]{width:105px;accent-color:#111;cursor:pointer}
+.slider-value-tag{min-width:46px;text-align:right;font-size:.82rem;font-weight:600;color:#333;font-variant-numeric:tabular-nums}
+.reset-all-bar{margin-top:14px;display:flex;justify-content:flex-end}
+.btn-danger-outline{color:#b42318;border-color:#fecdca;font-size:.85rem}
+
+#room-chat-drawer{position:fixed;bottom:0;right:24px;width:330px;background:#fff;border:2px solid #111;border-bottom:none;border-radius:14px 14px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.12);z-index:350;display:flex;flex-direction:column;overflow:hidden}
+.chat-drawer-header{padding:10px 14px;background:#111;color:#fff;font-size:.88rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;cursor:pointer;user-select:none}
+.chat-hdr-left{display:inline-flex;align-items:center;gap:8px}
+.chat-drawer-body{height:260px;display:flex;flex-direction:column;background:#fff}
+#room-chat-drawer.collapsed .chat-drawer-body{display:none}
+#room-chat-messages{flex:1;overflow-y:auto;padding:10px 12px;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:.86rem}
+.chat-msg-line{line-height:1.35;word-break:break-word}
+.chat-user-link{cursor:pointer}
+.chat-user-link:hover{text-decoration:underline}
+.chat-sent-img{display:block;max-width:190px;max-height:145px;border-radius:8px;margin-top:4px;border:1px solid rgba(0,0,0,.15);cursor:pointer;object-fit:cover}
+.chat-input-bar{display:flex;gap:6px;padding:8px;border-top:1px solid #e5e5e5;background:#fafafa}
+.chat-input-bar input{flex:1;padding:7px 10px;border:1px solid #d4d4d4;border-radius:8px;font-size:.85rem}
+.chat-img-btn{padding:6px 8px!important;display:inline-flex;align-items:center;justify-content:center}
+
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:450;padding:16px}
+.modal-box{background:#fff;border-radius:14px;padding:22px;width:100%;max-width:400px;box-shadow:0 12px 32px rgba(0,0,0,.2);display:flex;flex-direction:column;align-items:center;gap:14px}
+.shape-toggle,.modal-actions{display:flex;gap:10px;width:100%}
+.shape-toggle .btn,.modal-actions .btn{flex:1}
+.shape-toggle .btn.active{background:#111;color:#fff;border-color:#111}
+.name-input-group{display:flex;flex-direction:column;gap:6px;width:100%}
+.name-input-group label{font-size:.85rem;font-weight:600;color:#444}
+.name-input-group input,.bio-textarea,.code-textarea{width:100%;padding:10px 12px;border:1px solid #d4d4d4;border-radius:8px;font-size:.92rem}
+.bio-textarea{min-height:90px;resize:vertical}
+.code-textarea{min-height:80px;font-family:monospace!important;font-size:.8rem;word-break:break-all}
+.code-status-msg{font-size:.82rem;font-weight:700;color:#1a7f37;min-height:18px;text-align:center}
+.code-status-msg.err{color:#c53030}
+#lightbox-img{max-width:100%;max-height:65vh;border-radius:10px;object-fit:contain}
+
+@media(max-width:860px){.profile-two-col{grid-template-columns:1fr}}
+@media(max-width:720px){body{overflow:auto;height:auto}#app-shell{flex-direction:column;height:auto}#member-sidebar{width:100%;height:auto;border-right:none;border-bottom:1px solid #e3e5e8}#fandom-bg-layer{left:0}#main-stage{height:auto;padding:20px 16px 70px 16px}}
+</style>
+</head>
+<body>
+<div id="app-shell">
+<aside id="member-sidebar">
+<div class="sidebar-header"><span class="sidebar-title" id="sidebar-title">Profiles (0)</span><input type="text" id="sidebar-user-search" class="sidebar-search-input" placeholder="Search user..."><span class="online-pill" id="online-count-pill">0 Online</span></div>
+<div id="sidebar-list-wrap"><ul id="profile-list"><li class="empty-state">Click + Create My Profile below to begin</li></ul></div>
+<div class="sidebar-footer"><button id="add-profile-btn" type="button">+ Create My Profile</button></div>
+</aside>
+
+<main id="main-stage">
+<div id="fandom-bg-layer"></div>
+<div class="stage-container">
+<div id="stage-empty-placeholder"><h2>Welcome to the Profile Customizer!</h2><p>Customize your profile and show it off for others to view!</p></div>
+
+<div id="profile-view" class="hidden">
+<div class="top-nav"><button id="back-btn" class="btn" type="button">← Back</button><div class="top-nav-right"><button type="button" id="profile-like-btn" class="like-heart-btn"><canvas id="profile-heart-canvas" width="20" height="20"></canvas><span id="profile-like-count">0</span></button><button type="button" id="profile-trust-toggle-btn" class="trust-action-btn hidden">Trust User</button></div></div>
+
+<div class="profile-two-col">
+<div class="profile-col">
+<div id="profile-showcase-banner" class="showcase-banner">
+<div class="gpu-pattern-layer" id="banner-pattern-layer"></div>
+<div class="avatar-wrapper" id="banner-avatar-wrap"><canvas id="full-avatar-canvas" width="720" height="720" style="width:96px;height:96px"></canvas><span class="card-status-badge" id="banner-status-dot"></span></div>
+<div class="showcase-banner-info"><h2 id="full-profile-username" class="full-profile-name"></h2><div id="full-profile-aka" class="aka-line hidden"></div><div id="banner-status-pill" class="status-bubble-pill hidden"></div></div>
+</div>
+
+<div class="settings-section" id="settings-section">
+<div class="settings-section-title">Customize Profile</div>
+
+<details class="settings-category"><summary>Identity &amp; Avatar</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Avatar, Status &amp; Presence</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Profile Picture<span class="settings-desc">Upload 720p HD photo &amp; crop shape</span></td><td class="settings-action-cell"><button id="upload-trigger-btn" class="btn" type="button">Change Photo</button><input id="photo-input" type="file" accept="image/*" class="hidden"></td></tr>
+<tr><td class="settings-label-cell">Online Status<span class="settings-desc">Choose your status dot indicator</span></td><td class="settings-action-cell"><select id="in-presence" class="pattern-select"><option value="online">Online</option><option value="idle">Idle</option><option value="dnd">Do Not Disturb</option><option value="invisible">Invisible</option></select></td></tr>
+<tr><td class="settings-label-cell">Custom Status Bubble<span class="settings-desc">Emoji &amp; short status shown on your card</span></td><td class="settings-action-cell"><button id="edit-status-btn" class="btn" type="button">Edit Status</button></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Name, Nickname &amp; Bio</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Username &amp; Nickname<span class="settings-desc">Change display name and "aka" tag</span></td><td class="settings-action-cell"><button id="edit-username-btn" class="btn" type="button">Edit Username</button></td></tr>
+<tr><td class="settings-label-cell">Profile Bio<span class="settings-desc">Write a bio shown in your Bio card</span></td><td class="settings-action-cell"><button id="edit-bio-btn" class="btn" type="button">Edit Bio</button></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Banner Background</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Banner Fill &amp; Pattern</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Banner Color<span class="settings-desc">Background fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bn-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-rst="bn.bg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Banner Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-bn-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Banner Pattern Animation</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide pattern continuously</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="bn-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="bn-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+<tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-bn-ang" type="range" min="0" max="360" value="45"><span id="lbl-bn-ang" class="slider-value-tag">45°</span></div></td></tr>
+<tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-bn-spd" type="range" min="5" max="150" value="35"><span id="lbl-bn-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Border, Font &amp; Text Colors</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Banner &amp; Name Colors</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Border Color<span class="settings-desc">Banner outline &amp; shadow</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bn-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="bn.brd">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Name Color<span class="settings-desc">Main username text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bn-ncol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="bn.ncol">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Nickname Color<span class="settings-desc">"aka" nickname text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bn-nkcol" class="color-swatch-input" type="color" value="#555555"><button type="button" class="btn mini-reset-btn" data-rst="bn.nkcol">Reset</button></div></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Profile Font</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Profile Font<span class="settings-desc">Font across profile, posts &amp; chat</span></td><td class="settings-action-cell"><div class="custom-font-picker" id="custom-font-picker"><button type="button" class="custom-font-trigger" id="font-picker-trigger">System Default</button><div class="custom-font-menu hidden" id="font-picker-menu"></div></div></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Bio Card Customization</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Bio Header Title &amp; Colors</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Bio Header Title<span class="settings-desc">Customize header label</span></td><td class="settings-action-cell"><button id="edit-bio-hdr-btn" class="btn" type="button">Edit Header</button></td></tr>
+<tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bio-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-rst="bio.hbg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bio-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="bio.hcol">Reset</button></div></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Bio Header Pattern &amp; Animation</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay texture on header</span></td><td class="settings-action-cell"><select id="in-bhdr-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+<tr><td class="settings-label-cell">Animate Header Pattern<span class="settings-desc">Slide header pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="bhdr-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="bhdr-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+<tr><td class="settings-label-cell">Header Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-bhdr-ang" type="range" min="0" max="360" value="45"><span id="lbl-bhdr-ang" class="slider-value-tag">45°</span></div></td></tr>
+<tr><td class="settings-label-cell">Header Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-bhdr-spd" type="range" min="5" max="150" value="35"><span id="lbl-bhdr-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Bio Card Fill, Border &amp; Text</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Bio Card Color<span class="settings-desc">Card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bio-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-rst="bio.bg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Bio Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-bio-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+<tr><td class="settings-label-cell">Animate Bio Pattern<span class="settings-desc">Slide bio card pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="bio-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="bio-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+<tr><td class="settings-label-cell">Bio Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-bio-ang" type="range" min="0" max="360" value="45"><span id="lbl-bio-ang" class="slider-value-tag">45°</span></div></td></tr>
+<tr><td class="settings-label-cell">Bio Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-bio-spd" type="range" min="5" max="150" value="35"><span id="lbl-bio-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+<tr><td class="settings-label-cell">Bio Border Color<span class="settings-desc">Card outline &amp; shadow</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bio-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="bio.brd">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Bio Text Color<span class="settings-desc">Bio paragraph color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-bio-tcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="bio.tcol">Reset</button></div></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Music Player Customization</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Header Title &amp; Colors</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Player Header Title<span class="settings-desc">Custom header label</span></td><td class="settings-action-cell"><button type="button" id="edit-mus-hdr-btn" class="btn">Edit Title</button></td></tr>
+<tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-mhdr-bg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-rst="mus.hbg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Header Text &amp; Icon<span class="settings-desc">Header text &amp; note color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-mhdr-col" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="mus.hcol">Reset</button></div></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Card Fill, Pattern &amp; Animation</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Player Card Color<span class="settings-desc">Card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-mus-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-rst="mus.bg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Player Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-mus-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+<tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide player pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="mus-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="mus-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+<tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-mus-ang" type="range" min="0" max="360" value="45"><span id="lbl-mus-ang" class="slider-value-tag">45°</span></div></td></tr>
+<tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-mus-spd" type="range" min="5" max="150" value="35"><span id="lbl-mus-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+<tr><td class="settings-label-cell">Player Border Color<span class="settings-desc">Card outline &amp; shadow</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-mus-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="mus.brd">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Track Title Color<span class="settings-desc">Song filename color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-mus-txt" class="color-swatch-input" type="color" value="#333333"><button type="button" class="btn mini-reset-btn" data-rst="mus.txt">Reset</button></div></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Gallery Customization</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Header &amp; Thumbnail Frame</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Gallery Header Title<span class="settings-desc">Custom header label</span></td><td class="settings-action-cell"><button type="button" id="edit-gal-hdr-btn" class="btn">Edit Title</button></td></tr>
+<tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-ghdr-bg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-rst="gal.hbg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Header Text &amp; Icon<span class="settings-desc">Header text &amp; icon color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-ghdr-col" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="gal.hcol">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Photo Frame Style<span class="settings-desc">Thumbnail corner &amp; frame</span></td><td class="settings-action-cell"><select id="in-gal-shape" class="pattern-select"><option value="rounded">Rounded</option><option value="square">Sharp Square</option><option value="polaroid">Polaroid Frame</option></select></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Card Fill, Pattern &amp; Animation</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Gallery Card Color<span class="settings-desc">Card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-gal-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-rst="gal.bg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Gallery Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-gal-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+<tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide gallery pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="gal-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="gal-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+<tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-gal-ang" type="range" min="0" max="360" value="45"><span id="lbl-gal-ang" class="slider-value-tag">45°</span></div></td></tr>
+<tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-gal-spd" type="range" min="5" max="150" value="35"><span id="lbl-gal-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+<tr><td class="settings-label-cell">Gallery Border Color<span class="settings-desc">Card outline &amp; shadow</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-gal-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="gal.brd">Reset</button></div></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Feed Customization</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Posting Permissions</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Who Can Post<span class="settings-desc">Trust users directly on their profile</span></td><td class="settings-action-cell"><select id="in-feed-perm" class="pattern-select"><option value="you">Only You</option><option value="trusted">Trusted</option><option value="anyone" selected>Anyone</option></select></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Feed Header Title &amp; Colors</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Feed Header Title<span class="settings-desc">Custom header label</span></td><td class="settings-action-cell"><button type="button" id="edit-fd-hdr-btn" class="btn">Edit Title</button></td></tr>
+<tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fhdr-bg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-rst="fd.hbg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header text &amp; badge color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fhdr-col" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="fd.hcol">Reset</button></div></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Feed Card Fill &amp; Animation</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Feed Card Color<span class="settings-desc">Card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fd-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-rst="fd.bg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Feed Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-fd-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+<tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide feed pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="fd-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="fd-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+<tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-fd-ang" type="range" min="0" max="360" value="45"><span id="lbl-fd-ang" class="slider-value-tag">45°</span></div></td></tr>
+<tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-fd-spd" type="range" min="5" max="150" value="35"><span id="lbl-fd-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+<tr><td class="settings-label-cell">Feed Border Color<span class="settings-desc">Card outline &amp; shadow</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fd-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="fd.brd">Reset</button></div></td></tr>
+</tbody></table></details>
+<details class="sub-category"><summary>Post Bubbles &amp; Text</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Post Bubble Color<span class="settings-desc">Message bubble fill</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-post-bg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-rst="fd.pbg">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Post Border Color<span class="settings-desc">Message bubble border</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-post-brd" class="color-swatch-input" type="color" value="#e5e5e5"><button type="button" class="btn mini-reset-btn" data-rst="fd.pbrd">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Message Text Color<span class="settings-desc">Posted message color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-post-txt" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-rst="fd.ptxt">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">"says:" Label Color<span class="settings-desc">"aka" and "says:" color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-post-says" class="color-swatch-input" type="color" value="#555555"><button type="button" class="btn mini-reset-btn" data-rst="fd.says">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Bubble Shape<span class="settings-desc">Message corner style</span></td><td class="settings-action-cell"><select id="in-post-shape" class="pattern-select"><option value="rounded">Rounded</option><option value="sharp">Sharp Square</option><option value="pill">Extra Soft</option></select></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Page Background</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Page Wallpaper (Inspired by Fandom)</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Background Color<span class="settings-desc">Static color behind profile page</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pbg-col" class="color-swatch-input" type="color" value="#f6f7f9"><button type="button" class="btn mini-reset-btn" data-rst="pbg.col">Reset</button></div></td></tr>
+<tr><td class="settings-label-cell">Background Picture<span class="settings-desc">Import page wallpaper</span></td><td class="settings-action-cell"><div class="color-control-wrap"><button type="button" id="import-pbg-btn" class="btn">Import...</button><button type="button" id="clear-pbg-btn" class="btn mini-reset-btn">Clear</button><input id="in-pbg-file" type="file" accept="image/*" class="hidden"></div></td></tr>
+<tr><td class="settings-label-cell">Image Layout Mode<span class="settings-desc">Fullscreen or top 25% fade</span></td><td class="settings-action-cell"><select id="in-pbg-mode" class="pattern-select"><option value="fullscreen">Fullscreen</option><option value="header">Header (Top 25% Fade)</option></select></td></tr>
+</tbody></table></details>
+</div></details>
+
+<details class="settings-category"><summary>Profile Save Codes &amp; Backups</summary><div class="sub-category-wrap">
+<details class="sub-category"><summary>Save Code &amp; JSON File Backup</summary><table class="settings-table"><tbody>
+<tr><td class="settings-label-cell">Profile Save Code<span class="settings-desc">Copy or paste a design save code</span></td><td class="settings-action-cell"><button type="button" id="open-save-code-btn" class="btn btn-primary">Save / Load Code</button></td></tr>
+<tr><td class="settings-label-cell">Full Backup (.json)<span class="settings-desc">Download or restore all data &amp; photos</span></td><td class="settings-action-cell"><div class="color-control-wrap"><button type="button" id="dl-backup-btn" class="btn">Download</button><button type="button" id="ul-backup-btn" class="btn">Restore</button><input type="file" id="in-backup-file" accept=".json,application/json" class="hidden"></div></td></tr>
+</tbody></table></details>
+</div></details>
+
+<div class="reset-all-bar"><button type="button" id="wipe-save-btn" class="btn btn-danger-outline">Reset Profile Data</button></div>
+</div>
+</div>
+
+<div class="profile-col">
+<div id="bio-panel-card" class="bio-panel-card"><div class="gpu-pattern-layer" id="bio-pattern-layer"></div><div class="bio-panel-header" id="bio-panel-header"><div class="gpu-pattern-layer" id="bhdr-pattern-layer"></div><span id="bio-hdr-text">Bio</span></div><div class="bio-panel-body bio-panel-empty" id="bio-panel-body">No bio yet. Click Edit Bio in Identity &amp; Avatar!</div></div>
+
+<div id="profile-music-card" class="music-player-card"><div class="gpu-pattern-layer" id="mus-pattern-layer"></div><div class="music-player-header" id="music-player-header"><div class="music-hdr-left"><canvas id="mus-hdr-note" width="18" height="18"></canvas><span id="mus-hdr-title">Now Playing</span></div><button type="button" id="choose-song-btn" class="btn mini-reset-btn">Choose Song</button></div><div class="music-player-body" id="music-player-body"><div class="bio-panel-empty">No song selected yet.</div></div></div>
+
+<div id="profile-gallery-card" class="gallery-card"><div class="gpu-pattern-layer" id="gal-pattern-layer"></div><div class="gallery-header" id="gallery-header"><div class="gallery-hdr-left"><canvas id="gal-hdr-icon" width="18" height="18"></canvas><span id="gal-hdr-title">Gallery</span><span class="gallery-count-pill" id="gal-count-pill">0 / 100</span></div><div><button type="button" id="gal-upload-btn" class="btn mini-reset-btn">+ Add Photos</button><input type="file" id="in-gal-files" accept="image/*" multiple class="hidden"></div></div><div class="gallery-body"><div class="bio-panel-empty" id="gal-empty-msg">No photos uploaded yet.</div><div class="gallery-scroll-track hidden" id="gal-scroll-track"></div></div></div>
+
+<div id="feed-section" class="feed-section"><div class="gpu-pattern-layer" id="fd-pattern-layer"></div><div class="feed-header" id="feed-header"><span id="feed-title">Profile Feed</span><span class="feed-perm-badge" id="feed-perm-badge">Anyone can post</span></div><div class="feed-inner-body"><div id="feed-composer-wrap" class="feed-composer"><input id="feed-message-input" type="text" placeholder="Write a message on this feed..." maxlength="280"><button id="feed-post-btn" class="btn btn-primary" type="button">Post</button></div><div id="feed-locked-notice" class="feed-locked-notice hidden">Posting is restricted on this feed.</div><ul id="feed-posts-list"></ul></div></div>
+</div>
+</div>
+</div>
+</div>
+</main>
+</div>
+
+<div id="room-chat-drawer" class="collapsed"><div class="chat-drawer-header" id="chat-drawer-toggle"><span class="chat-hdr-left"><canvas id="chat-hdr-canvas" width="18" height="18"></canvas><span>Shared Room Chat</span></span><span id="chat-toggle-arrow">▲</span></div><div class="chat-drawer-body"><ul id="room-chat-messages"></ul><div class="chat-input-bar"><button type="button" id="chat-send-img-btn" class="btn chat-img-btn" title="Send picture"><canvas id="chat-img-icon" width="18" height="18"></canvas></button><input id="room-chat-input" type="text" placeholder="Chat with the room..." maxlength="160"><button id="room-chat-send" class="btn btn-primary" type="button">Send</button><input type="file" id="in-chat-img-file" accept="image/*" class="hidden"></div></div></div>
+
+<div id="crop-modal" class="modal-backdrop hidden"><div class="modal-box"><h3>Preview Profile Picture</h3><div class="shape-toggle"><button id="shape-circle-btn" class="btn active" type="button">Circle</button><button id="shape-square-btn" class="btn" type="button">Square</button></div><canvas id="preview-canvas" width="720" height="720" style="width:200px;height:200px"></canvas><div class="modal-actions"><button id="cancel-crop-btn" class="btn" type="button">Cancel</button><button id="accept-crop-btn" class="btn btn-primary" type="button">Accept</button></div></div></div>
+<div id="edit-name-modal" class="modal-backdrop hidden"><div class="modal-box"><h3>Edit Username &amp; Nickname</h3><div class="name-input-group"><label>Username</label><input id="new-username-input" type="text" placeholder="input new username..." maxlength="24"></div><div class="name-input-group"><label>Nickname (optional)</label><input id="new-nickname-input" type="text" placeholder="input new nickname..." maxlength="24"></div><div class="modal-actions"><button id="cancel-name-btn" class="btn" type="button">Cancel</button><button id="save-name-btn" class="btn btn-primary" type="button">Save</button></div></div></div>
+<div id="edit-bio-modal" class="modal-backdrop hidden"><div class="modal-box"><h3>Edit Profile Bio</h3><div class="name-input-group"><label>Bio</label><textarea id="bio-textarea-input" class="bio-textarea" placeholder="Write something about yourself..." maxlength="220"></textarea></div><div class="modal-actions"><button id="cancel-bio-btn" class="btn" type="button">Cancel</button><button id="save-bio-btn" class="btn btn-primary" type="button">Save Bio</button></div></div></div>
+<div id="status-modal" class="modal-backdrop hidden"><div class="modal-box"><h3>Custom Status Bubble</h3><div class="name-input-group"><label>Status Emoji</label><input id="in-status-emoji" type="text" placeholder="e.g. 🎮, 🎧, ✨" maxlength="4"></div><div class="name-input-group"><label>Status Text</label><input id="in-status-text" type="text" placeholder="What are you up to?" maxlength="40"></div><div class="modal-actions"><button id="cancel-st-btn" class="btn" type="button">Cancel</button><button id="save-st-btn" class="btn btn-primary" type="button">Save</button></div></div></div>
+<div id="title-modal" class="modal-backdrop hidden"><div class="modal-box"><h3 id="title-modal-heading">Edit Header Title</h3><div class="name-input-group"><label>Title</label><input id="in-generic-title" type="text" maxlength="28"></div><div class="modal-actions"><button id="cancel-title-btn" class="btn" type="button">Cancel</button><button id="save-title-btn" class="btn btn-primary" type="button">Save</button></div></div></div>
+<div id="choose-song-modal" class="modal-backdrop hidden"><div class="modal-box"><h3>Choose Profile Song</h3><div class="modal-actions"><button id="import-song-file-btn" class="btn btn-primary" type="button">Import file...</button><input id="in-song-file" type="file" accept="audio/*" class="hidden"></div><div class="modal-actions"><button id="clear-song-btn" class="btn btn-danger-outline" type="button">Remove Song</button><button id="cancel-song-btn" class="btn" type="button">Cancel</button></div></div></div>
+<div id="save-code-modal" class="modal-backdrop hidden"><div class="modal-box" style="max-width:440px"><h3>Profile Save Code</h3><div class="name-input-group"><label>Copy to save, or paste a code to load</label><textarea id="profile-code-box" class="code-textarea" placeholder="Paste save code here..."></textarea></div><div id="code-status-msg" class="code-status-msg"></div><div class="modal-actions"><button type="button" id="copy-save-code-btn" class="btn">Copy Code</button><button type="button" id="apply-save-code-btn" class="btn btn-primary">Load Code</button></div><div class="modal-actions"><button type="button" id="close-save-code-btn" class="btn">Close</button></div></div></div>
+<div id="gallery-lightbox" class="modal-backdrop hidden"><div class="modal-box" style="max-width:540px"><img id="lightbox-img" src="" alt="Preview"><div class="modal-actions"><button type="button" id="close-lightbox-btn" class="btn btn-primary">Close</button></div></div></div>
+<script>
+const LS_PROFILE="pc_v2_profile",LS_CHAT="pc_v2_chat",LS_LIKES="pc_v2_likes",DB_NAME="ProfileCustomizerDB",STORE_NAME="state";
+const $=id=>document.getElementById(id),
+ADJS=["Cuddly","Swift","Brave","Sneaky","Happy","Cosmic","Sleepy","Lucky","Frosty","Sunny","Clever","Bouncy","Gentle","Mighty","Fuzzy"],
+ANIMALS=[["Cat","🐱"],["Fox","🦊"],["Panda","🐼"],["Otter","🦦"],["Wolf","🐺"],["Bunny","🐰"],["Tiger","🐯"],["Koala","🐨"],["Falcon","🦅"],["Bear","🐻"],["Gecko","🦎"],["Owl","🦉"],["Lynx","🐈"],["Badger","🦡"],["Dolphin","🐬"]],
+FONTS=[["default","System Default","system-ui,-apple-system,sans-serif"],["AmaticSC","Amatic SC","'F_AmaticSC',cursive"],["Annie","Annie Use Your Telescope","'F_Annie',cursive"],["Balsamiq","Balsamiq Sans","'F_Balsamiq',sans-serif"],["Bytesized","Bytesized","'F_Bytesized',monospace"],["Caveat","Caveat","'F_Caveat',cursive"],["ComicNeue","Comic Neue","'F_ComicNeue',cursive"],["Fredoka","Fredoka","'F_Fredoka',sans-serif"],["GoogleSans","Google Sans","'F_GoogleSans',sans-serif"],["IndieFlower","Indie Flower","'F_IndieFlower',cursive"],["Josefin","Josefin Sans","'F_Josefin',sans-serif"],["Jost","Jost","'F_Jost',sans-serif"],["Merriweather","Merriweather","'F_Merriweather',serif"],["Montserrat","Montserrat","'F_Montserrat',sans-serif"],["NixieOne","Nixie One","'F_NixieOne',serif"],["NotoSans","Noto Sans","'F_NotoSans',sans-serif"],["Nunito","Nunito","'F_Nunito',sans-serif"],["Orbitron","Orbitron","'F_Orbitron',sans-serif"],["OSPixel","OS Pixel Sans","'F_OSPixel',monospace"],["Overpass","Overpass","'F_Overpass',sans-serif"],["PatrickHand","Patrick Hand","'F_PatrickHand',cursive"],["Marker","Permanent Marker","'F_Marker',cursive"],["PTSans","PT Sans","'F_PTSans',sans-serif"],["Quicksand","Quicksand","'F_Quicksand',sans-serif"],["Rajdhani","Rajdhani","'F_Rajdhani',sans-serif"],["Roboto","Roboto","'F_Roboto',sans-serif"],["SueEllen","Sue Ellen Francisco","'F_SueEllen',cursive"],["Ubuntu","Ubuntu","'F_Ubuntu',sans-serif"]];
+
+const DEFAULTS=()=>({
+  username:"",nickname:"",bio:"",defaultEmoji:"🐱",avatarDataUrl:null,avatarShape:"circle",
+  presence:"online",status:{emoji:"",text:""},
+  bn:{bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",ncol:"#111111",nkcol:"#555555",font:"default"},
+  bio:{title:"Bio",hbg:"#fafafa",hcol:"#111111",hpat:"none",hanim:false,hang:45,hspd:35,bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",tcol:"#111111"},
+  mus:{title:"Now Playing",hbg:"#fafafa",hcol:"#111111",bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",txt:"#333333",song:null},
+  gal:{title:"Gallery",hbg:"#fafafa",hcol:"#111111",bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",shape:"rounded",photos:[]},
+  fd:{title:"Profile Feed",perm:"anyone",hbg:"#fafafa",hcol:"#111111",bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",pbg:"#fafafa",pbrd:"#e5e5e5",ptxt:"#111111",says:"#555555",shape:"rounded",posts:[]},
+  pbg:{col:"#f6f7f9",img:"",mode:"fullscreen"},
+  trusted:[]
+});
+
+var playerProfile=null,cachedAvatarImg=null,chatMessages=[],likesMap={},saveTimer=null;
+const TILES={bn:16,bio:16,bhdr:12,mus:16,gal:16,fd:16};
+const getFont=id=>FONTS.find(f=>f[0]===id)||FONTS[0],
+esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])),
+isLight=h=>h&&h[0]==="#"&&h.length>=7&&(parseInt(h.slice(1,3),16)*299+parseInt(h.slice(3,5),16)*587+parseInt(h.slice(5,7),16)*114)/1e3>215;
+
+// Dual-Storage Engine (IndexedDB for large media + localStorage fallback)
+function openIDB(){
+  return new Promise(res=>{
+    if(!window.indexedDB)return res(null);
+    const req=indexedDB.open(DB_NAME,1);
+    req.onupgradeneeded=e=>e.target.result.createObjectStore(STORE_NAME);
+    req.onsuccess=()=>res(req.result);
+    req.onerror=()=>res(null);
+  });
+}
+async function idbSet(k,v){
+  const db=await openIDB();if(!db)return;
+  return new Promise(r=>{const tx=db.transaction(STORE_NAME,"readwrite");tx.objectStore(STORE_NAME).put(v,k);tx.oncomplete=()=>r();tx.onerror=()=>r()});
+}
+async function idbGet(k){
+  const db=await openIDB();if(!db)return null;
+  return new Promise(r=>{const tx=db.transaction(STORE_NAME,"readonly"),q=tx.objectStore(STORE_NAME).get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)});
+}
+
+function saveAll(now=false){
+  clearTimeout(saveTimer);
+  const run=()=>{
+    if(playerProfile){
+      idbSet(LS_PROFILE,playerProfile);
+      try{localStorage.setItem(LS_PROFILE,JSON.stringify(playerProfile))}
+      catch(e){try{localStorage.setItem(LS_PROFILE,JSON.stringify({...playerProfile,gal:{...playerProfile.gal,photos:[]},pbg:{...playerProfile.pbg,img:""}}))}catch(err){}}
+    }
+    const last100=chatMessages.slice(-100);
+    chatMessages=last100;
+    idbSet(LS_CHAT,last100);
+    try{localStorage.setItem(LS_CHAT,JSON.stringify(last100))}catch(e){}
+    try{localStorage.setItem(LS_LIKES,JSON.stringify(likesMap))}catch(e){}
+  };
+  now?run():saveTimer=setTimeout(run,220);
+}
+
+// Canvas Drawings (Icons, Crown, Status Dots, Avatars)
+function drawPencil(c){
+  const x=c.getContext("2d");x.clearRect(0,0,24,24);x.save();x.translate(12,12);x.rotate(Math.PI/4);
+  x.strokeStyle="#111";x.lineWidth=1.8;x.lineJoin="round";x.strokeRect(-2.5,-8,5,12);
+  x.beginPath();x.moveTo(-2.5,-5);x.lineTo(2.5,-5);x.moveTo(-2.5,4);x.lineTo(0,9);x.lineTo(2.5,4);x.closePath();x.stroke();x.restore();
+}
+function drawCheck(c,col="#888"){
+  const x=c.getContext("2d");x.clearRect(0,0,14,14);x.strokeStyle=col;x.lineWidth=2;x.lineCap="round";x.lineJoin="round";
+  x.beginPath();x.moveTo(2.5,7.5);x.lineTo(5.5,10.5);x.lineTo(11.5,3.5);x.stroke();
+}
+function drawNote(c,col="#111"){
+  const x=c.getContext("2d");x.clearRect(0,0,18,18);x.fillStyle=col;x.strokeStyle=col;x.lineWidth=1.8;x.lineCap="round";x.lineJoin="round";
+  x.beginPath();x.ellipse(5,13,3,2.2,-.3,0,Math.PI*2);x.fill();x.beginPath();x.ellipse(13,11,3,2.2,-.3,0,Math.PI*2);x.fill();
+  x.beginPath();x.moveTo(7.6,12.5);x.lineTo(7.6,3.5);x.lineTo(15.6,2);x.lineTo(15.6,10.5);x.stroke();
+}
+function drawPhotoIcon(c,col="#111"){
+  const x=c.getContext("2d");x.clearRect(0,0,18,18);x.strokeStyle=col;x.lineWidth=1.7;x.lineJoin="round";
+  x.beginPath();x.roundRect(2,3,14,12,2.5);x.stroke();x.beginPath();x.arc(6.5,7.2,1.5,0,Math.PI*2);x.stroke();
+  x.beginPath();x.moveTo(3,13.5);x.lineTo(7.5,9.5);x.lineTo(10.5,12);x.lineTo(12.8,10);x.lineTo(15.5,13.5);x.stroke();
+}
+function drawChatIcon(c){
+  const x=c.getContext("2d");x.clearRect(0,0,18,18);x.strokeStyle="#fff";x.lineWidth=1.7;x.lineJoin="round";
+  x.beginPath();x.roundRect(2,2.5,14,10,3);x.stroke();x.beginPath();x.moveTo(5.5,12.5);x.lineTo(4,16);x.lineTo(8.5,12.5);x.stroke();
+}
+function drawHeart(c,liked){
+  const x=c.getContext("2d");x.clearRect(0,0,20,20);x.beginPath();
+  x.moveTo(10,17);x.bezierCurveTo(10,17,2.5,12,2.5,6.8);x.bezierCurveTo(2.5,4,4.7,2.2,7.1,2.2);
+  x.bezierCurveTo(8.6,2.2,9.6,3,10,4.1);x.bezierCurveTo(10.4,3,11.4,2.2,12.9,2.2);
+  x.bezierCurveTo(15.3,2.2,17.5,4,17.5,6.8);x.bezierCurveTo(17.5,12,10,17,10,17);x.closePath();
+  if(liked){x.fillStyle="#e11d48";x.fill()}
+  x.lineWidth=1.8;x.strokeStyle=liked?"#e11d48":"#111";x.stroke();
+}
+function drawCrown(c){
+  const x=c.getContext("2d"),w=c.width,h=c.height;x.clearRect(0,0,w,h);x.save();x.scale(w/44,h/32);
+  x.fillStyle="#ffd426";x.strokeStyle="#8a5a00";x.lineWidth=2.2;x.lineJoin="round";
+  x.beginPath();x.moveTo(6,26);x.lineTo(4,9);x.lineTo(14,16);x.lineTo(22,5);x.lineTo(30,16);x.lineTo(40,9);x.lineTo(38,26);x.closePath();x.fill();x.stroke();
+  x.fillStyle="#f5b800";x.fillRect(6,22,32,4.5);x.strokeRect(6,22,32,4.5);
+  [[4,8],[22,4],[40,8]].forEach(([tx,ty])=>{x.beginPath();x.arc(tx,ty,2.3,0,Math.PI*2);x.fillStyle="#fff3a1";x.fill();x.stroke()});
+  [{x:13,y:20,r:2.3,f:"#ef4444"},{x:22,y:18,r:2.9,f:"#3b82f6"},{x:31,y:20,r:2.3,f:"#10b981"}].forEach(g=>{
+    x.beginPath();x.arc(g.x,g.y,g.r,0,Math.PI*2);x.fillStyle=g.f;x.fill();x.lineWidth=1.2;x.strokeStyle="#5c3c00";x.stroke();
+    x.beginPath();x.arc(g.x-.7,g.y-.7,.75,0,Math.PI*2);x.fillStyle="#fff";x.fill();
+  });x.restore();
+}
+function drawPresence(c,st,bg="#fff"){
+  const x=c.getContext("2d"),sz=c.width,r=sz*.36,cx=sz/2,cy=sz/2;x.clearRect(0,0,sz,sz);
+  x.beginPath();x.arc(cx,cy,sz/2,0,Math.PI*2);x.fillStyle=bg;x.fill();
+  if(st==="idle"){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle="#f0b232";x.fill();x.beginPath();x.arc(cx-r*.35,cy-r*.35,r*.72,0,Math.PI*2);x.fillStyle=bg;x.fill()}
+  else if(st==="dnd"){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle="#f23f43";x.fill();x.fillStyle="#fff";x.fillRect(cx-r*.62,cy-r*.19,r*1.24,r*.38)}
+  else if(st==="invisible"){x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle="#80848e";x.fill();x.beginPath();x.arc(cx,cy,r*.48,0,Math.PI*2);x.fillStyle=bg;x.fill()}
+  else{x.beginPath();x.arc(cx,cy,r,0,Math.PI*2);x.fillStyle="#23a55a";x.fill()}
+}
+function renderAvatar(c,img,emoji,shape){
+  const ctx=c.getContext("2d"),sz=c.width;ctx.clearRect(0,0,sz,sz);ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.save();ctx.beginPath();shape==="circle"?ctx.arc(sz/2,sz/2,sz/2,0,Math.PI*2):ctx.roundRect(0,0,sz,sz,sz*.12);ctx.clip();
+  if(img){const m=Math.min(img.width,img.height);ctx.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,sz,sz)}
+  else{ctx.fillStyle="#f2f3f5";ctx.fillRect(0,0,sz,sz);ctx.font=`${sz*.56|0}px system-ui,Apple Color Emoji,Segoe UI Emoji,sans-serif`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText(emoji,sz/2,sz/2+sz*.04)}
+  ctx.restore();
+}
+function paintPattern(el,pat,sc=16){
+  if(!el)return sc;
+  const a="rgba(128,128,128,.22)",b="rgba(128,128,128,.32)";el.style.backgroundPosition="0 0";
+  if(pat==="dots"){el.style.backgroundImage=`radial-gradient(${b} 2.2px,transparent 2.2px)`;el.style.backgroundSize=`${sc}px ${sc}px`;return sc}
+  if(pat==="grid"){el.style.backgroundImage=`linear-gradient(to right,${a} 1px,transparent 1px),linear-gradient(to bottom,${a} 1px,transparent 1px)`;el.style.backgroundSize=`${sc}px ${sc}px`;return sc}
+  if(pat==="stripes"){const h=(sc*.3535).toFixed(2),f=(sc*.7071).toFixed(2);el.style.backgroundImage=`repeating-linear-gradient(-45deg,${a} 0,${a} ${h}px,transparent ${h}px,transparent ${f}px)`;el.style.backgroundSize=`${sc}px ${sc}px`;return sc}
+  if(pat==="checker"){const cs=Math.round(sc*1.5),hc=cs/2;el.style.backgroundImage=`linear-gradient(45deg,${a} 25%,transparent 25%),linear-gradient(-45deg,${a} 25%,transparent 25%),linear-gradient(45deg,transparent 75%,${a} 75%),linear-gradient(-45deg,transparent 75%,${a} 75%)`;el.style.backgroundSize=`${cs}px ${cs}px`;el.style.backgroundPosition=`0 0,0 ${hc}px,${hc}px -${hc}px,-${hc}px 0`;return cs}
+  el.style.backgroundImage="none";el.style.backgroundSize="auto";return sc;
+}
+</script>
+<script>
+let lastMusicKey="",avatarSyncTimer=null;
+
+function syncAvatars(){
+  if(!playerProfile)return;
+  renderAvatar($("full-avatar-canvas"),cachedAvatarImg,playerProfile.defaultEmoji,playerProfile.avatarShape);
+  const sc=$("profile-list").querySelector(".profile-row canvas.av-cv");
+  if(sc)renderAvatar(sc,cachedAvatarImg,playerProfile.defaultEmoji,playerProfile.avatarShape);
+}
+
+function renderMusic(){
+  if(!playerProfile)return;
+  const m=playerProfile.mus,body=$("music-player-body"),key=m.song?`${m.song.name}|${m.song.src.slice(0,64)}`:"none";
+  if(key===lastMusicKey)return;
+  lastMusicKey=key;
+  if(!m.song?.src){body.innerHTML=`<div class="bio-panel-empty">No song selected yet.</div>`;return}
+  body.innerHTML=`<div class="music-track-title"><canvas id="mus-trk-note" width="18" height="18"></canvas><span>${esc(m.song.name)}</span></div><audio class="music-audio-el" controls src="${esc(m.song.src)}"></audio>`;
+  drawNote($("mus-trk-note"),m.txt);
+}
+
+function renderGallery(){
+  if(!playerProfile)return;
+  const g=playerProfile.gal,photos=g.photos||[],track=$("gal-scroll-track"),empty=$("gal-empty-msg");
+  $("gal-count-pill").textContent=`${photos.length} / 100`;
+  $("gal-upload-btn").classList.toggle("hidden",photos.length>=100);
+  if(!photos.length){empty.classList.remove("hidden");track.classList.add("hidden");track.innerHTML="";return}
+  empty.classList.add("hidden");track.classList.remove("hidden");track.innerHTML="";
+  photos.forEach((src,i)=>{
+    const d=document.createElement("div");
+    d.className=`gallery-thumb-item ${g.shape==="square"?"shape-square":g.shape==="polaroid"?"shape-polaroid":""}`;
+    d.innerHTML=`<img src="${src}" alt="Gallery ${i+1}"><button type="button" class="gallery-del-btn" title="Remove">✕</button>`;
+    d.querySelector("img").onclick=()=>{$("lightbox-img").src=src;$("gallery-lightbox").classList.remove("hidden")};
+    d.querySelector(".gallery-del-btn").onclick=e=>{e.stopPropagation();g.photos.splice(i,1);renderGallery();saveAll(true)};
+    track.appendChild(d);
+  });
+}
+
+function renderFeed(){
+  if(!playerProfile)return;
+  const f=playerProfile.fd,list=$("feed-posts-list");
+  $("in-feed-perm").value=f.perm;
+  $("feed-perm-badge").textContent={you:"Only You can post",trusted:"Trusted can post",anyone:"Anyone can post"}[f.perm]||"Anyone can post";
+  $("feed-composer-wrap").classList.remove("hidden");
+  $("feed-locked-notice").classList.add("hidden");
+  list.innerHTML="";
+  if(!f.posts?.length){list.innerHTML=`<li class="empty-state">No messages yet. Say something!</li>`;return}
+  const [,,ownerFont]=getFont(playerProfile.bn.font);
+  const nick=(playerProfile.nickname||"").trim();
+  const nc=playerProfile.bn.ncol,nkc=playerProfile.bn.nkcol;
+  const ns=isLight(nc)?"0 0 2px rgba(0,0,0,.8)":"none",nks=isLight(nkc)?"0 0 2px rgba(0,0,0,.8)":"none";
+
+  f.posts.forEach(p=>{
+    const u=p.isOwner?playerProfile.username:p.username;
+    const n=p.isOwner?nick:(p.nickname||"").trim();
+    const [,,pFont]=p.isOwner?[,,ownerFont]:getFont(p.font||"default");
+    const li=document.createElement("li");
+    li.className="feed-post-item";
+    li.style.setProperty("--post-font",pFont);
+    li.style.backgroundColor=f.pbg;li.style.borderColor=f.pbrd;
+    li.style.borderRadius=f.shape==="sharp"?"2px":f.shape==="pill"?"18px":"10px";
+    const aka=n?` <span class="feed-says-label" style="color:${esc(f.says)}">aka</span> <span style="color:${esc(nkc)};text-shadow:${nks}">${esc(n)}</span>`:"";
+    li.innerHTML=`<div class="feed-post-content"><div class="feed-author-line"><span style="color:${esc(nc)};text-shadow:${ns}">${esc(u)}</span>${aka} <span class="feed-says-label" style="color:${esc(f.says)}">says:</span></div><div class="feed-post-body" style="color:${esc(f.ptxt)}">${esc(p.message)}</div></div><button type="button" class="trash-delete-btn" data-id="${esc(p.id)}" title="Delete"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></button>`;
+    list.appendChild(li);
+  });
+  list.querySelectorAll(".trash-delete-btn").forEach(b=>b.onclick=()=>{f.posts=f.posts.filter(x=>x.id!==b.dataset.id);renderFeed();saveAll(true)});
+}
+
+function renderChat(){
+  const ul=$("room-chat-messages");if(!ul)return;
+  ul.innerHTML="";
+  chatMessages.slice(-100).forEach(m=>{
+    const isMe=playerProfile&&m.isOwner;
+    const name=isMe?playerProfile.username:m.name;
+    const col=isMe?playerProfile.bn.ncol:(m.color||"#111");
+    const fid=isMe?playerProfile.bn.font:(m.font||"default");
+    const [,,fcss]=getFont(fid);
+    const li=document.createElement("li");
+    li.className="chat-msg-line";
+    li.style.setProperty("--chat-font",fcss);
+    li.innerHTML=`<strong class="chat-user-link" style="color:${esc(col)}">${esc(name)}:</strong> ${m.text?`<span>${esc(m.text)}</span>`:""}`;
+    li.querySelector(".chat-user-link").onclick=()=>{if(playerProfile)openProfile()};
+    if(m.imageUrl){
+      const im=document.createElement("img");im.className="chat-sent-img";im.src=m.imageUrl;im.alt="Chat image";
+      im.onclick=()=>{$("lightbox-img").src=m.imageUrl;$("gallery-lightbox").classList.remove("hidden")};
+      li.appendChild(im);
+    }
+    ul.appendChild(li);
+  });
+  ul.scrollTop=ul.scrollHeight;
+}
+
+function updateVisuals(){
+  const has=Boolean(playerProfile),isVis=has&&playerProfile.presence!=="invisible";
+  $("sidebar-title").textContent=`Profiles (${has?1:0})`;
+  $("online-count-pill").textContent=`${isVis?1:0} Online`;
+  $("online-count-pill").style.backgroundColor=isVis?"#e8f8ee":"#f2f3f5";
+  $("online-count-pill").style.color=isVis?"#1a7f37":"#666";
+  if(!has)return;
+
+  const p=playerProfile,b=p.bn,bi=p.bio,m=p.mus,g=p.gal,f=p.fd,pg=p.pbg;
+  const nick=(p.nickname||"").trim(),bioTxt=(p.bioText||"").trim(),[,,fcss]=getFont(b.font);
+  document.documentElement.style.setProperty("--chosen-profile-font",fcss);
+  $("font-picker-trigger").textContent=getFont(b.font)[1];$("font-picker-trigger").style.fontFamily=fcss;
+  $("font-picker-menu").querySelectorAll(".custom-font-option").forEach(o=>o.classList.toggle("selected",o.dataset.fid===b.font));
+
+  // Banner
+  const bnEl=$("profile-showcase-banner");
+  bnEl.style.backgroundColor=b.bg;bnEl.style.borderColor=b.brd;bnEl.style.boxShadow=`4px 4px 0 ${b.brd}`;
+  TILES.bn=paintPattern($("banner-pattern-layer"),b.pat,16);
+  $("full-profile-username").textContent=p.username;$("full-profile-username").style.color=b.ncol;
+  $("full-profile-aka").textContent=nick?`aka ${nick}`:"";$("full-profile-aka").style.color=b.nkcol;$("full-profile-aka").classList.toggle("hidden",!nick);
+  const stStr=`${p.status?.emoji||""} ${p.status?.text||""}`.trim();
+  $("banner-status-pill").textContent=stStr;$("banner-status-pill").classList.toggle("hidden",!stStr);
+  drawPresence($("banner-pres-cv"),p.presence,"#fff");
+
+  // Sidebar Row (clean white tab background, no pattern bleed)
+  const row=$("profile-list").querySelector(".profile-row");
+  if(row){
+    row.style.backgroundColor=b.bg;row.style.borderColor=b.brd;row.style.boxShadow=`2px 2px 0 ${b.brd}`;
+    const rn=row.querySelector(".row-username"),ra=row.querySelector(".row-aka");
+    rn.textContent=p.username;rn.style.color=b.ncol;
+    ra.textContent=nick?`aka ${nick}`:"";ra.style.color=b.nkcol;ra.classList.toggle("hidden",!nick);
+    drawPresence(row.querySelector("canvas.pres-cv"),p.presence,"#fff");
+  }
+
+  // Bio Card
+  const bioCard=$("bio-panel-card"),bioHdr=$("bio-panel-header"),bioBody=$("bio-panel-body");
+  bioCard.style.backgroundColor=bi.bg;bioCard.style.borderColor=bi.brd;bioCard.style.boxShadow=`4px 4px 0 ${bi.brd}`;
+  bioHdr.style.backgroundColor=bi.hbg;bioHdr.style.borderBottomColor=bi.brd;$("bio-hdr-text").textContent=bi.title;
+  $("bio-hdr-text").style.color=bi.hcol;
+  TILES.bhdr=paintPattern($("bhdr-pattern-layer"),bi.hpat,12);
+  TILES.bio=paintPattern($("bio-pattern-layer"),bi.pat,16);
+  bioBody.textContent=bioTxt||"No bio yet. Click Edit Bio in Identity & Avatar!";
+  bioBody.classList.toggle("bio-panel-empty",!bioTxt);bioBody.style.color=bioTxt?bi.tcol:"#888";
+
+  // Music Card
+  const musCard=$("profile-music-card"),musHdr=$("music-player-header");
+  musCard.style.backgroundColor=m.bg;musCard.style.borderColor=m.brd;musCard.style.boxShadow=`4px 4px 0 ${m.brd}`;
+  musHdr.style.backgroundColor=m.hbg;musHdr.style.borderBottomColor=m.brd;$("mus-hdr-title").textContent=m.title;$("mus-hdr-title").style.color=m.hcol;
+  drawNote($("mus-hdr-note"),m.hcol);
+  TILES.mus=paintPattern($("mus-pattern-layer"),m.pat,16);
+  const trkNote=$("mus-trk-note");if(trkNote)drawNote(trkNote,m.txt);
+  const trkTitle=$("music-player-body").querySelector(".music-track-title");if(trkTitle)trkTitle.style.color=m.txt;
+
+  // Gallery Card
+  const galCard=$("profile-gallery-card"),galHdr=$("gallery-header");
+  galCard.style.backgroundColor=g.bg;galCard.style.borderColor=g.brd;galCard.style.boxShadow=`4px 4px 0 ${g.brd}`;
+  galHdr.style.backgroundColor=g.hbg;galHdr.style.borderBottomColor=g.brd;$("gal-hdr-title").textContent=g.title;$("gal-hdr-title").style.color=g.hcol;
+  $("gal-count-pill").style.color=g.hcol;drawPhotoIcon($("gal-hdr-icon"),g.hcol);
+  TILES.gal=paintPattern($("gal-pattern-layer"),g.pat,16);
+
+  // Feed Card
+  const fdCard=$("feed-section"),fdHdr=$("feed-header");
+  fdCard.style.backgroundColor=f.bg;fdCard.style.borderColor=f.brd;fdCard.style.boxShadow=`4px 4px 0 ${f.brd}`;
+  fdHdr.style.backgroundColor=f.hbg;fdHdr.style.borderBottomColor=f.brd;$("feed-title").textContent=f.title;$("feed-title").style.color=f.hcol;
+  $("feed-perm-badge").style.color=f.hcol;
+  TILES.fd=paintPattern($("fd-pattern-layer"),f.pat,16);
+
+  // Fandom Page Background
+  const isViewing=!$("profile-view").classList.contains("hidden");
+  $("main-stage").style.setProperty("--stage-bg-col",isViewing?pg.col:"#f6f7f9");
+  const fl=$("fandom-bg-layer");
+  if(isViewing&&pg.img){fl.style.backgroundImage=`url("${pg.img}")`;fl.classList.toggle("mode-header",pg.mode==="header")}
+  else{fl.style.backgroundImage="none";fl.classList.remove("mode-header")}
+
+  // Likes Heart
+  const lk=likesMap.owner||{count:0,liked:false};
+  $("profile-like-btn").classList.toggle("liked",lk.liked);
+  $("profile-like-count").textContent=lk.count;
+  drawHeart($("profile-heart-canvas"),lk.liked);
+
+  // Sync Settings Inputs
+  $("in-presence").value=p.presence;
+  $("in-bn-bg").value=b.bg;$("in-bn-pat").value=b.pat;$("bn-anim-off").classList.toggle("active",!b.anim);$("bn-anim-on").classList.toggle("active",b.anim);
+  $("in-bn-ang").value=b.ang;$("lbl-bn-ang").textContent=`${b.ang}°`;$("in-bn-spd").value=b.spd;$("lbl-bn-spd").textContent=`${b.spd} px/s`;
+  $("in-bn-brd").value=b.brd;$("in-bn-ncol").value=b.ncol;$("in-bn-nkcol").value=b.nkcol;
+  $("in-bio-hbg").value=bi.hbg;$("in-bio-hcol").value=bi.hcol;$("in-bhdr-pat").value=bi.hpat;$("bhdr-anim-off").classList.toggle("active",!bi.hanim);$("bhdr-anim-on").classList.toggle("active",bi.hanim);
+  $("in-bhdr-ang").value=bi.hang;$("lbl-bhdr-ang").textContent=`${bi.hang}°`;$("in-bhdr-spd").value=bi.hspd;$("lbl-bhdr-spd").textContent=`${bi.hspd} px/s`;
+  $("in-bio-bg").value=bi.bg;$("in-bio-pat").value=bi.pat;$("bio-anim-off").classList.toggle("active",!bi.anim);$("bio-anim-on").classList.toggle("active",bi.anim);
+  $("in-bio-ang").value=bi.ang;$("lbl-bio-ang").textContent=`${bi.ang}°`;$("in-bio-spd").value=bi.spd;$("lbl-bio-spd").textContent=`${bi.spd} px/s`;
+  $("in-bio-brd").value=bi.brd;$("in-bio-tcol").value=bi.tcol;
+  $("in-mhdr-bg").value=m.hbg;$("in-mhdr-col").value=m.hcol;$("in-mus-bg").value=m.bg;$("in-mus-pat").value=m.pat;$("mus-anim-off").classList.toggle("active",!m.anim);$("mus-anim-on").classList.toggle("active",m.anim);
+  $("in-mus-ang").value=m.ang;$("lbl-mus-ang").textContent=`${m.ang}°`;$("in-mus-spd").value=m.spd;$("lbl-mus-spd").textContent=`${m.spd} px/s`;
+  $("in-mus-brd").value=m.brd;$("in-mus-txt").value=m.txt;
+  $("in-ghdr-bg").value=g.hbg;$("in-ghdr-col").value=g.hcol;$("in-gal-shape").value=g.shape;$("in-gal-bg").value=g.bg;$("in-gal-pat").value=g.pat;$("gal-anim-off").classList.toggle("active",!g.anim);$("gal-anim-on").classList.toggle("active",g.anim);
+  $("in-gal-ang").value=g.ang;$("lbl-gal-ang").textContent=`${g.ang}°`;$("in-gal-spd").value=g.spd;$("lbl-gal-spd").textContent=`${g.spd} px/s`;$("in-gal-brd").value=g.brd;
+  $("in-fhdr-bg").value=f.hbg;$("in-fhdr-col").value=f.hcol;$("in-fd-bg").value=f.bg;$("in-fd-pat").value=f.pat;$("fd-anim-off").classList.toggle("active",!f.anim);$("fd-anim-on").classList.toggle("active",f.anim);
+  $("in-fd-ang").value=f.ang;$("lbl-fd-ang").textContent=`${f.ang}°`;$("in-fd-spd").value=f.spd;$("lbl-fd-spd").textContent=`${f.spd} px/s`;$("in-fd-brd").value=f.brd;
+  $("in-post-bg").value=f.pbg;$("in-post-brd").value=f.pbrd;$("in-post-txt").value=f.ptxt;$("in-post-says").value=f.says;$("in-post-shape").value=f.shape;
+  $("in-pbg-col").value=pg.col;$("in-pbg-mode").value=pg.mode;
+
+  renderFeed();renderChat();
+}
+
+function buildSidebar(){
+  if(!playerProfile)return;
+  $("add-profile-btn").disabled=true;
+  $("add-profile-btn").innerHTML=`<canvas id="chk-cv" width="14" height="14"></canvas><span>Profile Active</span>`;
+  drawCheck($("chk-cv"),"#888");
+  $("profile-list").innerHTML=`<li class="profile-row"><div class="profile-row-left"><div class="sidebar-avatar-wrap"><canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas><canvas class="av-cv" width="720" height="720" style="width:42px;height:42px"></canvas><span class="status-dot"><canvas class="pres-cv" width="18" height="18" style="width:14px;height:14px"></canvas></span></div><div class="row-text-group"><div class="row-username"></div><div class="row-aka hidden"></div></div></div><button type="button" class="edit-btn" title="Customize Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button></li>`;
+  drawCrown($("profile-list").querySelector(".owner-gem-crown-sidebar"));
+  drawPencil($("profile-list").querySelector(".pen-cv"));
+  $("profile-list").querySelector(".profile-row").onclick=openProfile;
+  syncAvatars();
+}
+
+function openProfile(){
+  if(!playerProfile)return;
+  $("stage-empty-placeholder").classList.add("hidden");
+  $("profile-view").classList.remove("hidden");
+  syncAvatars();renderMusic();renderGallery();updateVisuals();
+  const au=$("music-player-body").querySelector("audio");if(au)au.play().catch(()=>{});
+}
+
+// Single Unified 60 FPS GPU Animation Loop for all 6 Pattern Layers
+const OFF={bn:[0,0],bio:[0,0],bhdr:[0,0],mus:[0,0],gal:[0,0],fd:[0,0]};
+let lastTs=null;
+function animLoop(ts){
+  if(lastTs===null)lastTs=ts;
+  const dt=Math.min((ts-lastTs)/1e3,.1);lastTs=ts;
+  if(playerProfile&&!document.hidden&&!$("profile-view").classList.contains("hidden")){
+    const p=playerProfile;
+    [
+      ["bn",$("banner-pattern-layer"),p.bn.anim,p.bn.pat,p.bn.ang,p.bn.spd],
+      ["bio",$("bio-pattern-layer"),p.bio.anim,p.bio.pat,p.bio.ang,p.bio.spd],
+      ["bhdr",$("bhdr-pattern-layer"),p.bio.hanim,p.bio.hpat,p.bio.hang,p.bio.hspd],
+      ["mus",$("mus-pattern-layer"),p.mus.anim,p.mus.pat,p.mus.ang,p.mus.spd],
+      ["gal",$("gal-pattern-layer"),p.gal.anim,p.gal.pat,p.gal.ang,p.gal.spd],
+      ["fd",$("fd-pattern-layer"),p.fd.anim,p.fd.pat,p.fd.ang,p.fd.spd]
+    ].forEach(([k,el,on,pat,ang,spd])=>{
+      if(!el)return;
+      if(on&&pat!=="none"){
+        const r=ang*Math.PI/180,w=TILES[k]*2;
+        OFF[k][0]=(OFF[k][0]+Math.cos(r)*spd*dt)%w;
+        OFF[k][1]=(OFF[k][1]+Math.sin(r)*spd*dt)%w;
+        el.style.transform=`translate3d(${OFF[k][0].toFixed(2)}px,${OFF[k][1].toFixed(2)}px,0)`;
+      }else if(el.style.transform!=="translate3d(0px, 0px, 0px)")el.style.transform="translate3d(0px,0px,0px)";
+    });
+  }
+  requestAnimationFrame(animLoop);
+}
+</script>
+<script>
+// Static Canvas Icons Setup
+drawChatIcon($("chat-hdr-canvas"));
+drawPhotoIcon($("chat-img-icon"),"#111");
+(()=>{
+  const bWrap=$("banner-avatar-wrap"),cr=document.createElement("canvas");
+  cr.className="owner-gem-crown-banner";cr.width=44;cr.height=32;bWrap.appendChild(cr);drawCrown(cr);
+  const dot=$("banner-status-dot"),pc=document.createElement("canvas");
+  pc.id="banner-pres-cv";pc.width=24;pc.height=24;pc.style.width="20px";pc.style.height="20px";dot.appendChild(pc);
+})();
+
+// Build Self-Previewing Font Picker
+FONTS.forEach(([id,lbl,css])=>{
+  const b=document.createElement("button");
+  b.type="button";b.className="custom-font-option";b.dataset.fid=id;b.textContent=lbl;b.style.fontFamily=css;
+  b.onclick=e=>{e.stopPropagation();if(!playerProfile)return;playerProfile.bn.font=id;$("font-picker-menu").classList.add("hidden");updateVisuals();saveAll(true)};
+  $("font-picker-menu").appendChild(b);
+});
+$("font-picker-trigger").onclick=e=>{e.stopPropagation();$("font-picker-menu").classList.toggle("hidden")};
+document.addEventListener("click",e=>{if(!$("custom-font-picker").contains(e.target))$("font-picker-menu").classList.add("hidden")});
+
+// Image Compressor Helper
+function compressFile(file,maxDim=420,q=0.75){
+  return new Promise(res=>{
+    const rd=new FileReader();
+    rd.onload=ev=>{const im=new Image();im.onload=()=>{let w=im.width,h=im.height;if(w>maxDim||h>maxDim){if(w>=h){h=Math.round(h*(maxDim/w));w=maxDim}else{w=Math.round(w*(maxDim/h));h=maxDim}}const c=document.createElement("canvas");c.width=w;c.height=h;c.getContext("2d").drawImage(im,0,0,w,h);res(c.toDataURL("image/jpeg",q))};im.src=ev.target.result};
+    rd.readAsDataURL(file);
+  });
+}
+
+// Create Profile & Navigation
+$("add-profile-btn").onclick=()=>{
+  if(playerProfile)return;
+  const adj=ADJS[Math.random()*ADJS.length|0],[name,emoji]=ANIMALS[Math.random()*ANIMALS.length|0];
+  playerProfile={...DEFAULTS(),username:`${adj}${name}${1e3+Math.random()*9e3|0}`,defaultEmoji:emoji};
+  buildSidebar();openProfile();saveAll(true);
+};
+$("back-btn").onclick=()=>{
+  $("profile-view").classList.add("hidden");$("stage-empty-placeholder").classList.remove("hidden");
+  $("main-stage").style.setProperty("--stage-bg-col","#f6f7f9");$("fandom-bg-layer").style.backgroundImage="none";
+  const au=$("music-player-body").querySelector("audio");if(au)au.pause();
+};
+$("sidebar-user-search").oninput=e=>{
+  const q=e.target.value.trim().toLowerCase(),row=$("profile-list").querySelector(".profile-row");
+  if(!row)return;
+  const match=!q||(playerProfile?.username||"").toLowerCase().includes(q)||(playerProfile?.nickname||"").toLowerCase().includes(q);
+  row.classList.toggle("hidden",!match);
+};
+
+// Like Button
+$("profile-like-btn").onclick=()=>{
+  if(!playerProfile)return;
+  const cur=likesMap.owner||{count:0,liked:false};
+  cur.liked=!cur.liked;cur.count=Math.max(0,cur.count+(cur.liked?1:-1));
+  likesMap.owner=cur;updateVisuals();saveAll(true);
+};
+
+// Photo Crop Modal
+let pendImg=null,pendShape="circle";
+$("upload-trigger-btn").onclick=()=>{$("photo-input").value="";$("photo-input").click()};
+$("photo-input").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=ev=>{const im=new Image();im.onload=()=>{pendImg=im;pendShape=playerProfile.avatarShape||"circle";$("shape-circle-btn").classList.toggle("active",pendShape==="circle");$("shape-square-btn").classList.toggle("active",pendShape==="square");renderAvatar($("preview-canvas"),pendImg,playerProfile.defaultEmoji,pendShape);$("crop-modal").classList.remove("hidden")};im.src=ev.target.result};
+  rd.readAsDataURL(f);
+};
+$("shape-circle-btn").onclick=()=>{pendShape="circle";$("shape-circle-btn").classList.add("active");$("shape-square-btn").classList.remove("active");renderAvatar($("preview-canvas"),pendImg,playerProfile.defaultEmoji,pendShape)};
+$("shape-square-btn").onclick=()=>{pendShape="square";$("shape-square-btn").classList.add("active");$("shape-circle-btn").classList.remove("active");renderAvatar($("preview-canvas"),pendImg,playerProfile.defaultEmoji,pendShape)};
+$("cancel-crop-btn").onclick=()=>{pendImg=null;$("crop-modal").classList.add("hidden")};
+$("accept-crop-btn").onclick=()=>{
+  if(pendImg&&playerProfile){
+    cachedAvatarImg=pendImg;playerProfile.avatarShape=pendShape;
+    const t=document.createElement("canvas");t.width=t.height=720;
+    const m=Math.min(pendImg.width,pendImg.height);
+    t.getContext("2d").drawImage(pendImg,(pendImg.width-m)/2,(pendImg.height-m)/2,m,m,0,0,720,720);
+    playerProfile.avatarDataUrl=t.toDataURL("image/jpeg",.88);
+    syncAvatars();saveAll(true);
+  }
+  pendImg=null;$("crop-modal").classList.add("hidden");
+};
+
+// Username, Bio & Status Modals
+$("edit-username-btn").onclick=()=>{if(!playerProfile)return;$("new-username-input").value=playerProfile.username;$("new-nickname-input").value=playerProfile.nickname||"";$("edit-name-modal").classList.remove("hidden");$("new-username-input").focus()};
+$("cancel-name-btn").onclick=()=>$("edit-name-modal").classList.add("hidden");
+$("save-name-btn").onclick=()=>{if(!playerProfile)return;const u=$("new-username-input").value.trim();if(u)playerProfile.username=u;playerProfile.nickname=$("new-nickname-input").value.trim();updateVisuals();saveAll(true);$("edit-name-modal").classList.add("hidden")};
+
+$("edit-bio-btn").onclick=()=>{if(!playerProfile)return;$("bio-textarea-input").value=playerProfile.bioText||"";$("edit-bio-modal").classList.remove("hidden");$("bio-textarea-input").focus()};
+$("cancel-bio-btn").onclick=()=>$("edit-bio-modal").classList.add("hidden");
+$("save-bio-btn").onclick=()=>{if(!playerProfile)return;playerProfile.bioText=$("bio-textarea-input").value.trim();updateVisuals();saveAll(true);$("edit-bio-modal").classList.add("hidden")};
+
+$("edit-status-btn").onclick=()=>{if(!playerProfile)return;$("in-status-emoji").value=playerProfile.status?.emoji||"";$("in-status-text").value=playerProfile.status?.text||"";$("status-modal").classList.remove("hidden")};
+$("cancel-st-btn").onclick=()=>$("status-modal").classList.add("hidden");
+$("save-st-btn").onclick=()=>{if(!playerProfile)return;playerProfile.status={emoji:$("in-status-emoji").value.trim(),text:$("in-status-text").value.trim()};updateVisuals();saveAll(true);$("status-modal").classList.add("hidden")};
+
+// Generic Header Title Modal (Bio, Music, Gallery, Feed)
+let titleTarget=null;
+function openTitleModal(heading,sec,key){
+  if(!playerProfile)return;
+  titleTarget=[sec,key];$("title-modal-heading").textContent=heading;$("in-generic-title").value=playerProfile[sec][key]||"";
+  $("title-modal").classList.remove("hidden");$("in-generic-title").focus();
+}
+$("edit-bio-hdr-btn").onclick=()=>openTitleModal("Edit Bio Header","bio","title");
+$("edit-mus-hdr-btn").onclick=()=>openTitleModal("Edit Music Player Title","mus","title");
+$("edit-gal-hdr-btn").onclick=()=>openTitleModal("Edit Gallery Title","gal","title");
+$("edit-fd-hdr-btn").onclick=()=>openTitleModal("Edit Feed Header Title","fd","title");
+$("cancel-title-btn").onclick=()=>$("title-modal").classList.add("hidden");
+$("save-title-btn").onclick=()=>{
+  if(playerProfile&&titleTarget){
+    const [sec,key]=titleTarget,val=$("in-generic-title").value.trim();
+    if(val)playerProfile[sec][key]=val;
+    updateVisuals();saveAll(true);
+  }
+  $("title-modal").classList.add("hidden");
+};
+
+// Helper to bind color pickers, selects, toggles & sliders cleanly
+function bindColor(id,sec,key){
+  $(id).oninput=e=>{if(!playerProfile)return;playerProfile[sec][key]=e.target.value;updateVisuals()};
+  $(id).onchange=()=>saveAll(true);
+}
+function bindSelect(id,sec,key){
+  $(id).onchange=e=>{if(!playerProfile)return;playerProfile[sec][key]=e.target.value;if(sec==="gal")renderGallery();updateVisuals();saveAll(true)};
+}
+function bindAnim(offId,onId,angId,spdId,sec,aKey,angKey,spdKey){
+  $(offId).onclick=()=>{if(!playerProfile)return;playerProfile[sec][aKey]=false;updateVisuals();saveAll(true)};
+  $(onId).onclick=()=>{if(!playerProfile)return;playerProfile[sec][aKey]=true;updateVisuals();saveAll(true)};
+  $(angId).oninput=e=>{if(!playerProfile)return;playerProfile[sec][angKey]=+e.target.value;updateVisuals();saveAll()};
+  $(spdId).oninput=e=>{if(!playerProfile)return;playerProfile[sec][spdKey]=+e.target.value;updateVisuals();saveAll()};
+}
+
+$("in-presence").onchange=e=>{if(!playerProfile)return;playerProfile.presence=e.target.value;updateVisuals();saveAll(true)};
+[["in-bn-bg","bn","bg"],["in-bn-brd","bn","brd"],["in-bn-ncol","bn","ncol"],["in-bn-nkcol","bn","nkcol"],
+ ["in-bio-hbg","bio","hbg"],["in-bio-hcol","bio","hcol"],["in-bio-bg","bio","bg"],["in-bio-brd","bio","brd"],["in-bio-tcol","bio","tcol"],
+ ["in-mhdr-bg","mus","hbg"],["in-mhdr-col","mus","hcol"],["in-mus-bg","mus","bg"],["in-mus-brd","mus","brd"],["in-mus-txt","mus","txt"],
+ ["in-ghdr-bg","gal","hbg"],["in-ghdr-col","gal","hcol"],["in-gal-bg","gal","bg"],["in-gal-brd","gal","brd"],
+ ["in-fhdr-bg","fd","hbg"],["in-fhdr-col","fd","hcol"],["in-fd-bg","fd","bg"],["in-fd-brd","fd","brd"],
+ ["in-post-bg","fd","pbg"],["in-post-brd","fd","pbrd"],["in-post-txt","fd","ptxt"],["in-post-says","fd","says"],
+ ["in-pbg-col","pbg","col"]].forEach(([id,s,k])=>bindColor(id,s,k));
+
+[["in-bn-pat","bn","pat"],["in-bhdr-pat","bio","hpat"],["in-bio-pat","bio","pat"],["in-mus-pat","mus","pat"],
+ ["in-gal-pat","gal","pat"],["in-gal-shape","gal","shape"],["in-fd-pat","fd","pat"],["in-post-shape","fd","shape"],
+ ["in-feed-perm","fd","perm"],["in-pbg-mode","pbg","mode"]].forEach(([id,s,k])=>bindSelect(id,s,k));
+
+bindAnim("bn-anim-off","bn-anim-on","in-bn-ang","in-bn-spd","bn","anim","ang","spd");
+bindAnim("bhdr-anim-off","bhdr-anim-on","in-bhdr-ang","in-bhdr-spd","bio","hanim","hang","hspd");
+bindAnim("bio-anim-off","bio-anim-on","in-bio-ang","in-bio-spd","bio","anim","ang","spd");
+bindAnim("mus-anim-off","mus-anim-on","in-mus-ang","in-mus-spd","mus","anim","ang","spd");
+bindAnim("gal-anim-off","gal-anim-on","in-gal-ang","in-gal-spd","gal","anim","ang","spd");
+bindAnim("fd-anim-off","fd-anim-on","in-fd-ang","in-fd-spd","fd","anim","ang","spd");
+
+// Individual Reset Buttons
+document.querySelectorAll("[data-rst]").forEach(btn=>btn.onclick=()=>{
+  if(!playerProfile)return;
+  const [sec,key]=btn.dataset.rst.split(".");
+  playerProfile[sec][key]=DEFAULTS()[sec][key];
+  updateVisuals();saveAll(true);
+});
+
+// Music File Import
+$("choose-song-btn").onclick=()=>{if(playerProfile)$("choose-song-modal").classList.remove("hidden")};
+$("cancel-song-btn").onclick=()=>$("choose-song-modal").classList.add("hidden");
+$("import-song-file-btn").onclick=()=>{$("in-song-file").value="";$("in-song-file").click()};
+$("in-song-file").onchange=e=>{
+  const f=e.target.files[0];if(!f||!playerProfile)return;
+  const rd=new FileReader();
+  rd.onload=ev=>{
+    playerProfile.mus.song={name:f.name,src:ev.target.result};
+    lastMusicKey="";renderMusic();saveAll(true);$("choose-song-modal").classList.add("hidden");
+    const au=$("music-player-body").querySelector("audio");if(au)au.play().catch(()=>{});
+  };
+  rd.readAsDataURL(f);
+};
+$("clear-song-btn").onclick=()=>{
+  if(!playerProfile)return;
+  const au=$("music-player-body").querySelector("audio");if(au)au.pause();
+  playerProfile.mus.song=null;lastMusicKey="";renderMusic();saveAll(true);$("choose-song-modal").classList.add("hidden");
+};
+
+// Gallery Multi-Upload (Up to 100 Photos)
+$("gal-upload-btn").onclick=()=>{$("in-gal-files").value="";$("in-gal-files").click()};
+$("in-gal-files").onchange=async e=>{
+  if(!playerProfile)return;
+  const files=Array.from(e.target.files||[]).slice(0,100-(playerProfile.gal.photos?.length||0));
+  for(const f of files){
+    const url=await compressFile(f,420,0.75);
+    playerProfile.gal.photos.push(url);
+  }
+  renderGallery();saveAll(true);
+};
+
+// Fandom Page Wallpaper Import
+$("import-pbg-btn").onclick=()=>{$("in-pbg-file").value="";$("in-pbg-file").click()};
+$("in-pbg-file").onchange=async e=>{
+  const f=e.target.files[0];if(!f||!playerProfile)return;
+  playerProfile.pbg.img=await compressFile(f,1400,0.82);
+  updateVisuals();saveAll(true);
+};
+$("clear-pbg-btn").onclick=()=>{if(!playerProfile)return;playerProfile.pbg.img="";updateVisuals();saveAll(true)};
+
+// Feed Posting
+function postToFeed(){
+  if(!playerProfile)return;
+  const txt=$("feed-message-input").value.trim();if(!txt)return;
+  playerProfile.fd.posts.unshift({id:`p_${Date.now()}_${Math.random()*1e3|0}`,isOwner:true,username:playerProfile.username,nickname:playerProfile.nickname||"",font:playerProfile.bn.font,message:txt});
+  $("feed-message-input").value="";renderFeed();saveAll(true);
+}
+$("feed-post-btn").onclick=postToFeed;
+$("feed-message-input").onkeydown=e=>{if(e.key==="Enter")postToFeed()};
+
+// Live Shared Room Chat (Saves last 100 messages)
+$("chat-drawer-toggle").onclick=()=>{
+  $("room-chat-drawer").classList.toggle("collapsed");
+  $("chat-toggle-arrow").textContent=$("room-chat-drawer").classList.contains("collapsed")?"▲":"▼";
+  renderChat();
+};
+function sendChat(){
+  if(!playerProfile)return;
+  const txt=$("room-chat-input").value.trim();if(!txt)return;
+  chatMessages.push({isOwner:true,name:playerProfile.username,color:playerProfile.bn.ncol,font:playerProfile.bn.font,text:txt,imageUrl:""});
+  if(chatMessages.length>100)chatMessages=chatMessages.slice(-100);
+  $("room-chat-input").value="";renderChat();saveAll(true);
+}
+$("room-chat-send").onclick=sendChat;
+$("room-chat-input").onkeydown=e=>{if(e.key==="Enter")sendChat()};
+$("chat-send-img-btn").onclick=()=>{$("in-chat-img-file").value="";$("in-chat-img-file").click()};
+$("in-chat-img-file").onchange=async e=>{
+  const f=e.target.files[0];if(!f||!playerProfile)return;
+  const url=await compressFile(f,480,0.75);
+  chatMessages.push({isOwner:true,name:playerProfile.username,color:playerProfile.bn.ncol,font:playerProfile.bn.font,text:$("room-chat-input").value.trim(),imageUrl:url});
+  if(chatMessages.length>100)chatMessages=chatMessages.slice(-100);
+  $("room-chat-input").value="";renderChat();saveAll(true);
+};
+
+// Lightbox Close
+$("close-lightbox-btn").onclick=()=>$("gallery-lightbox").classList.add("hidden");
+$("gallery-lightbox").onclick=e=>{if(e.target===$("gallery-lightbox"))$("gallery-lightbox").classList.add("hidden")};
+
+// Save Codes & .JSON Backup
+function encodeCode(obj){
+  const bytes=new TextEncoder().encode(JSON.stringify(obj));let bin="";
+  bytes.forEach(b=>bin+=String.fromCharCode(b));return"PCS2_"+btoa(bin);
+}
+function decodeCode(str){
+  const b64=str.trim().replace(/^PCS2_/,""),bin=atob(b64),bytes=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++)bytes[i]=bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+function mergeProfileData(raw){
+  const d=DEFAULTS();
+  return {
+    ...d,...raw,
+    status:{...d.status,...(raw.status||{})},
+    bn:{...d.bn,...(raw.bn||{})},
+    bio:{...d.bio,...(raw.bio||{})},
+    mus:{...d.mus,...(raw.mus||{})},
+    gal:{...d.gal,...(raw.gal||{}),photos:Array.isArray(raw.gal?.photos)?raw.gal.photos:[]},
+    fd:{...d.fd,...(raw.fd||{}),posts:Array.isArray(raw.fd?.posts)?raw.fd.posts:[]},
+    pbg:{...d.pbg,...(raw.pbg||{})}
+  };
+}
+
+$("open-save-code-btn").onclick=()=>{
+  if(!playerProfile)return;
+  const slim={...playerProfile,avatarDataUrl:null,mus:{...playerProfile.mus,song:null},gal:{...playerProfile.gal,photos:[]},pbg:{...playerProfile.pbg,img:""}};
+  $("profile-code-box").value=encodeCode(slim);
+  $("code-status-msg").textContent="";$("code-status-msg").classList.remove("err");
+  $("save-code-modal").classList.remove("hidden");
+};
+$("close-save-code-btn").onclick=()=>$("save-code-modal").classList.add("hidden");
+$("copy-save-code-btn").onclick=async()=>{
+  try{await navigator.clipboard.writeText($("profile-code-box").value);$("code-status-msg").classList.remove("err");$("code-status-msg").textContent="Save code copied!"}
+  catch(e){$("profile-code-box").select();document.execCommand("copy");$("code-status-msg").textContent="Save code copied!"}
+};
+$("apply-save-code-btn").onclick=()=>{
+  try{
+    const parsed=decodeCode($("profile-code-box").value);
+    if(!parsed?.username)throw 0;
+    const keepAv=playerProfile?.avatarDataUrl,keepSong=playerProfile?.mus?.song,keepPhotos=playerProfile?.gal?.photos||[],keepWall=playerProfile?.pbg?.img||"";
+    playerProfile=mergeProfileData(parsed);
+    if(!playerProfile.avatarDataUrl&&keepAv)playerProfile.avatarDataUrl=keepAv;
+    if(!playerProfile.mus.song&&keepSong)playerProfile.mus.song=keepSong;
+    if(!playerProfile.gal.photos.length&&keepPhotos.length)playerProfile.gal.photos=keepPhotos;
+    if(!playerProfile.pbg.img&&keepWall)playerProfile.pbg.img=keepWall;
+    lastMusicKey="";buildSidebar();renderMusic();renderGallery();updateVisuals();saveAll(true);
+    $("code-status-msg").classList.remove("err");$("code-status-msg").textContent="Design loaded & saved!";
+  }catch(e){$("code-status-msg").classList.add("err");$("code-status-msg").textContent="Invalid save code."}
+};
+
+$("dl-backup-btn").onclick=()=>{
+  if(!playerProfile)return;
+  const blob=new Blob([JSON.stringify(playerProfile,null,2)],{type:"application/json"}),url=URL.createObjectURL(blob),a=document.createElement("a");
+  a.href=url;a.download=`${playerProfile.username.replace(/[^a-z0-9_-]/gi,"_")}_backup.json`;a.click();URL.revokeObjectURL(url);
+};
+$("ul-backup-btn").onclick=()=>{$("in-backup-file").value="";$("in-backup-file").click()};
+$("in-backup-file").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=ev=>{
+    try{
+      const parsed=JSON.parse(ev.target.result);if(!parsed?.username)return;
+      playerProfile=mergeProfileData(parsed);cachedAvatarImg=null;lastMusicKey="";
+      if(playerProfile.avatarDataUrl){const im=new Image();im.onload=()=>{cachedAvatarImg=im;syncAvatars()};im.src=playerProfile.avatarDataUrl}
+      buildSidebar();openProfile();saveAll(true);
+    }catch(err){}
+  };
+  rd.readAsText(f);
+};
+
+// 6-Step Reset Confirmation Sequence (Keeps Profile Slot + Randomizes Animal PFP)
+const RESET_STEPS=[
+  "Reset Profile Data",
+  "Are you sure you want to reset your data?",
+  "Are you really sure?",
+  "Like, 100% sure?",
+  "This resets everything, you know...",
+  "Okay, it's your funeral!",
+  "Click me one more time to reset!"
+];
+let rstStep=0,rstTimer=null;
+function clearResetBtn(){
+  rstStep=0;const b=$("wipe-save-btn");b.textContent=RESET_STEPS[0];b.style.background="";b.style.color="";b.style.borderColor="";
+}
+$("wipe-save-btn").onclick=()=>{
+  if(!playerProfile)return;
+  clearTimeout(rstTimer);
+  const b=$("wipe-save-btn");
+  if(rstStep<RESET_STEPS.length-1){
+    rstStep++;b.textContent=RESET_STEPS[rstStep];
+    b.style.background=rstStep>=4?"#c53030":"#fff5f5";
+    b.style.color=rstStep>=4?"#fff":"#c53030";
+    b.style.borderColor=rstStep>=4?"#c53030":"#feb2b2";
+    rstTimer=setTimeout(clearResetBtn,6000);
+  }else{
+    const [,rndEmoji]=ANIMALS[Math.random()*ANIMALS.length|0];
+    const keepUser=playerProfile.username;
+    playerProfile={...DEFAULTS(),username:keepUser,defaultEmoji:rndEmoji};
+    cachedAvatarImg=null;likesMap={};lastMusicKey="";
+    const au=$("music-player-body").querySelector("audio");if(au)au.pause();
+    buildSidebar();renderMusic();renderGallery();updateVisuals();saveAll(true);
+    clearResetBtn();
+  }
+};
+
+// Startup Loader (Restores Everything from IndexedDB / localStorage)
+(async()=>{
+  try{likesMap=JSON.parse(localStorage.getItem(LS_LIKES)||"{}")}catch(e){}
+  let savedChat=await idbGet(LS_CHAT);
+  if(!savedChat){try{savedChat=JSON.parse(localStorage.getItem(LS_CHAT)||"[]")}catch(e){savedChat=[]}}
+  if(Array.isArray(savedChat))chatMessages=savedChat.slice(-100);
+  renderChat();
+
+  let savedProf=await idbGet(LS_PROFILE);
+  if(!savedProf){try{savedProf=JSON.parse(localStorage.getItem(LS_PROFILE)||"null")}catch(e){}}
+  if(savedProf?.username){
+    playerProfile=mergeProfileData(savedProf);
+    buildSidebar();
+    if(playerProfile.avatarDataUrl){
+      const im=new Image();
+      im.onload=()=>{cachedAvatarImg=im;syncAvatars()};
+      im.src=playerProfile.avatarDataUrl;
+    }
+    updateVisuals();
+  }
+  requestAnimationFrame(animLoop);
+})();
+</script>
+</body>
+</html>
+<!-- === PASTE AT THE BOTTOM OF index.html (CLEAN FIREBASE REALTIME MULTIPLAYER) === -->
+<style>
+.mp-room-bar{padding:10px 14px;background:#f8f9fa;border-bottom:1px solid #e3e5e8;display:flex;flex-direction:column;gap:6px}
+.mp-room-row{display:flex;gap:6px;align-items:center}
+.mp-room-input{flex:1;min-width:0;padding:5px 8px;border:1px solid #d4d4d4;border-radius:7px;font-size:.8rem;background:#fff;color:#111}
+.mp-status-line{display:flex;align-items:center;justify-content:space-between;font-size:.74rem;font-weight:700;color:#555}
+.mp-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#9ca3af;margin-right:5px}
+.mp-dot.live{background:#23a55a;box-shadow:0 0 6px #23a55a}
+.mp-peer-badge{font-size:.64rem;font-weight:800;text-transform:uppercase;padding:2px 5px;border-radius:5px;background:rgba(0,0,0,.08);color:#222;margin-left:5px}
+.visitor-banner-bar{background:#fff;border:1px solid #e0e0e0;border-radius:12px;padding:12px 16px;font-size:.86rem;color:#444;display:flex;align-items:center;justify-content:space-between}
+</style>
+
+<script>
+(()=>{
+  const firebaseConfig = {
+    apiKey: "AIzaSyAoYRFvdaT-H-iKfT4PYx7ApB7Y4rpUSis",
+        authDomain: "profile-customizer" + ".firebaseapp.com",
+    databaseURL: "https://profile-customizer-default-rtdb" + ".firebaseio.com",
+    projectId: "profile-customizer",
+    storageBucket: "profile-customizer" + ".firebasestorage.app",
+    messagingSenderId: "942636479115",
+    appId: "1:942636479115:web:36e20ee75af702bde65a8e"
+  };
+
+  function loadScript(src){
+    return new Promise((res,rej)=>{
+      const s=document.createElement("script");
+      s.src=src;s.onload=res;s.onerror=rej;
+      document.head.appendChild(s);
+    });
+  }
+
+  const UID_KEY="pc_firebase_uid_v1";
+  let myUid=localStorage.getItem(UID_KEY);
+  if(!myUid){
+    myUid="usr_"+Date.now().toString(36)+"_"+Math.random().toString(36).slice(2,8);
+    localStorage.setItem(UID_KEY,myUid);
+  }
+
+  const urlParams=new URLSearchParams(location.search);
+  let roomName=(urlParams.get("room")||"global-lobby").replace(/[^a-z0-9_-]/gi,"").slice(0,24)||"global-lobby";
+
+  let myOwnProfile=playerProfile;
+  let viewingUid=null;
+  const cloudProfiles=new Map();
+  const cloudImages=new Map();
+  const cloudLikes=new Map();
+
+  const sideHdr=document.querySelector(".sidebar-header");
+  if(sideHdr){
+    sideHdr.insertAdjacentHTML("afterend",`
+      <div class="mp-room-bar">
+        <div class="mp-status-line">
+          <span><span class="mp-dot" id="mp-conn-dot"></span><span id="mp-conn-text">Loading SDK...</span></span>
+          <button type="button" id="mp-copy-invite" class="btn mini-reset-btn" style="padding:2px 7px;font-size:.72rem">Copy Invite</button>
+        </div>
+        <div class="mp-room-row">
+          <input type="text" id="mp-room-input" class="mp-room-input" value="${esc(roomName)}" placeholder="Room name..." maxlength="24">
+          <button type="button" id="mp-join-btn" class="btn mini-reset-btn">Join</button>
+        </div>
+      </div>
+    `);
+  }
+
+  const leftCol=document.querySelector(".profile-two-col .profile-col:first-child");
+  const setSec=$("settings-section");
+  const visitorBar=document.createElement("div");
+  visitorBar.id="mp-visitor-bar";visitorBar.className="visitor-banner-bar hidden";
+  visitorBar.innerHTML=`<span id="mp-visitor-txt">Viewing player</span><button type="button" id="mp-back-to-me" class="btn mini-reset-btn">My Profile</button>`;
+  if(leftCol)leftCol.appendChild(visitorBar);
+
+  const topNavRight=document.querySelector(".top-nav-right");
+  const trustBtn=document.createElement("button");
+  trustBtn.type="button";trustBtn.id="mp-trust-btn";trustBtn.className="trust-action-btn hidden";
+  if(topNavRight)topNavRight.appendChild(trustBtn);
+
+  let db=null;
+  const activeRefs=[];
+
+  function setStatus(live,txt){
+    $("mp-conn-dot")?.classList.toggle("live",live);
+    if($("mp-conn-text"))$("mp-conn-text").textContent=txt;
+  }
+
+  function sanitizeForCloud(prof){
+    if(!prof)return null;
+    const galPhotos=(prof.gal?.photos||[]).slice(0,25);
+    const song=prof.mus?.song&&prof.mus.song.src.length<2_000_000?prof.mus.song:null;
+    return {
+      ...prof,
+      uid:myUid,
+      mus:{...prof.mus,song},
+      gal:{...prof.gal,photos:galPhotos}
+    };
+  }
+
+  function pushMyProfileToCloud(){
+    if(!db||!myOwnProfile)return;
+    const clean=sanitizeForCloud(myOwnProfile);
+    if(!clean)return;
+    db.ref(`rooms/${roomName}/profiles/${myUid}`).set(clean).catch(err=>console.warn("Cloud write error:",err));
+  }
+
+  function detachRoomListeners(){
+    activeRefs.forEach(([ref,ev,fn])=>ref.off(ev,fn));
+    activeRefs.length=0;
+  }
+
+  function connectToFirebaseRoom(newRoom){
+    roomName=(newRoom||"global-lobby").replace(/[^a-z0-9_-]/gi,"").slice(0,24)||"global-lobby";
+    $("mp-room-input").value=roomName;
+    detachRoomListeners();
+    cloudProfiles.clear();
+    cloudLikes.clear();
+
+    if(!db){
+      setStatus(false,"Database offline");
+      renderCloudSidebar();
+      return;
+    }
+
+    const connRef=db.ref(".info/connected");
+    const onConn=snap=>{
+      if(snap.val()===true){
+        setStatus(true,`Live: ${roomName}`);
+        const myPresRef=db.ref(`rooms/${roomName}/profiles/${myUid}/presence`);
+        myPresRef.onDisconnect().set("invisible");
+        if(myOwnProfile)pushMyProfileToCloud();
+      }else{
+        setStatus(false,"Connecting...");
+      }
+    };
+    connRef.on("value",onConn);
+    activeRefs.push([connRef,"value",onConn]);
+
+    const profRef=db.ref(`rooms/${roomName}/profiles`);
+    const onProfVal=snap=>{
+      const data=snap.val()||{};
+      cloudProfiles.clear();
+      Object.entries(data).forEach(([uid,rawProf])=>{
+        if(!rawProf?.username)return;
+        const merged=mergeProfileData(rawProf);
+        merged.uid=uid;
+        cloudProfiles.set(uid,merged);
+
+        if(uid===myUid){
+          if(myOwnProfile&&Array.isArray(merged.fd?.posts)){
+            myOwnProfile.fd.posts=merged.fd.posts;
+            if(!viewingUid)renderFeed();
+          }
+        }else if(merged.avatarDataUrl&&cloudImages.get(uid)?.src!==merged.avatarDataUrl){
+          const im=new Image();
+          im.onload=()=>{cloudImages.set(uid,im);renderCloudSidebar();if(viewingUid===uid)syncViewMode()};
+          im.src=merged.avatarDataUrl;
+        }
+      });
+
+      renderCloudSidebar();
+      if(viewingUid&&cloudProfiles.has(viewingUid)){
+        playerProfile=cloudProfiles.get(viewingUid);
+        syncViewMode();
+      }
+    };
+    profRef.on("value",onProfVal);
+    activeRefs.push([profRef,"value",onProfVal]);
+
+    const likesRef=db.ref(`rooms/${roomName}/likes`);
+    const onLikesVal=snap=>{
+      const data=snap.val()||{};
+      cloudLikes.clear();
+      Object.entries(data).forEach(([targetUid,byMap])=>{
+        const voters=byMap&&typeof byMap==="object"?Object.keys(byMap):[];
+        cloudLikes.set(targetUid,{count:voters.length,likedByMe:voters.includes(myUid)});
+      });
+      syncLikeDisplay();
+    };
+    likesRef.on("value",onLikesVal);
+    activeRefs.push([likesRef,"value",onLikesVal]);
+
+    const chatRef=db.ref(`rooms/${roomName}/chat`).limitToLast(100);
+    const onChatVal=snap=>{
+      const data=snap.val()||{};
+      const arr=Object.entries(data)
+        .map(([k,v])=>({...v,fbKey:k,isOwner:v.senderUid===myUid}))
+        .sort((a,b)=>(a.ts||0)-(b.ts||0));
+      chatMessages=arr.slice(-100);
+      renderChat();
+    };
+    chatRef.on("value",onChatVal);
+    activeRefs.push([chatRef,"value",onChatVal]);
+  }
+
+  function renderCloudSidebar(){
+    if(!myOwnProfile&&playerProfile&&!viewingUid)myOwnProfile=playerProfile;
+    const list=$("profile-list");if(!list)return;
+
+    const entries=[];
+    if(myOwnProfile)entries.push({uid:myUid,profile:myOwnProfile,isMe:true});
+    cloudProfiles.forEach((prof,uid)=>{
+      if(uid!==myUid)entries.push({uid,profile:prof,isMe:false});
+    });
+
+    const onlineCnt=entries.filter(e=>e.profile.presence!=="invisible").length;
+    $("sidebar-title").textContent=`Profiles (${entries.length})`;
+    $("online-count-pill").textContent=`${onlineCnt} Online`;
+    $("online-count-pill").style.backgroundColor=onlineCnt>0?"#e8f8ee":"#f2f3f5";
+    $("online-count-pill").style.color=onlineCnt>0?"#1a7f37":"#666";
+
+    if(entries.length===0){
+      list.innerHTML=`<li class="empty-state">Click + Create My Profile below to begin</li>`;
+      return;
+    }
+
+    const q=($("sidebar-user-search")?.value||"").trim().toLowerCase();
+    list.innerHTML="";
+
+    entries.forEach(ent=>{
+      const p=ent.profile,b=p.bn,nick=(p.nickname||"").trim(),[,,fcss]=getFont(b.font);
+      const li=document.createElement("li");
+      li.className="profile-row";
+      li.style.backgroundColor=b.bg;li.style.borderColor=b.brd;li.style.boxShadow=`2px 2px 0 ${b.brd}`;
+      if(q&&!p.username.toLowerCase().includes(q)&&!nick.toLowerCase().includes(q))li.classList.add("hidden");
+
+      li.innerHTML=`
+        <div class="profile-row-left">
+          <div class="sidebar-avatar-wrap">
+            ${ent.isMe?`<canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas>`:""}
+            <canvas class="av-cv" width="720" height="720" style="width:42px;height:42px"></canvas>
+            <span class="status-dot"><canvas class="pres-cv" width="18" height="18" style="width:14px;height:14px"></canvas></span>
+          </div>
+          <div class="row-text-group">
+            <div class="row-username" style="color:${esc(b.ncol)};font-family:${fcss}">${esc(p.username)}${ent.isMe?`<span class="mp-peer-badge">YOU</span>`:""}</div>
+            <div class="row-aka ${nick?"":"hidden"}" style="color:${esc(b.nkcol)};font-family:${fcss}">${nick?`aka ${esc(nick)}`:""}</div>
+          </div>
+        </div>
+        ${ent.isMe?`<button type="button" class="edit-btn" title="Customize Your Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button>`:""}
+      `;
+
+      if(ent.isMe){
+        drawCrown(li.querySelector(".owner-gem-crown-sidebar"));
+        drawPencil(li.querySelector(".pen-cv"));
+      }
+      renderAvatar(li.querySelector("canvas.av-cv"),ent.isMe?cachedAvatarImg:(cloudImages.get(ent.uid)||null),p.defaultEmoji,p.avatarShape);
+      drawPresence(li.querySelector("canvas.pres-cv"),p.presence,"#fff");
+
+      li.onclick=()=>{
+        if(ent.isMe){viewingUid=null;playerProfile=myOwnProfile}
+        else{viewingUid=ent.uid;playerProfile=cloudProfiles.get(ent.uid)}
+        openProfile();
+      };
+      list.appendChild(li);
+    });
+  }
+
+  function syncLikeDisplay(){
+    const targetUid=viewingUid||myUid;
+    const info=cloudLikes.get(targetUid)||{count:0,likedByMe:false};
+    $("profile-like-btn").classList.toggle("liked",info.likedByMe);
+    $("profile-like-count").textContent=String(info.count);
+    drawHeart($("profile-heart-canvas"),info.likedByMe);
+  }
+
+  function syncViewMode(){
+    const isOther=Boolean(viewingUid);
+    setSec?.classList.toggle("hidden",isOther);
+    visitorBar?.classList.toggle("hidden",!isOther);
+    $("choose-song-btn")?.classList.toggle("hidden",isOther);
+    $("gal-upload-btn")?.classList.toggle("hidden",isOther||(playerProfile?.gal?.photos?.length||0)>=100);
+    document.querySelector(".owner-gem-crown-banner")?.classList.toggle("hidden",isOther);
+    syncLikeDisplay();
+
+    if(isOther&&playerProfile){
+      $("mp-visitor-txt").textContent=`Viewing ${playerProfile.username}'s profile`;
+      trustBtn.classList.remove("hidden");
+      const trusted=(myOwnProfile?.trusted||[]).includes(viewingUid);
+      trustBtn.textContent=trusted?"Distrust User":"Trust User";
+      trustBtn.classList.toggle("is-trusted",trusted);
+
+      const perm=playerProfile.fd?.perm||"anyone";
+      const allowed=perm==="anyone"||(perm==="trusted"&&(playerProfile.trusted||[]).includes(myUid));
+      $("feed-composer-wrap")?.classList.toggle("hidden",!allowed);
+      $("feed-locked-notice")?.classList.toggle("hidden",allowed);
+    }else{
+      trustBtn.classList.add("hidden");
+    }
+  }
+
+  window.buildSidebar=renderCloudSidebar;
+
+  window.syncAvatars=function(){
+    if(!playerProfile)return;
+    renderAvatar($("full-avatar-canvas"),viewingUid?(cloudImages.get(viewingUid)||null):cachedAvatarImg,playerProfile.defaultEmoji,playerProfile.avatarShape);
+    renderCloudSidebar();
+  };
+
+  const origUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    origUpd();
+    renderCloudSidebar();
+    syncViewMode();
+  };
+
+  const origOpen=window.openProfile;
+  window.openProfile=function(){
+    origOpen();
+    syncViewMode();
+  };
+
+  const origSave=window.saveAll;
+  window.saveAll=function(now=false){
+    if(!viewingUid){
+      myOwnProfile=playerProfile;
+      origSave(now);
+      if(now)pushMyProfileToCloud();
+    }
+  };
+
+  $("profile-like-btn").onclick=()=>{
+    if(!playerProfile||!db)return;
+    const targetUid=viewingUid||myUid;
+    const info=cloudLikes.get(targetUid)||{count:0,likedByMe:false};
+    const likeRef=db.ref(`rooms/${roomName}/likes/${targetUid}/${myUid}`);
+    if(info.likedByMe)likeRef.remove();
+    else likeRef.set(true);
+  };
+
+  trustBtn.onclick=()=>{
+    if(!viewingUid||!myOwnProfile)return;
+    myOwnProfile.trusted=myOwnProfile.trusted||[];
+    if(myOwnProfile.trusted.includes(viewingUid)){
+      myOwnProfile.trusted=myOwnProfile.trusted.filter(x=>x!==viewingUid);
+    }else{
+      myOwnProfile.trusted.push(viewingUid);
+    }
+    origSave(true);
+    pushMyProfileToCloud();
+    syncViewMode();
+  };
+
+  const ownerFeedPost=$("feed-post-btn").onclick;
+  function submitCloudFeedPost(){
+    if(!viewingUid){
+      ownerFeedPost();
+      pushMyProfileToCloud();
+      return;
+    }
+    if(!myOwnProfile||!db)return;
+    const txt=$("feed-message-input").value.trim();
+    if(!txt)return;
+
+    const postObj={
+      id:`p_${Date.now()}_${Math.random().toString(36).slice(2,6)}`,
+      isOwner:false,
+      senderUid:myUid,
+      username:myOwnProfile.username,
+      nickname:myOwnProfile.nickname||"",
+      font:myOwnProfile.bn.font,
+      message:txt
+    };
+
+    const currentPosts=Array.isArray(playerProfile.fd?.posts)?[...playerProfile.fd.posts]:[];
+    currentPosts.unshift(postObj);
+    $("feed-message-input").value="";
+    db.ref(`rooms/${roomName}/profiles/${viewingUid}/fd/posts`).set(currentPosts);
+  }
+  $("feed-post-btn").onclick=submitCloudFeedPost;
+  $("feed-message-input").onkeydown=e=>{if(e.key==="Enter")submitCloudFeedPost()};
+
+  $("room-chat-send").onclick=()=>{
+    if(!myOwnProfile||!db)return;
+    const txt=$("room-chat-input").value.trim();
+    if(!txt)return;
+    $("room-chat-input").value="";
+    db.ref(`rooms/${roomName}/chat`).push({
+      senderUid:myUid,
+      name:myOwnProfile.username,
+      color:myOwnProfile.bn.ncol,
+      font:myOwnProfile.bn.font,
+      text:txt,
+      imageUrl:"",
+      ts:Date.now()
+    });
+  };
+
+  $("in-chat-img-file").onchange=async e=>{
+    const f=e.target.files[0];
+    if(!f||!myOwnProfile||!db)return;
+    const url=await compressFile(f,480,0.75);
+    const txt=$("room-chat-input").value.trim();
+    $("room-chat-input").value="";
+    db.ref(`rooms/${roomName}/chat`).push({
+      senderUid:myUid,
+      name:myOwnProfile.username,
+      color:myOwnProfile.bn.ncol,
+      font:myOwnProfile.bn.font,
+      text:txt,
+      imageUrl:url,
+      ts:Date.now()
+    });
+  };
+
+  const origRenderChat=window.renderChat;
+  window.renderChat=function(){
+    origRenderChat();
+    const lis=$("room-chat-messages")?.querySelectorAll(".chat-msg-line")||[];
+    const recent=chatMessages.slice(-100);
+    lis.forEach((li,idx)=>{
+      const m=recent[idx];
+      const link=li.querySelector(".chat-user-link");
+      if(link&&m?.senderUid){
+        link.onclick=()=>{
+          if(m.senderUid===myUid&&myOwnProfile){
+            viewingUid=null;playerProfile=myOwnProfile;openProfile();
+          }else if(cloudProfiles.has(m.senderUid)){
+            viewingUid=m.senderUid;playerProfile=cloudProfiles.get(m.senderUid);openProfile();
+          }
+        };
+      }
+    });
+  };
+
+  $("mp-back-to-me").onclick=()=>{
+    if(!myOwnProfile)return;
+    viewingUid=null;playerProfile=myOwnProfile;openProfile();
+  };
+
+  $("mp-join-btn").onclick=()=>connectToFirebaseRoom($("mp-room-input").value);
+  $("mp-room-input").onkeydown=e=>{if(e.key==="Enter")connectToFirebaseRoom($("mp-room-input").value)};
+
+  $("mp-copy-invite").onclick=async()=>{
+    const shareUrl=new URL(location.href);
+    shareUrl.searchParams.set("room",roomName);
+    try{await navigator.clipboard.writeText(shareUrl.toString())}catch(e){}
+    const btn=$("mp-copy-invite");
+    btn.textContent="Copied!";
+    setTimeout(()=>btn.textContent="Copy Invite",1800);
+  };
+
+  // Load full Firebase compat SDK scripts sequentially, then connect!
+  (async()=>{
+    try{
+      const fbBase = "https://www.gstatic" + ".com/firebasejs/10.14.1/";
+      await loadScript(fbBase + "firebase-app-compat.js");
+      await loadScript(fbBase + "firebase-database-compat.js");
+      if(!firebase.apps.length)firebase.initializeApp(firebaseConfig);
+      db=firebase.database();
+      if(playerProfile&&!viewingUid)myOwnProfile=playerProfile;
+      connectToFirebaseRoom(roomName);
+    }catch(err){
+      console.error("Failed to load Firebase SDK:",err);
+      setStatus(false,"Database offline");
+    }
+  })();
+})();
+</script>
+<!-- === PASTE AT THE BOTTOM OF index.html (ROOT-LEVEL FONT FILES) === -->
+<style>
+@font-face{font-family:'F_AmaticSC';src:url('AmaticSC-Regular.ttf')}
+@font-face{font-family:'F_Annie';src:url('AnnieUseYourTelescope-Regular.ttf')}
+@font-face{font-family:'F_Balsamiq';src:url('BalsamiqSans-Regular.ttf')}
+@font-face{font-family:'F_Bytesized';src:url('Bytesized-Regular.ttf')}
+@font-face{font-family:'F_Caveat';src:url('Caveat-VariableFont_wght.ttf')}
+@font-face{font-family:'F_ComicNeue';src:url('ComicNeue-Regular.ttf')}
+@font-face{font-family:'F_Fredoka';src:url('Fredoka-VariableFont_wdth,wght.ttf')}
+@font-face{font-family:'F_GoogleSans';src:url('GoogleSans-VariableFont_GRAD,opsz,wght.ttf')}
+@font-face{font-family:'F_IndieFlower';src:url('IndieFlower-Regular.ttf')}
+@font-face{font-family:'F_Josefin';src:url('JosefinSans-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Jost';src:url('Jost-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Merriweather';src:url('Merriweather-VariableFont_opsz,wdth,wght.ttf')}
+@font-face{font-family:'F_Montserrat';src:url('Montserrat-VariableFont_wght.ttf')}
+@font-face{font-family:'F_NixieOne';src:url('NixieOne-Regular.ttf')}
+@font-face{font-family:'F_NotoSans';src:url('NotoSans-Regular.ttf')}
+@font-face{font-family:'F_Nunito';src:url('Nunito-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Orbitron';src:url('Orbitron-VariableFont_wght.ttf')}
+@font-face{font-family:'F_OSPixel';src:url('OSPixelSans.ttf')}
+@font-face{font-family:'F_Overpass';src:url('Overpass-VariableFont_wght.ttf')}
+@font-face{font-family:'F_PatrickHand';src:url('PatrickHand-Regular.ttf')}
+@font-face{font-family:'F_Marker';src:url('PermanentMarker-Regular.ttf')}
+@font-face{font-family:'F_PTSans';src:url('PTSans-Regular.ttf')}
+@font-face{font-family:'F_Quicksand';src:url('Quicksand-VariableFont_wght.ttf')}
+@font-face{font-family:'F_Rajdhani';src:url('Rajdhani-Regular.ttf')}
+@font-face{font-family:'F_Roboto';src:url('Roboto-VariableFont_wdth,wght.ttf')}
+@font-face{font-family:'F_SueEllen';src:url('SueEllenFrancisco-Regular.ttf')}
+@font-face{font-family:'F_Ubuntu';src:url('Ubuntu-Regular.ttf')}
+</style>
