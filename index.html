@@ -1827,3 +1827,161 @@ $("wipe-save-btn").onclick=()=>{
   enforceOwnerProtection();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX MULTI-USER SIDEBAR DISPLAY) === -->
+<script>
+(()=>{
+  const SITE_OWNER = "huxagon";
+  const OWNER_KEY_STORAGE = "pc_verified_owner_token_v1";
+  const MY_UID = localStorage.getItem("pc_firebase_uid_v1") || "";
+
+  // Wait for Firebase db to be ready, then attach a direct, un-overridable room listener
+  const waitDb = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(waitDb);
+
+    const db = firebase.database();
+    const roomInput = $("mp-room-input");
+    let currentRoom = (roomInput?.value || "global-lobby").trim() || "global-lobby";
+    let roomRef = null;
+    const avatarCache = new Map();
+
+    function renderAllRoomUsers(profilesObj) {
+      const list = $("profile-list");
+      if (!list) return;
+
+      const entries = Object.entries(profilesObj || {})
+        .filter(([, p]) => p && p.username)
+        .map(([uid, raw]) => ({
+          uid,
+          prof: mergeProfileData(raw),
+          isMe: uid === MY_UID,
+          isOwner: (raw.username || "").trim().toLowerCase() === SITE_OWNER.toLowerCase()
+        }));
+
+      // Sort: 1) Site Owner ("huxagon") at very top, 2) Current user ("YOU"), 3) Everyone else
+      entries.sort((a, b) => {
+        if (a.isOwner !== b.isOwner) return a.isOwner ? -1 : 1;
+        if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+        return a.prof.username.localeCompare(b.prof.username);
+      });
+
+      const totalCount = entries.length;
+      const onlineCount = entries.filter((e) => e.prof.presence !== "invisible").length;
+
+      $("sidebar-title").textContent = `Profiles (${totalCount})`;
+      $("online-count-pill").textContent = `${onlineCount} Online`;
+      $("online-count-pill").style.backgroundColor = onlineCount > 0 ? "#e8f8ee" : "#f2f3f5";
+      $("online-count-pill").style.color = onlineCount > 0 ? "#1a7f37" : "#666666";
+
+      if (totalCount === 0) {
+        list.innerHTML = `<li class="empty-state">Click + Create My Profile below to begin</li>`;
+        return;
+      }
+
+      const searchQ = ($("sidebar-user-search")?.value || "").trim().toLowerCase();
+      list.innerHTML = "";
+
+      entries.forEach((ent) => {
+        const p = ent.prof;
+        const b = p.bn;
+        const nick = (p.nickname || "").trim();
+        const [, , fcss] = getFont(b.font);
+
+        const li = document.createElement("li");
+        li.className = "profile-row";
+        li.style.backgroundColor = b.bg;
+        li.style.borderColor = b.brd;
+        li.style.boxShadow = `2px 2px 0 ${b.brd}`;
+
+        if (searchQ && !p.username.toLowerCase().includes(searchQ) && !nick.toLowerCase().includes(searchQ)) {
+          li.classList.add("hidden");
+        }
+
+        const verifiedOwner = Boolean(localStorage.getItem(OWNER_KEY_STORAGE));
+        const canEditThis = ent.isMe && (!ent.isOwner || verifiedOwner);
+
+        li.innerHTML = `
+          <div class="profile-row-left">
+            <div class="sidebar-avatar-wrap">
+              ${ent.isOwner ? `<canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas>` : ""}
+              <canvas class="av-cv" width="720" height="720" style="width:42px;height:42px"></canvas>
+              <span class="status-dot"><canvas class="pres-cv" width="18" height="18" style="width:14px;height:14px"></canvas></span>
+            </div>
+            <div class="row-text-group">
+              <div class="row-username" style="color:${esc(b.ncol)};font-family:${fcss}">${esc(p.username)}${ent.isMe ? `<span class="mp-peer-badge">YOU</span>` : ""}</div>
+              <div class="row-aka ${nick ? "" : "hidden"}" style="color:${esc(b.nkcol)};font-family:${fcss}">${nick ? `aka ${esc(nick)}` : ""}</div>
+            </div>
+          </div>
+          ${canEditThis ? `<button type="button" class="edit-btn" title="Customize Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button>` : ""}
+        `;
+
+        if (ent.isOwner) {
+          drawCrown(li.querySelector(".owner-gem-crown-sidebar"));
+        }
+        if (canEditThis) {
+          drawPencil(li.querySelector(".pen-cv"));
+        }
+
+        // Load & draw avatar
+        const avCanvas = li.querySelector("canvas.av-cv");
+        if (ent.isMe && cachedAvatarImg) {
+          renderAvatar(avCanvas, cachedAvatarImg, p.defaultEmoji, p.avatarShape);
+        } else if (p.avatarDataUrl) {
+          if (avatarCache.has(p.avatarDataUrl)) {
+            renderAvatar(avCanvas, avatarCache.get(p.avatarDataUrl), p.defaultEmoji, p.avatarShape);
+          } else {
+            renderAvatar(avCanvas, null, p.defaultEmoji, p.avatarShape);
+            const im = new Image();
+            im.onload = () => {
+              avatarCache.set(p.avatarDataUrl, im);
+              renderAvatar(avCanvas, im, p.defaultEmoji, p.avatarShape);
+            };
+            im.src = p.avatarDataUrl;
+          }
+        } else {
+          renderAvatar(avCanvas, null, p.defaultEmoji, p.avatarShape);
+        }
+
+        drawPresence(li.querySelector("canvas.pres-cv"), p.presence, "#fff");
+
+        // Click card to open that user's profile
+        li.onclick = () => {
+          playerProfile = p;
+          if (p.avatarDataUrl && avatarCache.has(p.avatarDataUrl)) {
+            cachedAvatarImg = avatarCache.get(p.avatarDataUrl);
+          } else if (!ent.isMe) {
+            cachedAvatarImg = null;
+          }
+          openProfile();
+
+          // Hide settings & edit controls if viewing someone else's profile
+          const isOtherUser = !canEditThis;
+          $("settings-section")?.classList.toggle("hidden", isOtherUser);
+          $("choose-song-btn")?.classList.toggle("hidden", isOtherUser);
+          $("gal-upload-btn")?.classList.toggle("hidden", isOtherUser || (p.gal?.photos?.length || 0) >= 100);
+          document.querySelectorAll(".gallery-del-btn, .trash-delete-btn").forEach((b) => {
+            if (isOtherUser) b.remove();
+          });
+        };
+
+        list.appendChild(li);
+      });
+    }
+
+    function watchRoom(rName) {
+      if (roomRef) roomRef.off();
+      currentRoom = (rName || "global-lobby").trim() || "global-lobby";
+      roomRef = db.ref(`rooms/${currentRoom}/profiles`);
+      roomRef.on("value", (snap) => {
+        renderAllRoomUsers(snap.val() || {});
+      });
+    }
+
+    $("mp-join-btn")?.addEventListener("click", () => {
+      setTimeout(() => watchRoom($("mp-room-input")?.value), 50);
+    });
+
+    watchRoom(currentRoom);
+  }, 200);
+})();
+</script>
