@@ -1619,3 +1619,211 @@ $("wipe-save-btn").onclick=()=>{
 @font-face{font-family:'F_SueEllen';src:url('SueEllenFrancisco-Regular.ttf')}
 @font-face{font-family:'F_Ubuntu';src:url('Ubuntu-Regular.ttf')}
 </style>
+<!-- === PASTE AT THE BOTTOM OF index.html (PIN SITE OWNER AT TOP + OWNER-ONLY CROWN) === -->
+<script>
+(() => {
+  const SITE_OWNER_USERNAME = "huxagon";
+
+  function isSiteOwner(prof) {
+    if (!prof) return false;
+    return (prof.username || "").trim().toLowerCase() === SITE_OWNER_USERNAME.toLowerCase();
+  }
+
+  // 1. Re-sort sidebar so the Site Owner ("huxagon") is ALWAYS pinned at #1
+  //    and ONLY the Site Owner receives the tilted yellow gem crown
+  const listEl = $("profile-list");
+  if (listEl) {
+    const pinOwnerObserver = new MutationObserver(() => {
+      const rows = Array.from(listEl.querySelectorAll(".profile-row"));
+      if (!rows.length) return;
+
+      rows.forEach((row) => {
+        const nameText = (row.querySelector(".row-username")?.textContent || "")
+          .replace(/YOU$/i, "")
+          .trim()
+          .toLowerCase();
+        const ownerRow = nameText === SITE_OWNER_USERNAME.toLowerCase();
+        const avWrap = row.querySelector(".sidebar-avatar-wrap");
+
+        if (ownerRow) {
+          // Pin Site Owner to the very top of the list
+          if (listEl.firstElementChild !== row) {
+            listEl.insertBefore(row, listEl.firstElementChild);
+          }
+          // Ensure Site Owner always has the tilted gem crown
+          if (avWrap && !avWrap.querySelector(".owner-gem-crown-sidebar")) {
+            const sc = document.createElement("canvas");
+            sc.className = "owner-gem-crown-sidebar";
+            sc.width = 28;
+            sc.height = 20;
+            avWrap.appendChild(sc);
+            drawCrown(sc);
+          }
+        } else {
+          // Remove crown from non-owner visitors
+          avWrap?.querySelector(".owner-gem-crown-sidebar")?.remove();
+        }
+      });
+    });
+
+    pinOwnerObserver.observe(listEl, { childList: true });
+  }
+
+  // 2. Also ensure the Main Banner Crown ONLY appears on the Site Owner's profile
+  function syncBannerOwnerCrown() {
+    const bannerWrap = $("banner-avatar-wrap");
+    if (!bannerWrap) return;
+    let bc = bannerWrap.querySelector(".owner-gem-crown-banner");
+    if (isSiteOwner(playerProfile)) {
+      if (!bc) {
+        bc = document.createElement("canvas");
+        bc.className = "owner-gem-crown-banner";
+        bc.width = 44;
+        bc.height = 32;
+        bannerWrap.appendChild(bc);
+        drawCrown(bc);
+      }
+      bc.classList.remove("hidden");
+    } else if (bc) {
+      bc.classList.add("hidden");
+    }
+  }
+
+  const origUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    origUpd();
+    syncBannerOwnerCrown();
+  };
+
+  const origOpen = window.openProfile;
+  window.openProfile = function () {
+    origOpen();
+    syncBannerOwnerCrown();
+  };
+
+  syncBannerOwnerCrown();
+})();
+</script>
+<!-- === PASTE AT THE BOTTOM OF index.html (OWNER LOCK + SECRET KEY RECOGNITION) === -->
+<style>
+.owner-lock-btn{padding:3px 8px;border-radius:6px;border:1px solid #d4d4d4;background:#fff;font-size:.72rem;font-weight:700;color:#444;cursor:pointer}
+.owner-lock-btn.unlocked{background:#fff8db;border-color:#f5b800;color:#8a5a00}
+</style>
+
+<script>
+(()=>{
+  const SITE_OWNER_NAME = "huxagon";
+  // CHANGE THIS TO YOUR OWN SECRET PASSPHRASE (keep it private!):
+  const OWNER_SECRET_KEY = "r41nb0wc4t 133185";
+  const OWNER_AUTH_STORAGE = "pc_verified_owner_token_v1";
+
+  function amIVerifiedOwner() {
+    return localStorage.getItem(OWNER_AUTH_STORAGE) === OWNER_SECRET_KEY;
+  }
+
+  // 1. Add a discreet "Owner Unlock" / "Owner Verified" button to the sidebar header
+  const sideHdr = document.querySelector(".sidebar-header");
+  if (sideHdr) {
+    const lockBtn = document.createElement("button");
+    lockBtn.type = "button";
+    lockBtn.id = "owner-verify-btn";
+    lockBtn.className = "owner-lock-btn";
+    sideHdr.appendChild(lockBtn);
+
+    function syncLockBtn() {
+      const ok = amIVerifiedOwner();
+      lockBtn.textContent = ok ? "👑 Owner" : "Owner Login";
+      lockBtn.classList.toggle("unlocked", ok);
+      lockBtn.title = ok ? "Verified site owner (click to lock)" : "Verify site owner key";
+    }
+
+    lockBtn.onclick = () => {
+      if (amIVerifiedOwner()) {
+        localStorage.removeItem(OWNER_AUTH_STORAGE);
+        syncLockBtn();
+        location.reload();
+        return;
+      }
+      const entered = prompt("Enter your Owner Secret Key:");
+      if (entered === null) return;
+      if (entered.trim() === OWNER_SECRET_KEY) {
+        localStorage.setItem(OWNER_AUTH_STORAGE, OWNER_SECRET_KEY);
+        syncLockBtn();
+        alert("Welcome back, huxagon! Owner access unlocked on this browser.");
+        location.reload();
+      } else {
+        alert("Incorrect Owner Key.");
+      }
+    };
+
+    syncLockBtn();
+  }
+
+  // 2. Prevent anyone who is NOT verified from naming their profile "huxagon"
+  const oldSaveName = $("save-name-btn")?.onclick;
+  if ($("save-name-btn")) {
+    $("save-name-btn").onclick = () => {
+      const typed = ($("new-username-input")?.value || "").trim().toLowerCase();
+      if (typed === SITE_OWNER_NAME.toLowerCase() && !amIVerifiedOwner()) {
+        alert('The username "huxagon" is reserved for the site owner!');
+        return;
+      }
+      if (oldSaveName) oldSaveName();
+    };
+  }
+
+  // Also block importing a Save Code or JSON backup with "huxagon" unless verified
+  const oldApplyCode = $("apply-save-code-btn")?.onclick;
+  if ($("apply-save-code-btn")) {
+    $("apply-save-code-btn").onclick = () => {
+      try {
+        const raw = $("profile-code-box").value.trim().replace(/^PCS2_/, "");
+        const parsed = JSON.parse(atob(raw));
+        if ((parsed?.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase() && !amIVerifiedOwner()) {
+          $("code-status-msg").classList.add("err");
+          $("code-status-msg").textContent = 'The username "huxagon" is reserved for the site owner.';
+          return;
+        }
+      } catch (e) {}
+      if (oldApplyCode) oldApplyCode();
+    };
+  }
+
+  // 3. Enforce strict Read-Only Lock whenever a non-verified visitor views "huxagon"
+  function enforceOwnerProtection() {
+    if (!playerProfile) return;
+    const isHuxagon = (playerProfile.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase();
+
+    if (isHuxagon && !amIVerifiedOwner()) {
+      // Force hide all editing controls, modals, song uploader, gallery uploader, and delete buttons
+      $("settings-section")?.classList.add("hidden");
+      $("choose-song-btn")?.classList.add("hidden");
+      $("gal-upload-btn")?.classList.add("hidden");
+      document.querySelectorAll(".gallery-del-btn, .trash-delete-btn").forEach((b) => b.remove());
+    } else if (isHuxagon && amIVerifiedOwner()) {
+      // Attach ownerProof token when pushing your profile to Firebase so database rules recognize you
+      playerProfile.ownerKey = OWNER_SECRET_KEY;
+    }
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    prevUpd();
+    enforceOwnerProtection();
+  };
+
+  const prevOpen = window.openProfile;
+  window.openProfile = function () {
+    prevOpen();
+    enforceOwnerProtection();
+  };
+
+  const prevFeed = window.renderFeed;
+  window.renderFeed = function () {
+    prevFeed();
+    enforceOwnerProtection();
+  };
+
+  enforceOwnerProtection();
+})();
+</script>
