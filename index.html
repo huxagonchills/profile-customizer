@@ -3432,3 +3432,39 @@ function loadScript(src){
   injectInfoCardIcons();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (BALANCED 2-COLUMN CARD LAYOUT + NO INFO ICONS) === -->
+<style>
+.info-chip-icon {
+  display: none !important;
+}
+</style>
+
+<script>
+(() => {
+  const cols = document.querySelectorAll(".profile-two-col > .profile-col");
+  const leftCol = cols[0];
+  const pollCard = $("profile-poll-card");
+  const linksCard = $("profile-links-card");
+  const feedCard = $("feed-section");
+
+  // Move Poll, Links, and Feed cards into the Left Column right under your Showcase Banner
+  if (leftCol) {
+    [pollCard, linksCard, feedCard].forEach((card) => {
+      if (card) leftCol.appendChild(card);
+    });
+  }
+
+  // Strip the country & gender canvas icons whenever Info Card updates
+  function removeInfoIcons() {
+    document.querySelectorAll("#info-country-pill canvas, #info-gender-pill canvas").forEach((c) => c.remove());
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    prevUpd();
+    removeInfoIcons();
+  };
+
+  removeInfoIcons();
+})();
+</script>
