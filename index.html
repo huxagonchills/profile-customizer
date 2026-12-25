@@ -1753,3 +1753,277 @@ function loadScript(src){
   requestAnimationFrame(tickSidebarRows);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (CONNECT FIX + INFO CARD + SETTINGS BOX CUSTOMIZATION) === -->
+<style>
+/* Info Card (Between Bio Card & Music Player) */
+.info-panel-card{position:relative;overflow:hidden;background:#fff;border:2px solid #111;border-radius:16px;box-shadow:4px 4px 0 #111}
+.info-panel-card>:not(.gpu-pattern-layer){position:relative;z-index:1}
+.info-panel-card .gpu-pattern-layer{position:absolute;inset:-96px;pointer-events:none;z-index:0;will-change:transform}
+.info-panel-header{padding:10px 18px;border-bottom:2px solid #111;background:#fafafa;font-size:.95rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.info-panel-body{padding:14px 18px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.info-chip-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.16);font-size:.86rem;font-weight:700;font-variant-numeric:tabular-nums}
+
+/* Customizable Settings Box */
+.settings-section{position:relative;overflow:hidden;border-width:2px!important;box-shadow:4px 4px 0 var(--set-brd,#e0e0e0)}
+.settings-section>:not(.gpu-pattern-layer){position:relative;z-index:1}
+.settings-section>.gpu-pattern-layer{position:absolute;inset:-96px;pointer-events:none;z-index:0;will-change:transform}
+.settings-section-title{color:var(--set-lbl,#666)!important}
+.settings-category>summary{background:var(--set-cat-bg,#fafafa)!important;color:var(--set-lbl,#111)!important}
+</style>
+
+<script>
+(()=>{
+  const bioCard=$("bio-panel-card"),setSec=$("settings-section");
+  if(!bioCard||!setSec)return;
+
+  // --- 1. Fix "Connecting..." Hang (Ensure Live Status Updates Immediately) ---
+  setTimeout(()=>{
+    if(typeof firebase!=="undefined"&&firebase.apps?.length){
+      const d=firebase.database();
+      d.ref(".info/connected").once("value",s=>{
+        if(s.val()===true){
+          $("mp-conn-dot")?.classList.add("live");
+          if($("mp-conn-text"))$("mp-conn-text").textContent=`Live: ${($("mp-room-input")?.value||"global-lobby").trim()}`;
+        }
+      });
+    }
+  },800);
+
+  // --- 2. Create Info Card Right Below Bio Card (and move Joined, Country & Gender into it) ---
+  $("banner-meta-row")?.remove();
+
+  const infoCard=document.createElement("div");
+  infoCard.id="info-panel-card";infoCard.className="info-panel-card";
+  infoCard.innerHTML=`
+    <div class="gpu-pattern-layer" id="info-pattern-layer"></div>
+    <div class="info-panel-header" id="info-panel-header">
+      <span id="info-hdr-text">Info</span>
+      <button type="button" id="info-card-edit-btn" class="btn mini-reset-btn">Edit Info</button>
+    </div>
+    <div class="info-panel-body" id="info-panel-body">
+      <span class="info-chip-pill" id="info-joined-pill">Joined: 0y 0d 0h 0m 0s</span>
+      <span class="info-chip-pill hidden" id="info-country-pill"></span>
+      <span class="info-chip-pill hidden" id="info-gender-pill"></span>
+    </div>
+  `;
+  bioCard.insertAdjacentElement("afterend",infoCard);
+
+  $("info-card-edit-btn").onclick=()=>$("edit-personal-info-btn")?.click();
+
+  // --- 3. Add Settings Box GPU Pattern Layer ---
+  const setLayer=document.createElement("div");
+  setLayer.className="gpu-pattern-layer";setLayer.id="set-pattern-layer";
+  setSec.insertBefore(setLayer,setSec.firstChild);
+
+  const INFO_DEF={title:"Info",hbg:"#fafafa",hcol:"#111111",bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",tcol:"#111111"};
+  const SET_DEF={bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#e0e0e0",lbl:"#111111",catBg:"#fafafa"};
+
+  function getInfoStyle(){
+    if(!playerProfile)return{...INFO_DEF};
+    playerProfile.infoStyle={...INFO_DEF,...(playerProfile.infoStyle||{})};
+    return playerProfile.infoStyle;
+  }
+  function getSetStyle(){
+    if(!playerProfile)return{...SET_DEF};
+    playerProfile.setStyle={...SET_DEF,...(playerProfile.setStyle||{})};
+    return playerProfile.setStyle;
+  }
+
+  // --- 4. Add "Info Card Customization" & "Settings Box Customization" Categories ---
+  const infoCat=document.createElement("details");
+  infoCat.className="settings-category";
+  infoCat.innerHTML=`
+    <summary>Info Card Customization</summary>
+    <div class="sub-category-wrap">
+      <details class="sub-category"><summary>Info Header Title &amp; Colors</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Info Header Title<span class="settings-desc">Custom header label</span></td><td class="settings-action-cell"><button type="button" id="edit-info-hdr-btn" class="btn">Edit Title</button></td></tr>
+        <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-ihdr-bg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-icrst="hbg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-ihdr-col" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-icrst="hcol">Reset</button></div></td></tr>
+      </tbody></table></details>
+      <details class="sub-category"><summary>Info Card Fill, Pattern &amp; Animation</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Info Card Color<span class="settings-desc">Card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-info-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-icrst="bg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Info Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-info-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+        <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide info pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="info-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="info-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-info-ang" type="range" min="0" max="360" value="45"><span id="lbl-info-ang" class="slider-value-tag">45°</span></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-info-spd" type="range" min="5" max="150" value="35"><span id="lbl-info-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        <tr><td class="settings-label-cell">Info Border Color<span class="settings-desc">Card outline &amp; shadow</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-info-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-icrst="brd">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Info Text Color<span class="settings-desc">Joined, country &amp; gender text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-info-tcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-icrst="tcol">Reset</button></div></td></tr>
+      </tbody></table></details>
+    </div>
+  `;
+
+  const setCat=document.createElement("details");
+  setCat.className="settings-category";
+  setCat.innerHTML=`
+    <summary>Settings Box Customization</summary>
+    <div class="sub-category-wrap">
+      <details class="sub-category"><summary>Settings Fill, Pattern &amp; Colors</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Settings Box Color<span class="settings-desc">Main background of your settings panel</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-set-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-scrst="bg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Category Header Color<span class="settings-desc">Fill color of dropdown summary bars</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-set-catbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-scrst="catBg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Settings Pattern<span class="settings-desc">Overlay texture inside settings panel</span></td><td class="settings-action-cell"><select id="in-set-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+        <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide settings pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="set-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="set-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-set-ang" type="range" min="0" max="360" value="45"><span id="lbl-set-ang" class="slider-value-tag">45°</span></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-set-spd" type="range" min="5" max="150" value="35"><span id="lbl-set-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        <tr><td class="settings-label-cell">Settings Border Color<span class="settings-desc">Outline &amp; shadow around settings box</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-set-brd" class="color-swatch-input" type="color" value="#e0e0e0"><button type="button" class="btn mini-reset-btn" data-scrst="brd">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Settings Header Text<span class="settings-desc">Color of "Customize Profile" &amp; category titles</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-set-lbl" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-scrst="lbl">Reset</button></div></td></tr>
+      </tbody></table></details>
+    </div>
+  `;
+
+  const resetBar=setSec.querySelector(".reset-all-bar");
+  setSec.insertBefore(infoCat,resetBar||null);
+  setSec.insertBefore(setCat,resetBar||null);
+
+  // Info Header Title Modal
+  const infoHdrModal=document.createElement("div");
+  infoHdrModal.className="modal-backdrop hidden";
+  infoHdrModal.innerHTML=`<div class="modal-box"><h3>Edit Info Card Title</h3><div class="name-input-group"><label>Title</label><input id="in-info-title-txt" type="text" maxlength="28"></div><div class="modal-actions"><button type="button" id="cancel-ihdr-btn" class="btn">Cancel</button><button type="button" id="save-ihdr-btn" class="btn btn-primary">Save</button></div></div>`;
+  document.body.appendChild(infoHdrModal);
+
+  let infoTile=16,setTile=16;
+
+  function formatDur(ms){
+    const s=Math.max(0,Math.floor(ms/1000));
+    const y=Math.floor(s/(365*86400)),rY=s%(365*86400);
+    const d=Math.floor(rY/86400),rD=rY%86400;
+    const h=Math.floor(rD/3600),rH=rD%3600;
+    const m=Math.floor(rH/60),sec=rH%60;
+    return `${y}y ${d}d ${h}h ${m}m ${sec}s`;
+  }
+
+  function tickInfoClock(){
+    if(!playerProfile)return;
+    const startTs=typeof playerProfile.joinedAt==="number"?playerProfile.joinedAt:1797457218000;
+    const pill=$("info-joined-pill");
+    if(pill)pill.textContent=`Joined: ${formatDur(Date.now()-startTs)}`;
+  }
+  setInterval(tickInfoClock,1000);
+
+  function syncInfoAndSettingsStyles(){
+    if(!playerProfile)return;
+    const ic=getInfoStyle(),sc=getSetStyle();
+    const isOther=Boolean(viewingUid),isHux=isHuxName(playerProfile.username),canEdit=!isOther&&(!isHux||verifiedByGoogle);
+
+    $("info-card-edit-btn").classList.toggle("hidden",!canEdit);
+    $("info-hdr-text").textContent=ic.title||"Info";
+    $("info-hdr-text").style.color=ic.hcol;
+    $("info-panel-header").style.backgroundColor=ic.hbg;
+    $("info-panel-header").style.borderBottomColor=ic.brd;
+    infoCard.style.backgroundColor=ic.bg;
+    infoCard.style.borderColor=ic.brd;
+    infoCard.style.boxShadow=`4px 4px 0 ${ic.brd}`;
+    infoTile=paintPattern($("info-pattern-layer"),ic.pat,16);
+
+    // Sync Joined, Country, Gender inside Info Card
+    tickInfoClock();
+    const pi=playerProfile.personalInfo||{country:"",gender:"Prefer not to say",customGender:""};
+    const cPill=$("info-country-pill"),gPill=$("info-gender-pill");
+    if(cPill){
+      cPill.textContent=pi.country||"";
+      cPill.classList.toggle("hidden",!pi.country);
+    }
+    let gTxt="";
+    if(pi.gender==="Female"||pi.gender==="Male")gTxt=pi.gender;
+    else if(pi.gender==="Prefer to self-describe"&&(pi.customGender||"").trim())gTxt=pi.customGender.trim();
+    if(gPill){
+      gPill.textContent=gTxt;
+      gPill.classList.toggle("hidden",!gTxt);
+    }
+    [ $("info-joined-pill"), cPill, gPill ].forEach(el=>{if(el)el.style.color=ic.tcol});
+
+    // Sync Settings Box Style
+    setSec.style.backgroundColor=sc.bg;
+    setSec.style.borderColor=sc.brd;
+    setSec.style.setProperty("--set-brd",sc.brd);
+    setSec.style.setProperty("--set-lbl",sc.lbl);
+    setSec.style.setProperty("--set-cat-bg",sc.catBg);
+    setTile=paintPattern(setLayer,sc.pat,16);
+
+    // Sync form controls
+    $("in-ihdr-bg").value=ic.hbg;$("in-ihdr-col").value=ic.hcol;$("in-info-bg").value=ic.bg;$("in-info-pat").value=ic.pat;
+    $("info-anim-off").classList.toggle("active",!ic.anim);$("info-anim-on").classList.toggle("active",ic.anim);
+    $("in-info-ang").value=ic.ang;$("lbl-info-ang").textContent=`${ic.ang}°`;$("in-info-spd").value=ic.spd;$("lbl-info-spd").textContent=`${ic.spd} px/s`;
+    $("in-info-brd").value=ic.brd;$("in-info-tcol").value=ic.tcol;
+
+    $("in-set-bg").value=sc.bg;$("in-set-catbg").value=sc.catBg;$("in-set-pat").value=sc.pat;
+    $("set-anim-off").classList.toggle("active",!sc.anim);$("set-anim-on").classList.toggle("active",sc.anim);
+    $("in-set-ang").value=sc.ang;$("lbl-set-ang").textContent=`${sc.ang}°`;$("in-set-spd").value=sc.spd;$("lbl-set-spd").textContent=`${sc.spd} px/s`;
+    $("in-set-brd").value=sc.brd;$("in-set-lbl").value=sc.lbl;
+  }
+
+  // Wire up Info Card Controls
+  $("edit-info-hdr-btn").onclick=()=>{if(!playerProfile||viewingUid)return;$("in-info-title-txt").value=getInfoStyle().title||"Info";infoHdrModal.classList.remove("hidden");$("in-info-title-txt").focus()};
+  $("cancel-ihdr-btn").onclick=()=>infoHdrModal.classList.add("hidden");
+  $("save-ihdr-btn").onclick=()=>{if(!playerProfile||viewingUid)return;getInfoStyle().title=$("in-info-title-txt").value.trim()||"Info";syncInfoAndSettingsStyles();saveAll(true);infoHdrModal.classList.add("hidden")};
+
+  [["in-ihdr-bg","hbg"],["in-ihdr-col","hcol"],["in-info-bg","bg"],["in-info-brd","brd"],["in-info-tcol","tcol"]].forEach(([id,k])=>{
+    $(id).oninput=e=>{if(!playerProfile||viewingUid)return;getInfoStyle()[k]=e.target.value;syncInfoAndSettingsStyles()};
+    $(id).onchange=()=>saveAll(true);
+  });
+  $("in-info-pat").onchange=e=>{if(!playerProfile||viewingUid)return;getInfoStyle().pat=e.target.value;syncInfoAndSettingsStyles();saveAll(true)};
+  $("info-anim-off").onclick=()=>{if(!playerProfile||viewingUid)return;getInfoStyle().anim=false;syncInfoAndSettingsStyles();saveAll(true)};
+  $("info-anim-on").onclick=()=>{if(!playerProfile||viewingUid)return;getInfoStyle().anim=true;syncInfoAndSettingsStyles();saveAll(true)};
+  $("in-info-ang").oninput=e=>{if(!playerProfile||viewingUid)return;getInfoStyle().ang=+e.target.value;$("lbl-info-ang").textContent=`${getInfoStyle().ang}°`;saveAll()};
+  $("in-info-spd").oninput=e=>{if(!playerProfile||viewingUid)return;getInfoStyle().spd=+e.target.value;$("lbl-info-spd").textContent=`${getInfoStyle().spd} px/s`;saveAll()};
+  document.querySelectorAll("[data-icrst]").forEach(b=>b.onclick=()=>{if(!playerProfile||viewingUid)return;const k=b.dataset.icrst;getInfoStyle()[k]=INFO_DEF[k];syncInfoAndSettingsStyles();saveAll(true)});
+
+  // Wire up Settings Box Controls
+  [["in-set-bg","bg"],["in-set-catbg","catBg"],["in-set-brd","brd"],["in-set-lbl","lbl"]].forEach(([id,k])=>{
+    $(id).oninput=e=>{if(!playerProfile||viewingUid)return;getSetStyle()[k]=e.target.value;syncInfoAndSettingsStyles()};
+    $(id).onchange=()=>saveAll(true);
+  });
+  $("in-set-pat").onchange=e=>{if(!playerProfile||viewingUid)return;getSetStyle().pat=e.target.value;syncInfoAndSettingsStyles();saveAll(true)};
+  $("set-anim-off").onclick=()=>{if(!playerProfile||viewingUid)return;getSetStyle().anim=false;syncInfoAndSettingsStyles();saveAll(true)};
+  $("set-anim-on").onclick=()=>{if(!playerProfile||viewingUid)return;getSetStyle().anim=true;syncInfoAndSettingsStyles();saveAll(true)};
+  $("in-set-ang").oninput=e=>{if(!playerProfile||viewingUid)return;getSetStyle().ang=+e.target.value;$("lbl-set-ang").textContent=`${getSetStyle().ang}°`;saveAll()};
+  $("in-set-spd").oninput=e=>{if(!playerProfile||viewingUid)return;getSetStyle().spd=+e.target.value;$("lbl-set-spd").textContent=`${getSetStyle().spd} px/s`;saveAll()};
+  document.querySelectorAll("[data-scrst]").forEach(b=>b.onclick=()=>{if(!playerProfile||viewingUid)return;const k=b.dataset.scrst;getSetStyle()[k]=SET_DEF[k];syncInfoAndSettingsStyles();saveAll(true)});
+
+  // GPU Animation Loop for Info Card & Settings Box Patterns
+  let ix=0,iy=0,sx=0,sy=0,lt=null;
+  function tickExtraCards(ts){
+    if(lt===null)lt=ts;
+    const dt=Math.min((ts-lt)/1e3,.1);lt=ts;
+    if(playerProfile&&!document.hidden&&!$("profile-view").classList.contains("hidden")){
+      const ic=playerProfile.infoStyle,sc=playerProfile.setStyle;
+      const iEl=$("info-pattern-layer");
+      if(iEl&&ic?.anim&&ic.pat!=="none"){
+        const r=ic.ang*Math.PI/180,w=infoTile*2;
+        ix=(ix+Math.cos(r)*ic.spd*dt)%w;iy=(iy+Math.sin(r)*ic.spd*dt)%w;
+        iEl.style.transform=`translate3d(${ix.toFixed(2)}px,${iy.toFixed(2)}px,0)`;
+      }else if(iEl&&iEl.style.transform!=="translate3d(0px, 0px, 0px)")iEl.style.transform="translate3d(0px,0px,0px)";
+
+      if(setLayer&&sc?.anim&&sc.pat!=="none"){
+        const r=sc.ang*Math.PI/180,w=setTile*2;
+        sx=(sx+Math.cos(r)*sc.spd*dt)%w;sy=(sy+Math.sin(r)*sc.spd*dt)%w;
+        setLayer.style.transform=`translate3d(${sx.toFixed(2)}px,${sy.toFixed(2)}px,0)`;
+      }else if(setLayer&&setLayer.style.transform!=="translate3d(0px, 0px, 0px)")setLayer.style.transform="translate3d(0px,0px,0px)";
+    }
+    requestAnimationFrame(tickExtraCards);
+  }
+
+  // Preserve infoStyle & setStyle across reloads & visual syncs
+  const prevMerge=window.mergeProfileData;
+  window.mergeProfileData=function(raw){
+    const m=prevMerge(raw);
+    m.infoStyle={...INFO_DEF,...(raw.infoStyle||{})};
+    m.setStyle={...SET_DEF,...(raw.setStyle||{})};
+    return m;
+  };
+
+  const prevUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    prevUpd();
+    syncInfoAndSettingsStyles();
+  };
+
+  const prevOpen=window.openProfile;
+  window.openProfile=function(){
+    prevOpen();
+    syncInfoAndSettingsStyles();
+  };
+
+  syncInfoAndSettingsStyles();
+  requestAnimationFrame(tickExtraCards);
+})();
+</script>
