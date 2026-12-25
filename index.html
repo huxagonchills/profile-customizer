@@ -1830,3 +1830,28 @@ $("wipe-save-btn").onclick=()=>{
   }, 200);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SYNC GOOGLE OWNER WITH UNIFIED SIDEBAR) === -->
+<script>
+(() => {
+  const OWNER_EMAIL = "huxleyatlas23@gmail.com"; // Put your same Gmail address here!
+  const TOKEN_KEY = "pc_verified_owner_token_v1";
+
+  const syncBridge = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.auth) return;
+    clearInterval(syncBridge);
+
+    firebase.auth().onAuthStateChanged((user) => {
+      const ok = Boolean(user && (user.email || "").toLowerCase() === OWNER_EMAIL.toLowerCase());
+      if (ok) {
+        // Set the token so the unified sidebar & edit pencil recognize your Google login immediately
+        if (localStorage.getItem(TOKEN_KEY) !== "__GOOGLE_AUTH_ONLY__") {
+          localStorage.setItem(TOKEN_KEY, "__GOOGLE_AUTH_ONLY__");
+          location.reload();
+        }
+      } else {
+        localStorage.removeItem(TOKEN_KEY);
+      }
+    });
+  }, 200);
+})();
+</script>
