@@ -3750,3 +3750,137 @@ function loadScript(src){
   }, 300);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FAIL-SAFE MULTI-PROFILE SIDEBAR RENDERER) === -->
+<script>
+(() => {
+  const safeStart = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(safeStart);
+
+    const database = firebase.database();
+    const rName = ($("mp-room-input")?.value || "global-lobby").trim() || "global-lobby";
+
+    // Ensure our own active session is marked "online" in Firebase if it was stuck on "invisible"
+    if (myOwnProfile && myUid) {
+      if (!myOwnProfile.presence) myOwnProfile.presence = "online";
+      database.ref(`rooms/${rName}/profiles/${myUid}/presence`).set(myOwnProfile.presence);
+    }
+
+    database.ref(`rooms/${rName}/profiles`).on("value", (snap) => {
+      const allData = snap.val() || {};
+      const list = $("profile-list");
+      if (!list) return;
+
+      const validUsers = [];
+      Object.entries(allData).forEach(([uid, raw]) => {
+        if (!raw || !raw.username) return;
+        let prof;
+        try {
+          prof = mergeProfileData(raw);
+        } catch (err) {
+          prof = { ...DEFAULTS(), ...raw };
+        }
+        prof.uid = uid;
+        roomProfiles.set(uid, prof);
+        validUsers.push({
+          uid,
+          prof,
+          isMe: uid === myUid,
+          isSiteOwner: isHuxName(prof.username)
+        });
+      });
+
+      // Sort: 1) huxagon at very top, 2) YOU, 3) everyone else
+      validUsers.sort((a, b) => {
+        if (a.isSiteOwner !== b.isSiteOwner) return a.isSiteOwner ? -1 : 1;
+        if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+        return a.prof.username.localeCompare(b.prof.username);
+      });
+
+      const total = validUsers.length;
+      const online = validUsers.filter((u) => u.prof.presence !== "invisible").length;
+
+      $("sidebar-title").textContent = `Profiles (${total})`;
+      $("online-count-pill").textContent = `${online} Online`;
+      $("online-count-pill").style.backgroundColor = online > 0 ? "#e8f8ee" : "#f2f3f5";
+      $("online-count-pill").style.color = online > 0 ? "#1a7f37" : "#666666";
+
+      if (total === 0) return;
+
+      const q = ($("sidebar-user-search")?.value || "").trim().toLowerCase();
+      list.innerHTML = "";
+
+      validUsers.forEach((ent) => {
+        const p = ent.prof;
+        const b = p.bn || DEFAULTS().bn;
+        const nick = (p.nickname || "").trim();
+        const [, , fcss] = getFont(b.font);
+        const canEdit = ent.isMe && (!ent.isSiteOwner || verifiedByGoogle);
+
+        const li = document.createElement("li");
+        li.className = "profile-row";
+        li.style.backgroundColor = b.bg;
+        li.style.borderColor = b.brd;
+        li.style.boxShadow = `2px 2px 0 ${b.brd}`;
+        if (q && !p.username.toLowerCase().includes(q) && !nick.toLowerCase().includes(q)) {
+          li.classList.add("hidden");
+        }
+
+        li.innerHTML = `
+          <div class="sidebar-row-clip"><div class="gpu-pattern-layer"></div></div>
+          <div class="profile-row-left">
+            <div class="sidebar-avatar-wrap">
+              ${ent.isSiteOwner ? `<canvas class="owner-gem-crown-sidebar" width="28" height="20"></canvas>` : ""}
+              <canvas class="av-cv" width="720" height="720" style="width:42px;height:42px"></canvas>
+              <span class="status-dot"><canvas class="pres-cv" width="18" height="18" style="width:14px;height:14px"></canvas></span>
+            </div>
+            <div class="row-text-group">
+              <div class="row-username" style="color:${esc(b.ncol)};font-family:${fcss}">${esc(p.username)}${ent.isMe ? `<span class="mp-peer-badge">YOU</span>` : ""}</div>
+              <div class="row-aka ${nick ? "" : "hidden"}" style="color:${esc(b.nkcol)};font-family:${fcss}">${nick ? esc(formatNickname(nick, p.nickFmt || "aka")) : ""}</div>
+            </div>
+          </div>
+          ${canEdit ? `<button type="button" class="edit-btn" title="Customize Profile"><canvas class="pen-cv" width="24" height="24"></canvas></button>` : ""}
+        `;
+
+        paintPattern(li.querySelector(".gpu-pattern-layer"), b.pat, 14);
+        if (ent.isSiteOwner) drawCrown(li.querySelector(".owner-gem-crown-sidebar"));
+        if (canEdit) drawPencil(li.querySelector(".pen-cv"));
+
+        const avCv = li.querySelector("canvas.av-cv");
+        if (ent.isMe && cachedAvatarImg) {
+          renderAvatar(avCv, cachedAvatarImg, p.defaultEmoji, p.avatarShape);
+        } else if (p.avatarDataUrl) {
+          if (roomAvatars.has(ent.uid)) {
+            renderAvatar(avCv, roomAvatars.get(ent.uid), p.defaultEmoji, p.avatarShape);
+          } else {
+            renderAvatar(avCv, null, p.defaultEmoji, p.avatarShape);
+            const im = new Image();
+            im.onload = () => {
+              roomAvatars.set(ent.uid, im);
+              renderAvatar(avCv, im, p.defaultEmoji, p.avatarShape);
+            };
+            im.src = p.avatarDataUrl;
+          }
+        } else {
+          renderAvatar(avCv, null, p.defaultEmoji, p.avatarShape);
+        }
+
+        drawPresence(li.querySelector("canvas.pres-cv"), p.presence, "#fff");
+
+        li.onclick = () => {
+          if (ent.isMe) {
+            viewingUid = null;
+            playerProfile = myOwnProfile;
+          } else {
+            viewingUid = ent.uid;
+            playerProfile = roomProfiles.get(ent.uid);
+          }
+          openProfile();
+        };
+
+        list.appendChild(li);
+      });
+    });
+  }, 250);
+})();
+</script>
