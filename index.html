@@ -2027,3 +2027,1410 @@ function loadScript(src){
   requestAnimationFrame(tickExtraCards);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (AUTO-PROFILE ON JOIN + PRESERVE JOINED TIMER ON RESET) === -->
+<style>
+.sidebar-footer {
+  display: none !important;
+}
+</style>
+
+<script>
+(() => {
+  const HUX_JOINED_AT = 1797457218000;
+
+  // 1. Remove the "+ Create My Profile" footer bar completely
+  document.querySelector(".sidebar-footer")?.remove();
+
+  // 2. Automatically generate & open a profile for anyone joining without one
+  setTimeout(() => {
+    if (!myOwnProfile && !playerProfile) {
+      const adj = ADJS[(Math.random() * ADJS.length) | 0];
+      const [name, emoji] = ANIMALS[(Math.random() * ANIMALS.length) | 0];
+      const startName = verifiedByGoogle ? SITE_OWNER_NAME : `${adj}${name}${(1e3 + Math.random() * 9e3) | 0}`;
+
+      myOwnProfile = {
+        ...DEFAULTS(),
+        username: startName,
+        defaultEmoji: emoji,
+        joinedAt: verifiedByGoogle ? HUX_JOINED_AT : Date.now()
+      };
+      playerProfile = myOwnProfile;
+      viewingUid = null;
+
+      renderSidebar();
+      openProfile();
+      saveAll(true);
+    }
+  }, 450);
+
+  // 3. Preserve `joinedAt` timestamp whenever "Reset Profile Data" is confirmed
+  const wipeBtn = $("wipe-save-btn");
+  if (wipeBtn) {
+    let savedJoinedBeforeReset = null;
+
+    // Capture original joinedAt on click before the core reset handler runs
+    wipeBtn.addEventListener("click", () => {
+      if (playerProfile) {
+        savedJoinedBeforeReset = isHuxName(playerProfile.username)
+          ? HUX_JOINED_AT
+          : (typeof playerProfile.joinedAt === "number" ? playerProfile.joinedAt : Date.now());
+      }
+    }, true);
+
+    // Restore original joinedAt right after reset finishes
+    wipeBtn.addEventListener("click", () => {
+      if (playerProfile && savedJoinedBeforeReset !== null) {
+        playerProfile.joinedAt = isHuxName(playerProfile.username) ? HUX_JOINED_AT : savedJoinedBeforeReset;
+        if (myOwnProfile) myOwnProfile.joinedAt = playerProfile.joinedAt;
+        updateVisuals();
+        saveAll(true);
+      }
+    }, false);
+  }
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (REMOVE PROFILE ACTIVE BAR COMPLETELY) === -->
+<style>
+#add-profile-btn,
+.sidebar-footer {
+  display: none !important;
+  height: 0 !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border: none !important;
+}
+</style>
+
+<script>
+(() => {
+  $("add-profile-btn")?.remove();
+  document.querySelector(".sidebar-footer")?.remove();
+})();
+</script>
+<!-- === PART 1 OF 4: LAYOUT BALANCE, SETTINGS ORDER, FONT IMPORTER & NICKNAME FORMATS === -->
+<style>
+/* Balanced Layout: Main Cards in Equal 2-Col Grid, Full-Width Settings Bar Below */
+.profile-two-col{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
+#settings-section{grid-column:1 / -1;width:100%;margin-top:8px}
+.sub-category>summary{background:var(--set-sub-bg,#f7f8fa)!important;color:var(--set-lbl,#111)!important}
+
+/* Fix Font Dropdown Z-Index & Add Import Font Option */
+.custom-font-picker{position:relative;z-index:260}
+.custom-font-menu{z-index:9999!important}
+.font-import-btn-row{padding:6px;border-bottom:1px solid #e5e5e5;background:#fafafa;position:sticky;top:0;z-index:2}
+.font-import-btn{width:100%;padding:7px 10px;border:1px dashed #111;border-radius:7px;background:#fff;font-size:.82rem;font-weight:700;cursor:pointer;color:#111}
+.font-import-btn:hover{background:#111;color:#fff}
+
+/* Strip clashing pill borders inside Info Card & add clean Canvas Icon alignment */
+.info-chip-pill{border:none!important;background:rgba(255,255,255,.18)!important;padding:4px 8px!important;display:inline-flex;align-items:center;gap:6px}
+.info-chip-icon{display:inline-block;vertical-align:middle;flex-shrink:0}
+
+/* PFP Top-Right & Bottom-Left Equipped Badge Slots */
+.pfp-badge-slot{position:absolute;width:28px;height:28px;border-radius:50%;background:#fff;border:2px solid #111;box-shadow:0 2px 5px rgba(0,0,0,.22);display:flex;align-items:center;justify-content:center;z-index:6;pointer-events:none}
+.pfp-badge-slot.top-right{top:-6px;right:-6px}
+.pfp-badge-slot.bottom-left{bottom:-6px;left:-6px}
+.inline-chat-badge{display:inline-block;vertical-align:middle;margin-right:3px}
+
+/* Achievement Toast Popup (Top-Right, fades out after 3s) */
+#ach-toast-container{position:fixed;top:16px;right:18px;z-index:9999;display:flex;flex-direction:column;gap:10px;pointer-events:none}
+.ach-toast{background:#111;color:#fff;border:2px solid #ffd426;border-radius:12px;padding:11px 15px;box-shadow:0 10px 28px rgba(0,0,0,.28);display:flex;align-items:center;gap:11px;min-width:250px;max-width:320px;opacity:1;transform:translateY(0);transition:opacity .45s ease,transform .45s ease}
+.ach-toast.fade-out{opacity:0;transform:translateY(-10px)}
+.ach-toast-title{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#ffd426}
+.ach-toast-name{font-size:.94rem;font-weight:800;color:#fff}
+.ach-toast-desc{font-size:.76rem;color:#d4d4d4}
+
+/* Private DM Drawer (Sits beside Shared Room Chat) */
+#dm-chat-drawer{position:fixed;bottom:0;right:368px;width:310px;background:#fff;border:2px solid #111;border-bottom:none;border-radius:14px 14px 0 0;box-shadow:0 -4px 20px rgba(0,0,0,.14);z-index:350;display:flex;flex-direction:column;overflow:hidden;opacity:0;transform:translateY(24px);transition:opacity .25s ease,transform .25s ease}
+#dm-chat-drawer.visible{opacity:1;transform:translateY(0)}
+#dm-chat-drawer.collapsed .chat-drawer-body{display:none}
+#dm-chat-messages{flex:1;overflow-y:auto;padding:10px 12px;list-style:none;display:flex;flex-direction:column;gap:8px;font-size:.86rem}
+
+/* Typing Indicator in Room Chat */
+.chat-typing-bar{padding:4px 12px;font-size:.76rem;font-weight:700;color:#555;background:#f8f9fa;border-top:1px solid #ececec;min-height:22px;display:flex;align-items:center}
+
+/* Poll Card & Animated Bar Graph */
+.poll-panel-card,.links-panel-card{position:relative;overflow:hidden;background:#fff;border:2px solid #111;border-radius:16px;box-shadow:4px 4px 0 #111}
+.poll-panel-card>:not(.gpu-pattern-layer),.links-panel-card>:not(.gpu-pattern-layer){position:relative;z-index:1}
+.poll-panel-header,.links-panel-header{position:relative;overflow:hidden;padding:10px 18px;border-bottom:2px solid #111;background:#fafafa;font-size:.95rem;font-weight:800;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.poll-panel-body,.links-panel-body{padding:14px 18px}
+.poll-setup-form{display:flex;flex-direction:column;gap:8px}
+.poll-setup-form input{width:100%;padding:8px 10px;border:1px solid #d4d4d4;border-radius:8px;font-size:.86rem}
+.poll-question-title{font-size:1rem;font-weight:800;margin-bottom:10px}
+.poll-options-list{display:flex;flex-direction:column;gap:8px}
+.poll-opt-btn{position:relative;overflow:hidden;width:100%;text-align:left;padding:10px 12px;border:1.5px solid #111;border-radius:9px;background:#fff;cursor:pointer;font-size:.88rem;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.poll-opt-fill{position:absolute;left:0;top:0;bottom:0;background:rgba(17,17,17,.14);width:0%;transition:width .4s cubic-bezier(.22,1,.36,1);z-index:0}
+.poll-opt-btn span{position:relative;z-index:1}
+.poll-past-item{border:1px solid #e0e0e0;border-radius:10px;padding:10px 12px;background:#fafafa;margin-bottom:8px;width:100%}
+
+/* Links Card Marquee & Modal List */
+.links-grid{display:flex;flex-direction:column;gap:8px}
+.link-marquee-btn{position:relative;overflow:hidden;display:block;width:100%;padding:9px 12px;border:1.5px solid #111;border-radius:9px;background:#fff;text-decoration:none;font-size:.88rem;font-weight:700;white-space:nowrap}
+.link-marquee-track{display:inline-block;padding-left:100%;animation:pcMarquee 9s linear infinite}
+.link-marquee-btn:hover .link-marquee-track{animation-play-state:paused}
+@keyframes pcMarquee{0%{transform:translateX(0)}100%{transform:translateX(-100%)}}
+.saved-link-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 10px;border:1px solid #e0e0e0;border-radius:8px;background:#fafafa;width:100%;font-size:.84rem}
+
+/* Badges Grid inside Badges Modal */
+.badge-picker-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:100%;max-height:240px;overflow-y:auto}
+.badge-pick-card{border:1.5px solid #d4d4d4;border-radius:10px;padding:8px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:4px;cursor:pointer;text-align:center;font-size:.75rem;font-weight:700}
+.badge-pick-card.locked{opacity:.42;cursor:not-allowed;background:#f4f4f4}
+.badge-pick-card.equipped{border-color:#111;background:#fff8db}
+
+@media(max-width:720px){#dm-chat-drawer{right:12px;bottom:48px;width:290px}}
+</style>
+
+<script>
+(()=>{
+  // 1. Balance Profile Layout: Move Settings Section to Full Width Below Both Columns
+  const twoCol=document.querySelector(".profile-two-col");
+  const setSec=$("settings-section");
+  if(twoCol&&setSec){
+    twoCol.appendChild(setSec);
+  }
+
+  // 2. Add Nickname Format Selector + Nested Dropdown Header Color + Custom Font Importer
+  const nameRow=$("edit-username-btn")?.closest("tr");
+  if(nameRow){
+    nameRow.insertAdjacentHTML("afterend",`
+      <tr>
+        <td class="settings-label-cell">Nickname Display Style<span class="settings-desc">Choose how your nickname appears</span></td>
+        <td class="settings-action-cell">
+          <select id="in-nick-fmt" class="pattern-select">
+            <option value="aka">aka nickname</option>
+            <option value="at">@nickname</option>
+            <option value="parens">(nickname)</option>
+            <option value="brackets">[nickname]</option>
+            <option value="tilde">~nickname~</option>
+            <option value="plain">nickname</option>
+          </select>
+        </td>
+      </tr>
+    `);
+  }
+
+  // Add Nested Dropdown Header Background Color inside Settings Box Customization
+  const setCatBody=document.querySelector("#in-set-catbg")?.closest("tbody");
+  if(setCatBody){
+    setCatBody.insertAdjacentHTML("beforeend",`
+      <tr>
+        <td class="settings-label-cell">Nested Dropdown Color<span class="settings-desc">Fill color of inner sub-category bars</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap">
+            <input id="in-set-subbg" class="color-swatch-input" type="color" value="#f7f8fa">
+            <button type="button" id="reset-set-subbg" class="btn mini-reset-btn">Reset</button>
+          </div>
+        </td>
+      </tr>
+    `);
+  }
+
+  // Add "Import Font..." button at the top of the Custom Font Dropdown
+  const fontMenu=$("font-picker-menu");
+  if(fontMenu){
+    const impWrap=document.createElement("div");
+    impWrap.className="font-import-btn-row";
+    impWrap.innerHTML=`<button type="button" id="import-custom-font-btn" class="font-import-btn">+ Import Font (.ttf, .woff, .otf)</button><input type="file" id="in-custom-font-file" accept=".ttf,.otf,.woff,.woff2,font/*" class="hidden">`;
+    fontMenu.insertBefore(impWrap,fontMenu.firstChild);
+
+    $("import-custom-font-btn").onclick=e=>{
+      e.stopPropagation();
+      $("in-custom-font-file").value="";
+      $("in-custom-font-file").click();
+    };
+
+    $("in-custom-font-file").onchange=e=>{
+      const f=e.target.files[0];
+      if(!f||!playerProfile||viewingUid)return;
+      const rd=new FileReader();
+      rd.onload=ev=>{
+        const cleanName=f.name.replace(/\.[^.]+$/,"").slice(0,24);
+        const famId="CustomFont_"+Date.now();
+        const st=document.createElement("style");
+        st.textContent=`@font-face{font-family:'${famId}';src:url('${ev.target.result}')}`;
+        document.head.appendChild(st);
+        FONTS.push([famId,cleanName,`'${famId}',sans-serif`]);
+
+        const opt=document.createElement("button");
+        opt.type="button";opt.className="custom-font-option";opt.dataset.fid=famId;opt.textContent=cleanName;opt.style.fontFamily=`'${famId}',sans-serif`;
+        opt.onclick=ev2=>{ev2.stopPropagation();playerProfile.bn.font=famId;fontMenu.classList.add("hidden");updateVisuals();saveAll(true)};
+        fontMenu.appendChild(opt);
+
+        playerProfile.customFontData={id:famId,name:cleanName,src:ev.target.result};
+        playerProfile.bn.font=famId;
+        fontMenu.classList.add("hidden");
+        updateVisuals();saveAll(true);
+      };
+      rd.readAsDataURL(f);
+    };
+  }
+
+  window.formatNickname=function(nick,fmt="aka"){
+    const n=(nick||"").trim();
+    if(!n)return"";
+    if(fmt==="at")return`@${n}`;
+    if(fmt==="parens")return`(${n})`;
+    if(fmt==="brackets")return`[${n}]`;
+    if(fmt==="tilde")return`~${n}~`;
+    if(fmt==="plain")return n;
+    return`aka ${n}`;
+  };
+
+  $("in-nick-fmt")?.addEventListener("change",e=>{
+    if(!playerProfile||viewingUid)return;
+    playerProfile.nickFmt=e.target.value;
+    updateVisuals();saveAll(true);
+  });
+
+  $("in-set-subbg")?.addEventListener("input",e=>{
+    if(!playerProfile||viewingUid)return;
+    playerProfile.setStyle=playerProfile.setStyle||{};
+    playerProfile.setStyle.subBg=e.target.value;
+    setSec?.style.setProperty("--set-sub-bg",e.target.value);
+  });
+  $("in-set-subbg")?.addEventListener("change",()=>saveAll(true));
+  $("reset-set-subbg")?.addEventListener("click",()=>{
+    if(!playerProfile||viewingUid)return;
+    playerProfile.setStyle=playerProfile.setStyle||{};
+    playerProfile.setStyle.subBg="#f7f8fa";
+    setSec?.style.setProperty("--set-sub-bg","#f7f8fa");
+    $("in-set-subbg").value="#f7f8fa";
+    saveAll(true);
+  });
+})();
+</script>
+<!-- === PART 2 OF 4: 16 ACHIEVEMENTS, 2-SLOT PFP BADGES & PRIVATE DMs === -->
+<div id="ach-toast-container"></div>
+
+<div id="dm-chat-drawer" class="collapsed hidden">
+  <div class="chat-drawer-header" id="dm-drawer-toggle">
+    <span class="chat-hdr-left"><canvas id="dm-hdr-canvas" width="18" height="18"></canvas><span id="dm-partner-title">Private DM</span></span>
+    <span id="dm-toggle-arrow">▲</span>
+  </div>
+  <div class="chat-drawer-body">
+    <ul id="dm-chat-messages"></ul>
+    <div class="chat-input-bar">
+      <input id="dm-chat-input" type="text" placeholder="Message friend..." maxlength="160">
+      <button id="dm-chat-send" class="btn btn-primary" type="button">Send</button>
+    </div>
+  </div>
+</div>
+
+<div id="badges-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:440px">
+    <h3>Profile Badges (Equip up to 2)</h3>
+    <div style="font-size:.82rem;color:#555;text-align:center">Slot 1: Bottom-Left of PFP &bull; Slot 2: Top-Right of PFP</div>
+    <div id="badge-picker-grid" class="badge-picker-grid"></div>
+    <div class="modal-actions">
+      <button type="button" id="close-badges-btn" class="btn btn-primary">Done</button>
+    </div>
+  </div>
+</div>
+
+<div id="dm-req-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:360px">
+    <h3>Private DM Request</h3>
+    <p id="dm-req-text" style="font-size:.92rem;text-align:center;color:#222"></p>
+    <div class="modal-actions">
+      <button type="button" id="dm-decline-btn" class="btn">Decline</button>
+      <button type="button" id="dm-accept-btn" class="btn btn-primary">Accept</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+  const ACH_LIST=[
+    {id:"hello_world",name:"Hello, World!",desc:"Joined the website",col:"#23a55a",sym:"★"},
+    {id:"new_phone",name:"New Phone, Who Dis?",desc:"Altered every single setting from default",col:"#8b5cf6",sym:"✦"},
+    {id:"one_on_one",name:"1-on-1",desc:"Opened a private DM with somebody",col:"#ec4899",sym:"💬"},
+    {id:"first_words",name:"First Words",desc:"Sent 100 messages in chat",col:"#3b82f6",sym:"1"},
+    {id:"icebreaker",name:"Icebreaker",desc:"Sent 250 messages in chat",col:"#06b6d4",sym:"2"},
+    {id:"chatterbox",name:"Chatterbox",desc:"Sent 500 messages in chat",col:"#14b8a6",sym:"3"},
+    {id:"local_regular",name:"Local Regular",desc:"Sent 1,000 messages in chat",col:"#10b981",sym:"4"},
+    {id:"town_crier",name:"Town Crier",desc:"Sent 2,500 messages in chat",col:"#84cc16",sym:"5"},
+    {id:"certified_yapper",name:"Certified Yapper",desc:"Sent 5,000 messages in chat",col:"#eab308",sym:"6"},
+    {id:"main_character",name:"Main Character",desc:"Sent 10,000 messages in chat",col:"#f97316",sym:"7"},
+    {id:"wall_of_text",name:"Wall Of Text",desc:"Sent 25,000 messages in chat",col:"#ef4444",sym:"8"},
+    {id:"living_in_chat",name:"Living In The Chat",desc:"Sent 50,000 messages in chat",col:"#d946ef",sym:"9"},
+    {id:"go_touch_grass",name:"Go Touch Grass",desc:"Sent 100,000 messages in chat",col:"#111111",sym:"🌿"},
+    {id:"day_1",name:"Came Back For Seconds",desc:"Joined timer reached 1 day",col:"#f59e0b",sym:"1D"},
+    {id:"day_7",name:"First Week",desc:"Joined timer reached 7 days",col:"#6366f1",sym:"7D"},
+    {id:"day_30",name:"A Month Of Chaos",desc:"Joined timer reached 30 days",col:"#e11d48",sym:"30D"},
+    {id:"year_1",name:"OG Member",desc:"Joined timer reached 1 year",col:"#ffd426",sym:"1Y"}
+  ];
+
+  window.playSoftChime=function(type="chat"){
+    try{
+      const AC=window.AudioContext||window.webkitAudioContext;
+      if(!AC)return;
+      const ctx=new AC(),now=ctx.currentTime;
+      const notes=type==="ach"?[523.25,659.25,783.99,1046.5]:[587.33,880];
+      notes.forEach((freq,i)=>{
+        const osc=ctx.createOscillator(),gain=ctx.createGain();
+        osc.type="triangle";osc.frequency.setValueAtTime(freq,now+i*.08);
+        gain.gain.setValueAtTime(0.08,now+i*.08);
+        gain.gain.exponentialRampToValueAtTime(0.0001,now+i*.08+0.28);
+        osc.connect(gain);gain.connect(ctx.destination);
+        osc.start(now+i*.08);osc.stop(now+i*.08+0.3);
+      });
+    }catch(e){}
+  };
+
+  window.drawBadgeCanvas=function(c,badgeId,sz=22){
+    if(!c)return;
+    const b=ACH_LIST.find(x=>x.id===badgeId);if(!b)return;
+    c.width=sz;c.height=sz;
+    const x=c.getContext("2d");x.clearRect(0,0,sz,sz);
+    x.beginPath();x.arc(sz/2,sz/2,sz/2-1,0,Math.PI*2);
+    x.fillStyle=b.col;x.fill();
+    x.lineWidth=1.5;x.strokeStyle="#fff";x.stroke();
+    x.fillStyle="#fff";x.font=`bold ${Math.round(sz*.44)}px system-ui,sans-serif`;
+    x.textAlign="center";x.textBaseline="middle";
+    x.fillText(b.sym,sz/2,sz/2+1);
+  };
+
+  window.drawMiniOwnerCrown=function(c){
+    if(!c)return;
+    c.width=18;c.height=14;
+    const x=c.getContext("2d");x.clearRect(0,0,18,14);
+    x.fillStyle="#ffd426";x.strokeStyle="#8a5a00";x.lineWidth=1.4;x.lineJoin="round";
+    x.beginPath();x.moveTo(2,12);x.lineTo(1,3);x.lineTo(6,7);x.lineTo(9,2);x.lineTo(12,7);x.lineTo(17,3);x.lineTo(16,12);x.closePath();
+    x.fill();x.stroke();
+  };
+
+  function showAchToast(b){
+    playSoftChime("ach");
+    const box=document.createElement("div");
+    box.className="ach-toast";
+    box.innerHTML=`<canvas width="30" height="30"></canvas><div><div class="ach-toast-title">Achievement Unlocked!</div><div class="ach-toast-name">${esc(b.name)}</div><div class="ach-toast-desc">${esc(b.desc)}</div></div>`;
+    drawBadgeCanvas(box.querySelector("canvas"),b.id,30);
+    $("ach-toast-container").appendChild(box);
+    setTimeout(()=>box.classList.add("fade-out"),2600);
+    setTimeout(()=>box.remove(),3100);
+  }
+
+  window.unlockAchievement=function(id){
+    if(!myOwnProfile)return;
+    myOwnProfile.unlockedBadges=myOwnProfile.unlockedBadges||[];
+    if(myOwnProfile.unlockedBadges.includes(id))return;
+    myOwnProfile.unlockedBadges.push(id);
+    const b=ACH_LIST.find(x=>x.id===id);
+    if(b)showAchToast(b);
+    saveAll(true);
+  };
+
+  function checkTimeAndSettingsAchievements(){
+    if(!myOwnProfile)return;
+    unlockAchievement("hello_world");
+
+    const elapsedSec=Math.floor((Date.now()-(myOwnProfile.joinedAt||Date.now()))/1000);
+    if(elapsedSec>=86400)unlockAchievement("day_1");
+    if(elapsedSec>=7*86400)unlockAchievement("day_7");
+    if(elapsedSec>=30*86400)unlockAchievement("day_30");
+    if(elapsedSec>=365*86400)unlockAchievement("year_1");
+
+    // Check "New Phone, Who Dis?" (every core setting altered from default)
+    const p=myOwnProfile,d=DEFAULTS();
+    const allChanged=
+      p.bn.bg!==d.bn.bg && p.bn.pat!==d.bn.pat && p.bn.brd!==d.bn.brd &&
+      p.bn.ncol!==d.bn.ncol && p.bn.font!==d.bn.font &&
+      (p.bioText||"").trim().length>0 &&
+      p.bio.bg!==d.bio.bg && p.bio.hbg!==d.bio.hbg && p.bio.brd!==d.bio.brd &&
+      p.mus.bg!==d.mus.bg && p.gal.bg!==d.gal.bg && p.fd.bg!==d.fd.bg &&
+      p.pbg.col!==d.pbg.col;
+    if(allChanged)unlockAchievement("new_phone");
+  }
+  setInterval(checkTimeAndSettingsAchievements,4000);
+
+  // Add "Badges (Max 2)" Button inside Identity & Avatar
+  const piRow=$("edit-personal-info-btn")?.closest("tr");
+  if(piRow){
+    piRow.insertAdjacentHTML("afterend",`
+      <tr>
+        <td class="settings-label-cell">Profile Badges<span class="settings-desc">Equip up to 2 unlocked badges on your PFP</span></td>
+        <td class="settings-action-cell"><button id="open-badges-btn" class="btn" type="button">Badges</button></td>
+      </tr>
+    `);
+  }
+
+  // Add Bottom-Left & Top-Right Badge Slots on Main Showcase Avatar
+  const bWrap=$("banner-avatar-wrap");
+  if(bWrap){
+    bWrap.insertAdjacentHTML("beforeend",`
+      <span id="pfp-slot-bl" class="pfp-badge-slot bottom-left hidden"><canvas width="22" height="22"></canvas></span>
+      <span id="pfp-slot-tr" class="pfp-badge-slot top-right hidden"><canvas width="22" height="22"></canvas></span>
+    `);
+  }
+
+  window.syncEquippedBadgesOnBanner=function(){
+    if(!playerProfile)return;
+    const eq=playerProfile.equippedBadges||[];
+    const bl=$("pfp-slot-bl"),tr=$("pfp-slot-tr");
+    if(bl){
+      if(eq[0]){bl.classList.remove("hidden");drawBadgeCanvas(bl.querySelector("canvas"),eq[0],22)}
+      else bl.classList.add("hidden");
+    }
+    if(tr){
+      if(eq[1]){tr.classList.remove("hidden");drawBadgeCanvas(tr.querySelector("canvas"),eq[1],22)}
+      else tr.classList.add("hidden");
+    }
+  };
+
+  $("open-badges-btn")?.addEventListener("click",()=>{
+    if(!myOwnProfile||viewingUid)return;
+    const grid=$("badge-picker-grid");
+    grid.innerHTML="";
+    const unlocked=myOwnProfile.unlockedBadges||["hello_world"];
+    const eq=myOwnProfile.equippedBadges||[];
+    ACH_LIST.forEach(b=>{
+      const isUnlocked=unlocked.includes(b.id);
+      const isEq=eq.includes(b.id);
+      const card=document.createElement("div");
+      card.className=`badge-pick-card ${isUnlocked?"":"locked"} ${isEq?"equipped":""}`;
+      card.innerHTML=`<canvas width="28" height="28"></canvas><div>${isUnlocked?esc(b.name):"???"}</div>`;
+      if(isUnlocked)drawBadgeCanvas(card.querySelector("canvas"),b.id,28);
+      card.onclick=()=>{
+        if(!isUnlocked)return;
+        let cur=[...(myOwnProfile.equippedBadges||[])];
+        if(cur.includes(b.id))cur=cur.filter(x=>x!==b.id);
+        else{if(cur.length>=2)cur.shift();cur.push(b.id)}
+        myOwnProfile.equippedBadges=cur;
+        syncEquippedBadgesOnBanner();
+        saveAll(true);
+        $("open-badges-btn").click();
+      };
+      grid.appendChild(card);
+    });
+    $("badges-modal").classList.remove("hidden");
+  });
+  $("close-badges-btn").onclick=()=>$("badges-modal").classList.add("hidden");
+
+  // --- Private Direct Messages (Ask DM Button on Visitor Profiles + Side-by-Side Drawer) ---
+  const topNavRight=document.querySelector(".top-nav-right");
+  const dmAskBtn=document.createElement("button");
+  dmAskBtn.type="button";dmAskBtn.id="mp-ask-dm-btn";dmAskBtn.className="btn hidden";
+  dmAskBtn.textContent="Request DM";
+  if(topNavRight)topNavRight.appendChild(dmAskBtn);
+
+  drawChatIcon($("dm-hdr-canvas"));
+  $("dm-drawer-toggle").onclick=()=>{
+    $("dm-chat-drawer").classList.toggle("collapsed");
+    $("dm-toggle-arrow").textContent=$("dm-chat-drawer").classList.contains("collapsed")?"▲":"▼";
+  };
+
+  let activeDmPairId=null,activeDmPartnerUid=null,pendingDmReq=null;
+
+  function openDmDrawer(pairId,partnerUid,partnerName){
+    activeDmPairId=pairId;activeDmPartnerUid=partnerUid;
+    $("dm-partner-title").textContent=`DM: ${partnerName}`;
+    const dr=$("dm-chat-drawer");
+    dr.classList.remove("hidden","collapsed");
+    $("dm-toggle-arrow").textContent="▼";
+    requestAnimationFrame(()=>dr.classList.add("visible"));
+    unlockAchievement("one_on_one");
+
+    if(db){
+      db.ref(`rooms/${roomName}/dms/${pairId}/messages`).limitToLast(80).off();
+      db.ref(`rooms/${roomName}/dms/${pairId}/messages`).limitToLast(80).on("value",snap=>{
+        const data=snap.val()||{};
+        const ul=$("dm-chat-messages");
+        ul.innerHTML="";
+        Object.values(data).sort((a,b)=>(a.ts||0)-(b.ts||0)).forEach(m=>{
+          const li=document.createElement("li");
+          li.className="chat-msg-line";
+          li.innerHTML=`<strong style="color:${esc(m.color||"#111")}">${esc(m.name)}:</strong> <span>${esc(m.text)}</span>`;
+          ul.appendChild(li);
+        });
+        ul.scrollTop=ul.scrollHeight;
+      });
+    }
+  }
+
+  dmAskBtn.onclick=()=>{
+    if(!viewingUid||!myOwnProfile||!db)return;
+    const pairId=[myUid,viewingUid].sort().join("__");
+    db.ref(`rooms/${roomName}/dmRequests/${viewingUid}/${myUid}`).set({
+      fromUid:myUid,
+      fromName:myOwnProfile.username,
+      pairId,
+      status:"pending",
+      ts:Date.now()
+    });
+    dmAskBtn.textContent="DM Requested...";
+    dmAskBtn.disabled=true;
+  };
+
+  $("dm-chat-send").onclick=()=>{
+    if(!activeDmPairId||!myOwnProfile||!db)return;
+    const txt=$("dm-chat-input").value.trim();if(!txt)return;
+    $("dm-chat-input").value="";
+    db.ref(`rooms/${roomName}/dms/${activeDmPairId}/messages`).push({
+      senderUid:myUid,
+      name:myOwnProfile.username,
+      color:myOwnProfile.bn.ncol,
+      text:txt,
+      ts:Date.now()
+    });
+  };
+  $("dm-chat-input").onkeydown=e=>{if(e.key==="Enter")$("dm-chat-send").click()};
+
+  // Listen for incoming DM requests & accepted DM sessions
+  const waitDmDb=setInterval(()=>{
+    if(!db||!myUid)return;
+    clearInterval(waitDmDb);
+
+    db.ref(`rooms/${roomName}/dmRequests/${myUid}`).on("value",snap=>{
+      const reqs=snap.val()||{};
+      Object.entries(reqs).forEach(([fromUid,req])=>{
+        if(req.status==="pending"&&!pendingDmReq){
+          pendingDmReq=req;
+          $("dm-req-text").textContent=`${req.fromName} wants to open a private DM with you!`;
+          $("dm-req-modal").classList.remove("hidden");
+        }
+      });
+    });
+
+    // Also listen if someone accepted a DM request we sent
+    db.ref(`rooms/${roomName}/dmAccepted/${myUid}`).on("value",snap=>{
+      const acc=snap.val();
+      if(acc?.pairId&&acc?.partnerUid&&activeDmPairId!==acc.pairId){
+        openDmDrawer(acc.pairId,acc.partnerUid,acc.partnerName||"Friend");
+      }
+    });
+  },400);
+
+  $("dm-decline-btn").onclick=()=>{
+    if(pendingDmReq&&db){
+      db.ref(`rooms/${roomName}/dmRequests/${myUid}/${pendingDmReq.fromUid}`).remove();
+    }
+    pendingDmReq=null;
+    $("dm-req-modal").classList.add("hidden");
+  };
+
+  $("dm-accept-btn").onclick=()=>{
+    if(pendingDmReq&&db&&myOwnProfile){
+      const req=pendingDmReq;
+      db.ref(`rooms/${roomName}/dmRequests/${myUid}/${req.fromUid}`).remove();
+      db.ref(`rooms/${roomName}/dmAccepted/${req.fromUid}`).set({
+        pairId:req.pairId,
+        partnerUid:myUid,
+        partnerName:myOwnProfile.username
+      });
+      openDmDrawer(req.pairId,req.fromUid,req.fromName);
+    }
+    pendingDmReq=null;
+    $("dm-req-modal").classList.add("hidden");
+  };
+
+  // Sync DM button visibility on visitor profiles & badge slots on banner
+  const prevUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    prevUpd();
+    syncEquippedBadgesOnBanner();
+    const isOther=Boolean(viewingUid);
+    dmAskBtn.classList.toggle("hidden",!isOther||!myOwnProfile);
+    if(isOther){dmAskBtn.disabled=false;dmAskBtn.textContent="Request DM"}
+    if($("in-nick-fmt")&&playerProfile)$("in-nick-fmt").value=playerProfile.nickFmt||"aka";
+    const nick=(playerProfile?.nickname||"").trim();
+    if($("full-profile-aka"))$("full-profile-aka").textContent=formatNickname(nick,playerProfile?.nickFmt||"aka");
+  };
+})();
+</script>
+<!-- === PART 3 OF 4: LIVE POLL CARD (+ PAST POLLS) & MARQUEE LINKS CARD === -->
+<div id="past-polls-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:460px">
+    <h3>Past Polls</h3>
+    <div id="past-polls-list" style="width:100%;max-height:320px;overflow-y:auto"></div>
+    <div class="modal-actions">
+      <button type="button" id="close-past-polls-btn" class="btn btn-primary">Close</button>
+    </div>
+  </div>
+</div>
+
+<div id="links-manager-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:440px">
+    <h3>Manage Profile Links</h3>
+    <div style="display:flex;gap:6px;width:100%">
+      <select id="in-link-proto" class="pattern-select" style="width:105px">
+        <option value="https://">https://</option>
+        <option value="http://">http://</option>
+        <option value="mailto:">mailto:</option>
+        <option value="tel:">tel:</option>
+      </select>
+      <input id="in-link-name" type="text" placeholder="Link Name (required)" maxlength="28" style="flex:1;padding:8px 10px;border:1px solid #d4d4d4;border-radius:8px;font-size:.86rem">
+    </div>
+    <div class="name-input-group">
+      <input id="in-link-url" type="text" placeholder="example.com (required)" maxlength="120">
+    </div>
+    <div class="modal-actions">
+      <button type="button" id="confirm-add-link-btn" class="btn btn-primary">Add Link</button>
+    </div>
+    <div id="saved-links-list" style="width:100%;max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+    <div class="modal-actions">
+      <button type="button" id="close-links-modal-btn" class="btn">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(()=>{
+  const galCard=$("profile-gallery-card"),feedCard=$("feed-section"),setSec=$("settings-section");
+  if(!galCard||!feedCard||!setSec)return;
+
+  // --- 1. Insert Poll Card & Links Card into the Profile Layout ---
+  const pollCard=document.createElement("div");
+  pollCard.id="profile-poll-card";pollCard.className="poll-panel-card";
+  pollCard.innerHTML=`
+    <div class="gpu-pattern-layer" id="poll-pattern-layer"></div>
+    <div class="poll-panel-header" id="poll-panel-header">
+      <div class="gpu-pattern-layer" id="phdr-pattern-layer"></div>
+      <span id="poll-hdr-title">Poll</span>
+      <button type="button" id="finish-poll-btn" class="btn mini-reset-btn hidden">Finish Poll</button>
+    </div>
+    <div class="poll-panel-body" id="poll-panel-body"></div>
+  `;
+
+  const linksCard=document.createElement("div");
+  linksCard.id="profile-links-card";linksCard.className="links-panel-card";
+  linksCard.innerHTML=`
+    <div class="gpu-pattern-layer" id="links-pattern-layer"></div>
+    <div class="links-panel-header" id="links-panel-header">
+      <div class="gpu-pattern-layer" id="lhdr-pattern-layer"></div>
+      <span id="links-hdr-title">Links</span>
+      <button type="button" id="open-add-link-btn" class="btn mini-reset-btn">Add Link...</button>
+    </div>
+    <div class="links-panel-body" id="links-panel-body"></div>
+  `;
+
+  galCard.insertAdjacentElement("afterend",pollCard);
+  pollCard.insertAdjacentElement("afterend",linksCard);
+
+  // --- 2. Add Poll & Links Customization Categories to Settings ---
+  const POLL_DEF={title:"Poll",hbg:"#fafafa",hcol:"#111111",hpat:"none",hanim:false,hang:45,hspd:35,bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",txt:"#111111",barCol:"#111111"};
+  const LINKS_DEF={title:"Links",hbg:"#fafafa",hcol:"#111111",hpat:"none",hanim:false,hang:45,hspd:35,bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",btnBg:"#ffffff",btnTxt:"#111111"};
+
+  const getPollStyle=()=>{if(!playerProfile)return{...POLL_DEF};playerProfile.pollStyle={...POLL_DEF,...(playerProfile.pollStyle||{})};return playerProfile.pollStyle};
+  const getLinksStyle=()=>{if(!playerProfile)return{...LINKS_DEF};playerProfile.linksStyle={...LINKS_DEF,...(playerProfile.linksStyle||{})};return playerProfile.linksStyle};
+
+  const pollCat=document.createElement("details");
+  pollCat.className="settings-category";
+  pollCat.innerHTML=`
+    <summary>Poll Card Customization</summary>
+    <div class="sub-category-wrap">
+      <details class="sub-category"><summary>Header &amp; Bar Graph Colors</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Header Title<span class="settings-desc">Custom poll card header</span></td><td class="settings-action-cell"><button type="button" id="edit-poll-hdr-btn" class="btn">Edit Title</button></td></tr>
+        <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-plrst="hbg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-plrst="hcol">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Vote Graph Bar Color<span class="settings-desc">Fill color of animated percentage bars</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-bar" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-plrst="barCol">Reset</button></div></td></tr>
+      </tbody></table></details>
+      <details class="sub-category"><summary>Card Fill, Pattern &amp; Animation</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Poll card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-plrst="bg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-pl-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+        <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide poll pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="pl-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="pl-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-pl-ang" type="range" min="0" max="360" value="45"><span id="lbl-pl-ang" class="slider-value-tag">45°</span></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-pl-spd" type="range" min="5" max="150" value="35"><span id="lbl-pl-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-plrst="brd">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Poll Text Color<span class="settings-desc">Question &amp; option text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-txt" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-plrst="txt">Reset</button></div></td></tr>
+      </tbody></table></details>
+    </div>
+  `;
+
+  const linksCat=document.createElement("details");
+  linksCat.className="settings-category";
+  linksCat.innerHTML=`
+    <summary>Links Card Customization</summary>
+    <div class="sub-category-wrap">
+      <details class="sub-category"><summary>Header &amp; Link Button Colors</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Header Title<span class="settings-desc">Custom links card header</span></td><td class="settings-action-cell"><button type="button" id="edit-links-hdr-btn" class="btn">Edit Title</button></td></tr>
+        <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-lk-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-lkrst="hbg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-lk-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-lkrst="hcol">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Link Pill Background<span class="settings-desc">Fill color of scrolling link buttons</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-lk-bbg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-lkrst="btnBg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Link Pill Text Color<span class="settings-desc">Color of scrolling link text</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-lk-btxt" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-lkrst="btnTxt">Reset</button></div></td></tr>
+      </tbody></table></details>
+      <details class="sub-category"><summary>Card Fill, Pattern &amp; Animation</summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Links card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-lk-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-lkrst="bg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-lk-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+        <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide links pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="lk-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="lk-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-lk-ang" type="range" min="0" max="360" value="45"><span id="lbl-lk-ang" class="slider-value-tag">45°</span></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-lk-spd" type="range" min="5" max="150" value="35"><span id="lbl-lk-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-lk-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-lkrst="brd">Reset</button></div></td></tr>
+      </tbody></table></details>
+    </div>
+  `;
+
+  const resetBar=setSec.querySelector(".reset-all-bar");
+  setSec.insertBefore(pollCat,resetBar||null);
+  setSec.insertBefore(linksCat,resetBar||null);
+
+  // --- 3. Poll Card Logic (Create, Real-Time Percentage Graph, 2-Click Finish, Past Polls) ---
+  let finishConfirmStep=0,finishTimer=null;
+
+  function renderPollCard(){
+    if(!playerProfile)return;
+    const s=getPollStyle(),body=$("poll-panel-body"),finBtn=$("finish-poll-btn");
+    const isOther=Boolean(viewingUid),isHux=isHuxName(playerProfile.username),canEdit=!isOther&&(!isHux||verifiedByGoogle);
+    const active=playerProfile.activePoll||null;
+    const past=Array.isArray(playerProfile.pastPolls)?playerProfile.pastPolls:[];
+
+    $("poll-hdr-title").textContent=s.title||"Poll";
+    $("poll-hdr-title").style.color=s.hcol;
+    $("poll-panel-header").style.backgroundColor=s.hbg;
+    $("poll-panel-header").style.borderBottomColor=s.brd;
+    pollCard.style.backgroundColor=s.bg;
+    pollCard.style.borderColor=s.brd;
+    pollCard.style.boxShadow=`4px 4px 0 ${s.brd}`;
+    paintPattern($("poll-pattern-layer"),s.pat,16);
+
+    finBtn.classList.toggle("hidden",!active||!canEdit);
+
+    if(active){
+      const votesMap=active.votes||{};
+      const voteEntries=Object.values(votesMap);
+      const totalVotes=voteEntries.length;
+      const myChoice=votesMap[myUid];
+      const hasVoted=myChoice!==undefined||totalVotes>0;
+
+      body.innerHTML=`<div class="poll-question-title" style="color:${esc(s.txt)}">${esc(active.prompt)}</div><div class="poll-options-list" id="poll-opts-wrap"></div>`;
+      const wrap=$("poll-opts-wrap");
+      (active.options||[]).forEach((optTxt,idx)=>{
+        const count=voteEntries.filter(v=>v===idx).length;
+        const pct=totalVotes>0?Math.round((count/totalVotes)*100):0;
+        const btn=document.createElement("button");
+        btn.type="button";btn.className="poll-opt-btn";
+        btn.style.borderColor=s.brd;btn.style.color=s.txt;
+        btn.innerHTML=`<div class="poll-opt-fill" style="width:${hasVoted?pct:0}%;background:${esc(s.barCol)}26"></div><span>${esc(optTxt)}${myChoice===idx?" ✓":""}</span><span>${hasVoted?`${pct}% (${count})`:""}</span>`;
+        btn.onclick=()=>{
+          if(!db)return;
+          const targetOwnerUid=viewingUid||myUid;
+          db.ref(`rooms/${roomName}/profiles/${targetOwnerUid}/activePoll/votes/${myUid}`).set(idx);
+          if(!viewingUid){
+            playerProfile.activePoll.votes=playerProfile.activePoll.votes||{};
+            playerProfile.activePoll.votes[myUid]=idx;
+            renderPollCard();
+            saveAll(true);
+          }
+        };
+        wrap.appendChild(btn);
+      });
+    }else{
+      let html=`<div class="bio-panel-empty">No Poll Active...</div>`;
+      if(past.length>0){
+        html+=`<div style="margin-top:8px"><button type="button" id="view-past-polls-btn" class="btn mini-reset-btn">View Past Polls (${past.length})</button></div>`;
+      }
+      if(canEdit){
+        html+=`
+          <div class="poll-setup-form" style="margin-top:12px">
+            <input id="in-poll-prompt" type="text" placeholder="Prompt" maxlength="100">
+            <input id="in-poll-opt1" type="text" placeholder="Option 1" maxlength="60">
+            <input id="in-poll-opt2" type="text" placeholder="Option 2" maxlength="60">
+            <input id="in-poll-opt3" type="text" placeholder="(Optional) Option 3" maxlength="60">
+            <input id="in-poll-opt4" type="text" placeholder="(Optional) Option 4" maxlength="60">
+            <button type="button" id="launch-poll-btn" class="btn btn-primary">Launch Poll</button>
+          </div>
+        `;
+      }
+      body.innerHTML=html;
+
+      $("launch-poll-btn")?.addEventListener("click",()=>{
+        const prompt=$("in-poll-prompt").value.trim();
+        const o1=$("in-poll-opt1").value.trim();
+        const o2=$("in-poll-opt2").value.trim();
+        const o3=$("in-poll-opt3").value.trim();
+        const o4=$("in-poll-opt4").value.trim();
+        if(!prompt||!o1||!o2){alert("Please enter a Prompt, Option 1, and Option 2.");return}
+        const opts=[o1,o2];if(o3)opts.push(o3);if(o4)opts.push(o4);
+        playerProfile.activePoll={prompt,options:opts,votes:{},createdAt:Date.now()};
+        renderPollCard();saveAll(true);
+      });
+
+      $("view-past-polls-btn")?.addEventListener("click",()=>{
+        const pList=$("past-polls-list");
+        pList.innerHTML="";
+        past.forEach(pp=>{
+          const vVals=Object.values(pp.votes||{});
+          const tot=vVals.length;
+          const card=document.createElement("div");
+          card.className="poll-past-item";
+          card.innerHTML=`<div style="font-weight:800;margin-bottom:6px">${esc(pp.prompt)} <span style="font-size:.75rem;color:#666">(${tot} votes)</span></div>`;
+          (pp.options||[]).forEach((o,i)=>{
+            const cnt=vVals.filter(v=>v===i).length;
+            const pct=tot>0?Math.round((cnt/tot)*100):0;
+            card.innerHTML+=`<div class="poll-opt-btn" style="cursor:default;margin-bottom:4px;pointer-events:none"><div class="poll-opt-fill" style="width:${pct}%"></div><span>${esc(o)}</span><span>${pct}% (${cnt})</span></div>`;
+          });
+          pList.appendChild(card);
+        });
+        $("past-polls-modal").classList.remove("hidden");
+      });
+    }
+  }
+
+  $("finish-poll-btn").onclick=()=>{
+    if(!playerProfile?.activePoll||viewingUid)return;
+    clearTimeout(finishTimer);
+    if(finishConfirmStep===0){
+      finishConfirmStep=1;
+      $("finish-poll-btn").textContent="Confirm Finish?";
+      $("finish-poll-btn").style.background="#fff5f5";$("finish-poll-btn").style.color="#c53030";
+      finishTimer=setTimeout(()=>{finishConfirmStep=0;$("finish-poll-btn").textContent="Finish Poll";$("finish-poll-btn").style.background="";$("finish-poll-btn").style.color=""},4000);
+    }else{
+      finishConfirmStep=0;
+      $("finish-poll-btn").textContent="Finish Poll";$("finish-poll-btn").style.background="";$("finish-poll-btn").style.color="";
+      const cur=playerProfile.activePoll;
+      const totVotes=Object.keys(cur.votes||{}).length;
+      if(totVotes>=1){
+        playerProfile.pastPolls=playerProfile.pastPolls||[];
+        playerProfile.pastPolls.unshift(cur);
+      }
+      playerProfile.activePoll=null;
+      renderPollCard();saveAll(true);
+    }
+  };
+  $("close-past-polls-btn").onclick=()=>$("past-polls-modal").classList.add("hidden");
+
+  // --- 4. Links Card Logic (Marquee Links + Add Link Modal + Delete X) ---
+  function renderLinksCard(){
+    if(!playerProfile)return;
+    const s=getLinksStyle(),body=$("links-panel-body");
+    const isOther=Boolean(viewingUid),isHux=isHuxName(playerProfile.username),canEdit=!isOther&&(!isHux||verifiedByGoogle);
+    const links=Array.isArray(playerProfile.profileLinks)?playerProfile.profileLinks:[];
+
+    $("links-hdr-title").textContent=s.title||"Links";
+    $("links-hdr-title").style.color=s.hcol;
+    $("links-panel-header").style.backgroundColor=s.hbg;
+    $("links-panel-header").style.borderBottomColor=s.brd;
+    linksCard.style.backgroundColor=s.bg;
+    linksCard.style.borderColor=s.brd;
+    linksCard.style.boxShadow=`4px 4px 0 ${s.brd}`;
+    paintPattern($("links-pattern-layer"),s.pat,16);
+    $("open-add-link-btn").classList.toggle("hidden",!canEdit);
+
+    if(!links.length){
+      body.innerHTML=`<div class="bio-panel-empty">No links added yet.</div>`;
+      return;
+    }
+
+    const grid=document.createElement("div");
+    grid.className="links-grid";
+    links.forEach(lk=>{
+      const fullHref=`${lk.proto||"https://"}${lk.url}`;
+      const a=document.createElement("a");
+      a.className="link-marquee-btn";
+      a.href=fullHref;a.target="_blank";a.rel="noopener noreferrer";
+      a.style.backgroundColor=s.btnBg;a.style.color=s.btnTxt;a.style.borderColor=s.brd;
+      a.innerHTML=`<span class="link-marquee-track">${esc(lk.name)} &mdash; ${esc(fullHref)}</span>`;
+      grid.appendChild(a);
+    });
+    body.innerHTML="";
+    body.appendChild(grid);
+  }
+
+  function renderSavedLinksInModal(){
+    const list=$("saved-links-list");
+    const links=Array.isArray(playerProfile?.profileLinks)?playerProfile.profileLinks:[];
+    list.innerHTML="";
+    if(!links.length){list.innerHTML=`<div class="bio-panel-empty" style="text-align:center">No links saved yet.</div>`;return}
+    links.forEach((lk,idx)=>{
+      const row=document.createElement("div");
+      row.className="saved-link-row";
+      row.innerHTML=`<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${esc(lk.name)}</strong> (${esc((lk.proto||"https://")+lk.url)})</span><button type="button" class="btn mini-reset-btn" style="color:#c53030">✕</button>`;
+      row.querySelector("button").onclick=()=>{
+        playerProfile.profileLinks.splice(idx,1);
+        renderSavedLinksInModal();renderLinksCard();saveAll(true);
+      };
+      list.appendChild(row);
+    });
+  }
+
+  $("open-add-link-btn").onclick=()=>{
+    if(!playerProfile||viewingUid)return;
+    $("in-link-name").value="";$("in-link-url").value="";
+    renderSavedLinksInModal();
+    $("links-manager-modal").classList.remove("hidden");
+  };
+  $("close-links-modal-btn").onclick=()=>$("links-manager-modal").classList.add("hidden");
+
+  $("confirm-add-link-btn").onclick=()=>{
+    if(!playerProfile||viewingUid)return;
+    const proto=$("in-link-proto").value;
+    const name=$("in-link-name").value.trim();
+    const url=$("in-link-url").value.trim().replace(/^https?:\/\//i,"");
+    if(!name||!url){alert("Both Link Name and Link URL are required.");return}
+    playerProfile.profileLinks=playerProfile.profileLinks||[];
+    playerProfile.profileLinks.push({proto,name,url});
+    $("in-link-name").value="";$("in-link-url").value="";
+    renderSavedLinksInModal();renderLinksCard();saveAll(true);
+  };
+
+  // Wire up Poll & Links Style Settings
+  [["in-pl-hbg","hbg"],["in-pl-hcol","hcol"],["in-pl-bg","bg"],["in-pl-brd","brd"],["in-pl-txt","txt"],["in-pl-bar","barCol"]].forEach(([id,k])=>{
+    $(id).oninput=e=>{if(!playerProfile||viewingUid)return;getPollStyle()[k]=e.target.value;renderPollCard()};
+    $(id).onchange=()=>saveAll(true);
+  });
+  $("in-pl-pat").onchange=e=>{if(!playerProfile||viewingUid)return;getPollStyle().pat=e.target.value;renderPollCard();saveAll(true)};
+  $("pl-anim-off").onclick=()=>{if(!playerProfile||viewingUid)return;getPollStyle().anim=false;saveAll(true)};
+  $("pl-anim-on").onclick=()=>{if(!playerProfile||viewingUid)return;getPollStyle().anim=true;saveAll(true)};
+  $("in-pl-ang").oninput=e=>{if(!playerProfile||viewingUid)return;getPollStyle().ang=+e.target.value;$("lbl-pl-ang").textContent=`${getPollStyle().ang}°`;saveAll()};
+  $("in-pl-spd").oninput=e=>{if(!playerProfile||viewingUid)return;getPollStyle().spd=+e.target.value;$("lbl-pl-spd").textContent=`${getPollStyle().spd} px/s`;saveAll()};
+  document.querySelectorAll("[data-plrst]").forEach(b=>b.onclick=()=>{if(!playerProfile||viewingUid)return;const k=b.dataset.plrst;getPollStyle()[k]=POLL_DEF[k];renderPollCard();saveAll(true)});
+
+  [["in-lk-hbg","hbg"],["in-lk-hcol","hcol"],["in-lk-bg","bg"],["in-lk-brd","brd"],["in-lk-bbg","btnBg"],["in-lk-btxt","btnTxt"]].forEach(([id,k])=>{
+    $(id).oninput=e=>{if(!playerProfile||viewingUid)return;getLinksStyle()[k]=e.target.value;renderLinksCard()};
+    $(id).onchange=()=>saveAll(true);
+  });
+  $("in-lk-pat").onchange=e=>{if(!playerProfile||viewingUid)return;getLinksStyle().pat=e.target.value;renderLinksCard();saveAll(true)};
+  $("lk-anim-off").onclick=()=>{if(!playerProfile||viewingUid)return;getLinksStyle().anim=false;saveAll(true)};
+  $("lk-anim-on").onclick=()=>{if(!playerProfile||viewingUid)return;getLinksStyle().anim=true;saveAll(true)};
+  $("in-lk-ang").oninput=e=>{if(!playerProfile||viewingUid)return;getLinksStyle().ang=+e.target.value;$("lbl-lk-ang").textContent=`${getLinksStyle().ang}°`;saveAll()};
+  $("in-lk-spd").oninput=e=>{if(!playerProfile||viewingUid)return;getLinksStyle().spd=+e.target.value;$("lbl-lk-spd").textContent=`${getLinksStyle().spd} px/s`;saveAll()};
+  document.querySelectorAll("[data-lkrst]").forEach(b=>b.onclick=()=>{if(!playerProfile||viewingUid)return;const k=b.dataset.lkrst;getLinksStyle()[k]=LINKS_DEF[k];renderLinksCard();saveAll(true)});
+
+  $("edit-poll-hdr-btn").onclick=()=>{if(!playerProfile||viewingUid)return;const t=prompt("Poll Card Header Title:",getPollStyle().title);if(t&&t.trim()){getPollStyle().title=t.trim();renderPollCard();saveAll(true)}};
+  $("edit-links-hdr-btn").onclick=()=>{if(!playerProfile||viewingUid)return;const t=prompt("Links Card Header Title:",getLinksStyle().title);if(t&&t.trim()){getLinksStyle().title=t.trim();renderLinksCard();saveAll(true)}};
+
+  // Preserve activePoll, pastPolls, profileLinks & styles across mergeProfileData & updateVisuals
+  const prevMerge=window.mergeProfileData;
+  window.mergeProfileData=function(raw){
+    const m=prevMerge(raw);
+    m.nickFmt=raw.nickFmt||"aka";
+    m.unlockedBadges=Array.isArray(raw.unlockedBadges)?raw.unlockedBadges:["hello_world"];
+    m.equippedBadges=Array.isArray(raw.equippedBadges)?raw.equippedBadges:[];
+    m.activePoll=raw.activePoll||null;
+    m.pastPolls=Array.isArray(raw.pastPolls)?raw.pastPolls:[];
+    m.profileLinks=Array.isArray(raw.profileLinks)?raw.profileLinks:[];
+    m.pollStyle={...POLL_DEF,...(raw.pollStyle||{})};
+    m.linksStyle={...LINKS_DEF,...(raw.linksStyle||{})};
+    return m;
+  };
+
+  const prevUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    prevUpd();
+    renderPollCard();
+    renderLinksCard();
+  };
+
+  const prevOpen=window.openProfile;
+  window.openProfile=function(){
+    prevOpen();
+    renderPollCard();
+    renderLinksCard();
+  };
+
+  renderPollCard();
+  renderLinksCard();
+})();
+</script>
+<!-- === PART 4 OF 4: TYPING INDICATOR, SNAPSHOTTED BADGES, COUNTRY/GENDER ICONS & SETTINGS ORDER === -->
+<script>
+(()=>{
+  const setSec=$("settings-section");
+
+  // --- 1. Reorder All Settings Categories in Your Exact Requested Top-to-Bottom Sequence ---
+  if(setSec){
+    const desiredOrder=[
+      "Identity & Avatar",
+      "Banner Background",
+      "Border, Font & Text Colors",
+      "Settings Box Customization",
+      "Bio Card Customization",
+      "Info Card Customization",
+      "Music Player Customization",
+      "Gallery Customization",
+      "Poll Card Customization",
+      "Links Card Customization",
+      "Feed Customization",
+      "Page Background",
+      "Profile Save Codes & Backups"
+    ];
+    const cats=Array.from(setSec.querySelectorAll(":scope > details.settings-category"));
+    const resetBar=setSec.querySelector(".reset-all-bar");
+
+    desiredOrder.forEach(title=>{
+      const match=cats.find(c=>c.querySelector("summary")?.textContent.trim().toLowerCase()===title.toLowerCase());
+      if(match)setSec.insertBefore(match,resetBar||null);
+    });
+    // Keep any remaining categories right before the Reset button
+    cats.forEach(c=>{
+      if(!c.parentElement)setSec.insertBefore(c,resetBar||null);
+    });
+  }
+
+  // --- 2. Canvas Icons for Country & Gender in Info Card ---
+  function drawCountryCanvas(c,countryName){
+    if(!c||!countryName)return;
+    c.width=16;c.height=16;
+    const x=c.getContext("2d");x.clearRect(0,0,16,16);
+    // Generate deterministic vivid flag colors from country name hash
+    let h=0;for(let i=0;i<countryName.length;i++)h=(h*31+countryName.charCodeAt(i))>>>0;
+    const pal=["#ef4444","#3b82f6","#10b981","#f59e0b","#8b5cf6","#ec4899","#06b6d4","#111111","#f97316"];
+    const c1=pal[h%pal.length],c2=pal[(h>>3)%pal.length],c3=pal[(h>>6)%pal.length];
+
+    x.save();x.beginPath();x.roundRect(1,2.5,14,11,2);x.clip();
+    if(h%2===0){
+      x.fillStyle=c1;x.fillRect(1,2.5,14,3.7);
+      x.fillStyle="#ffffff";x.fillRect(1,6.2,14,3.6);
+      x.fillStyle=c2;x.fillRect(1,9.8,14,3.7);
+    }else{
+      x.fillStyle=c1;x.fillRect(1,2.5,4.7,11);
+      x.fillStyle="#ffffff";x.fillRect(5.7,2.5,4.6,11);
+      x.fillStyle=c3;x.fillRect(10.3,2.5,4.7,11);
+    }
+    x.restore();
+    x.strokeStyle="rgba(0,0,0,.35)";x.lineWidth=1;x.beginPath();x.roundRect(1,2.5,14,11,2);x.stroke();
+  }
+
+  function drawGenderCanvas(c,genderType){
+    if(!c||!genderType)return;
+    c.width=16;c.height=16;
+    const x=c.getContext("2d");x.clearRect(0,0,16,16);
+    x.lineWidth=1.8;x.lineCap="round";x.lineJoin="round";
+
+    if(genderType==="Female"){
+      x.strokeStyle="#ec4899";
+      x.beginPath();x.arc(8,6,3.6,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(8,9.6);x.lineTo(8,14.5);x.moveTo(5.6,12.2);x.lineTo(10.4,12.2);x.stroke();
+    }else if(genderType==="Male"){
+      x.strokeStyle="#3b82f6";
+      x.beginPath();x.arc(6.8,9.2,3.6,0,Math.PI*2);x.stroke();
+      x.beginPath();x.moveTo(9.4,6.6);x.lineTo(13.8,2.2);x.moveTo(10.5,2.2);x.lineTo(13.8,2.2);x.lineTo(13.8,5.5);x.stroke();
+    }else{
+      // Custom / Self-Describe Star Sparkle Icon
+      x.fillStyle="#8b5cf6";
+      x.beginPath();
+      x.moveTo(8,1.5);x.lineTo(9.7,6.3);x.lineTo(14.5,8);x.lineTo(9.7,9.7);
+      x.lineTo(8,14.5);x.lineTo(6.3,9.7);x.lineTo(1.5,8);x.lineTo(6.3,6.3);
+      x.closePath();x.fill();
+    }
+  }
+
+  function injectInfoCardIcons(){
+    if(!playerProfile)return;
+    const pi=playerProfile.personalInfo||{};
+    const cPill=$("info-country-pill"),gPill=$("info-gender-pill");
+
+    if(cPill&&!cPill.classList.contains("hidden")&&pi.country){
+      cPill.innerHTML=`<canvas class="info-chip-icon" width="16" height="16"></canvas><span>${esc(pi.country)}</span>`;
+      drawCountryCanvas(cPill.querySelector("canvas"),pi.country);
+    }
+    if(gPill&&!gPill.classList.contains("hidden")&&pi.gender&&pi.gender!=="Prefer not to say"){
+      const label=pi.gender==="Prefer to self-describe"?(pi.customGender||"").trim():pi.gender;
+      if(label){
+        gPill.innerHTML=`<canvas class="info-chip-icon" width="16" height="16"></canvas><span>${esc(label)}</span>`;
+        drawGenderCanvas(gPill.querySelector("canvas"),pi.gender);
+      }
+    }
+  }
+
+  // --- 3. Header Patterns & Animations for Info, Music, Gallery, Poll, Links & Feed ---
+  const hdrLayers=[];
+  function setupExtraHeaderPatterns(){
+    const targets=[
+      ["info",$("info-panel-header"),()=>playerProfile?.infoStyle],
+      ["mus",$("music-player-header"),()=>playerProfile?.mus],
+      ["gal",$("gallery-header"),()=>playerProfile?.gal],
+      ["fd",$("feed-header"),()=>playerProfile?.fd]
+    ];
+    targets.forEach(([key,hdrEl,getStyleFn])=>{
+      if(!hdrEl)return;
+      hdrEl.style.position="relative";hdrEl.style.overflow="hidden";
+      let layer=hdrEl.querySelector(".hdr-gpu-pat");
+      if(!layer){
+        layer=document.createElement("div");
+        layer.className="gpu-pattern-layer hdr-gpu-pat";
+        layer.style.inset="-48px";
+        hdrEl.insertBefore(layer,hdrEl.firstChild);
+        Array.from(hdrEl.children).forEach(ch=>{if(ch!==layer){ch.style.position="relative";ch.style.zIndex="1"}});
+      }
+      hdrLayers.push({key,layer,getStyleFn,tile:12,x:0,y:0});
+    });
+  }
+  setupExtraHeaderPatterns();
+
+  // Add Header Pattern + Animation toggles into Info, Music, Gallery, Poll, Links & Feed Settings
+  [
+    ["#in-ihdr-col","infoStyle"],
+    ["#in-mhdr-col","mus"],
+    ["#in-ghdr-col","gal"],
+    ["#in-pl-hcol","pollStyle"],
+    ["#in-lk-hcol","linksStyle"],
+    ["#in-fhdr-col","fd"]
+  ].forEach(([anchorSel,styleProp])=>{
+    const anchorRow=document.querySelector(anchorSel)?.closest("tr");
+    if(!anchorRow)return;
+    const uid=styleProp+"_"+Math.random().toString(36).slice(2,5);
+    anchorRow.insertAdjacentHTML("afterend",`
+      <tr>
+        <td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay pattern on header bar</span></td>
+        <td class="settings-action-cell">
+          <select id="pat_${uid}" class="pattern-select">
+            <option value="none">None (Solid)</option>
+            <option value="dots">Polka Dots</option>
+            <option value="grid">Grid</option>
+            <option value="stripes">Diagonal Stripes</option>
+            <option value="checker">Checkerboard</option>
+          </select>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Animate Header Pattern<span class="settings-desc">Slide header pattern continuously</span></td>
+        <td class="settings-action-cell">
+          <div class="toggle-pill-group">
+            <button type="button" id="off_${uid}" class="toggle-pill-btn active">Off</button>
+            <button type="button" id="on_${uid}" class="toggle-pill-btn">On</button>
+          </div>
+        </td>
+      </tr>
+    `);
+    $(`pat_${uid}`).onchange=e=>{
+      if(!playerProfile||viewingUid)return;
+      playerProfile[styleProp]=playerProfile[styleProp]||{};
+      playerProfile[styleProp].hpat=e.target.value;
+      updateVisuals();saveAll(true);
+    };
+    $(`off_${uid}`).onclick=()=>{
+      if(!playerProfile||viewingUid)return;
+      playerProfile[styleProp]=playerProfile[styleProp]||{};
+      playerProfile[styleProp].hanim=false;
+      $(`off_${uid}`).classList.add("active");$(`on_${uid}`).classList.remove("active");
+      saveAll(true);
+    };
+    $(`on_${uid}`).onclick=()=>{
+      if(!playerProfile||viewingUid)return;
+      playerProfile[styleProp]=playerProfile[styleProp]||{};
+      playerProfile[styleProp].hanim=true;
+      $(`on_${uid}`).classList.add("active");$(`off_${uid}`).classList.remove("active");
+      saveAll(true);
+    };
+  });
+
+  let hLastTs=null;
+  function tickHeaderLayers(ts){
+    if(hLastTs===null)hLastTs=ts;
+    const dt=Math.min((ts-hLastTs)/1e3,.1);hLastTs=ts;
+    if(playerProfile&&!document.hidden&&!$("profile-view").classList.contains("hidden")){
+      hdrLayers.forEach(item=>{
+        const st=item.getStyleFn();
+        const pat=st?.hpat||"none";
+        item.tile=paintPattern(item.layer,pat,12);
+        if(st?.hanim&&pat!=="none"){
+          const r=(st.hang||st.ang||45)*Math.PI/180,spd=st.hspd||st.spd||35,w=item.tile*2;
+          item.x=(item.x+Math.cos(r)*spd*dt)%w;
+          item.y=(item.y+Math.sin(r)*spd*dt)%w;
+          item.layer.style.transform=`translate3d(${item.x.toFixed(2)}px,${item.y.toFixed(2)}px,0)`;
+        }
+      });
+    }
+    requestAnimationFrame(tickHeaderLayers);
+  }
+  requestAnimationFrame(tickHeaderLayers);
+
+  // --- 4. Shared Room Chat Typing Indicator ("", ".", "..", "...") + Chime + Chat Milestones ---
+  const chatBody=document.querySelector("#room-chat-drawer .chat-drawer-body");
+  const chatInputBar=document.querySelector("#room-chat-drawer .chat-input-bar");
+  const typingBar=document.createElement("div");
+  typingBar.id="room-typing-bar";
+  typingBar.className="chat-typing-bar hidden";
+  if(chatBody&&chatInputBar)chatBody.insertBefore(typingBar,chatInputBar);
+
+  const DOT_FRAMES=["",".","..","..."];
+  let dotFrameIdx=0,activeTypers=[];
+
+  setInterval(()=>{
+    dotFrameIdx=(dotFrameIdx+1)%DOT_FRAMES.length;
+    if(!activeTypers.length){
+      typingBar.classList.add("hidden");
+      return;
+    }
+    typingBar.classList.remove("hidden");
+    const dots=DOT_FRAMES[dotFrameIdx];
+    if(activeTypers.length===1){
+      typingBar.textContent=`${activeTypers[0]} is typing${dots}`;
+    }else{
+      typingBar.textContent=`${activeTypers[0]} + ${activeTypers.length-1} others are typing${dots}`;
+    }
+  },1000);
+
+  let typingTimeout=null;
+  $("room-chat-input")?.addEventListener("input",()=>{
+    if(!db||!myOwnProfile)return;
+    const tRef=db.ref(`rooms/${roomName}/typing/${myUid}`);
+    tRef.set({name:myOwnProfile.username,ts:Date.now()});
+    tRef.onDisconnect().remove();
+    clearTimeout(typingTimeout);
+    typingTimeout=setTimeout(()=>tRef.remove(),2500);
+  });
+
+  function checkChatAchievements(count){
+    const milestones=[
+      [100,"first_words"],[250,"icebreaker"],[500,"chatterbox"],[1000,"local_regular"],
+      [2500,"town_crier"],[5000,"certified_yapper"],[10000,"main_character"],
+      [25000,"wall_of_text"],[50000,"living_in_chat"],[100000,"go_touch_grass"]
+    ];
+    milestones.forEach(([req,id])=>{if(count>=req)unlockAchievement(id)});
+  }
+
+  // Override Chat Send & Image Send to snapshot equipped badges + owner crown + increment message count
+  $("room-chat-send").onclick=()=>{
+    if(!myOwnProfile||!db)return;
+    const txt=$("room-chat-input").value.trim();if(!txt)return;
+    $("room-chat-input").value="";
+    db.ref(`rooms/${roomName}/typing/${myUid}`).remove();
+
+    myOwnProfile.chatSentCount=(myOwnProfile.chatSentCount||0)+1;
+    checkChatAchievements(myOwnProfile.chatSentCount);
+    saveAll(true);
+
+    db.ref(`rooms/${roomName}/chat`).push({
+      senderUid:myUid,
+      name:myOwnProfile.username,
+      color:myOwnProfile.bn.ncol,
+      font:myOwnProfile.bn.font,
+      badges:[...(myOwnProfile.equippedBadges||[])],
+      isSiteOwner:isHuxName(myOwnProfile.username)&&verifiedByGoogle,
+      text:txt,
+      imageUrl:"",
+      ts:Date.now()
+    });
+  };
+
+  $("in-chat-img-file").onchange=async e=>{
+    const f=e.target.files[0];if(!f||!myOwnProfile||!db)return;
+    const url=await compressFile(f,480,0.75),txt=$("room-chat-input").value.trim();
+    $("room-chat-input").value="";
+    db.ref(`rooms/${roomName}/typing/${myUid}`).remove();
+
+    myOwnProfile.chatSentCount=(myOwnProfile.chatSentCount||0)+1;
+    checkChatAchievements(myOwnProfile.chatSentCount);
+    saveAll(true);
+
+    db.ref(`rooms/${roomName}/chat`).push({
+      senderUid:myUid,
+      name:myOwnProfile.username,
+      color:myOwnProfile.bn.ncol,
+      font:myOwnProfile.bn.font,
+      badges:[...(myOwnProfile.equippedBadges||[])],
+      isSiteOwner:isHuxName(myOwnProfile.username)&&verifiedByGoogle,
+      text:txt,
+      imageUrl:url,
+      ts:Date.now()
+    });
+  };
+
+  // Snapshot equipped badges & owner crown onto Feed Posts too
+  const origFeedPost=$("feed-post-btn").onclick;
+  function postWithSnapshottedBadges(){
+    if(!playerProfile)return;
+    const txt=$("feed-message-input").value.trim();if(!txt)return;
+    const snapBadges=myOwnProfile?[...(myOwnProfile.equippedBadges||[])]:[];
+    const snapOwner=myOwnProfile?isHuxName(myOwnProfile.username)&&verifiedByGoogle:false;
+
+    if(!viewingUid){
+      playerProfile.fd.posts.unshift({
+        id:`p_${Date.now()}_${Math.random()*1e3|0}`,
+        isOwner:true,
+        senderUid:myUid,
+        username:playerProfile.username,
+        nickname:playerProfile.nickname||"",
+        font:playerProfile.bn.font,
+        badges:snapBadges,
+        isSiteOwner:snapOwner,
+        message:txt
+      });
+      $("feed-message-input").value="";renderFeed();saveAll(true);
+    }else if(myOwnProfile&&db){
+      const postObj={
+        id:`p_${Date.now()}_${Math.random()*1e3|0}`,
+        isOwner:false,
+        senderUid:myUid,
+        username:myOwnProfile.username,
+        nickname:myOwnProfile.nickname||"",
+        font:myOwnProfile.bn.font,
+        badges:snapBadges,
+        isSiteOwner:snapOwner,
+        message:txt
+      };
+      const posts=Array.isArray(playerProfile.fd?.posts)?[...playerProfile.fd.posts]:[];
+      posts.unshift(postObj);$("feed-message-input").value="";
+      db.ref(`rooms/${roomName}/profiles/${viewingUid}/fd/posts`).set(posts);
+    }
+  }
+  $("feed-post-btn").onclick=postWithSnapshottedBadges;
+  $("feed-message-input").onkeydown=e=>{if(e.key==="Enter")postWithSnapshottedBadges()};
+
+  // Helper to prepend snapshotted badges + owner crown to the left of names in Chat & Feed
+  function prependBadgesAndCrown(containerEl,badgesArr,showCrown){
+    if(!containerEl)return;
+    if(Array.isArray(badgesArr)){
+      [...badgesArr].reverse().forEach(bId=>{
+        const c=document.createElement("canvas");
+        c.className="inline-chat-badge";
+        drawBadgeCanvas(c,bId,15);
+        containerEl.insertBefore(c,containerEl.firstChild);
+      });
+    }
+    if(showCrown){
+      const cr=document.createElement("canvas");
+      cr.className="inline-chat-badge";
+      drawMiniOwnerCrown(cr);
+      containerEl.insertBefore(cr,containerEl.firstChild);
+    }
+  }
+
+  // Enhance renderChat & renderFeed to render snapshotted badges & play chime on new messages
+  let lastKnownChatKey=null;
+  const baseRenderChat=window.renderChat;
+  window.renderChat=function(){
+    baseRenderChat();
+    const recent=chatMessages.slice(-100);
+    const lis=$("room-chat-messages")?.querySelectorAll(".chat-msg-line")||[];
+    lis.forEach((li,idx)=>{
+      const m=recent[idx];
+      if(!m)return;
+      prependBadgesAndCrown(li,m.badges,Boolean(m.isSiteOwner||isHuxName(m.name)));
+    });
+
+    const newest=recent[recent.length-1];
+    if(newest?.fbKey&&newest.fbKey!==lastKnownChatKey){
+      if(lastKnownChatKey!==null&&newest.senderUid!==myUid)playSoftChime("chat");
+      lastKnownChatKey=newest.fbKey;
+    }
+  };
+
+  const baseRenderFeed=window.renderFeed;
+  window.renderFeed=function(){
+    baseRenderFeed();
+    const posts=playerProfile?.fd?.posts||[];
+    const lines=$("feed-posts-list")?.querySelectorAll(".feed-author-line")||[];
+    lines.forEach((line,idx)=>{
+      const p=posts[idx];
+      if(!p)return;
+      prependBadgesAndCrown(line,p.badges,Boolean(p.isSiteOwner||isHuxName(p.username)));
+    });
+  };
+
+  // Attach typing listener to Firebase room
+  const waitTypingDb=setInterval(()=>{
+    if(!db)return;
+    clearInterval(waitTypingDb);
+    db.ref(`rooms/${roomName}/typing`).on("value",snap=>{
+      const data=snap.val()||{},now=Date.now();
+      activeTypers=Object.entries(data)
+        .filter(([uid,val])=>uid!==myUid&&val?.name&&now-(val.ts||0)<5000)
+        .map(([,val])=>val.name);
+    });
+  },400);
+
+  // Hook into updateVisuals so Info Card icons & nested dropdown colors stay synced
+  const baseUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    baseUpd();
+    injectInfoCardIcons();
+    if(playerProfile?.setStyle?.subBg&&setSec){
+      setSec.style.setProperty("--set-sub-bg",playerProfile.setStyle.subBg);
+      if($("in-set-subbg"))$("in-set-subbg").value=playerProfile.setStyle.subBg;
+    }
+  };
+
+  injectInfoCardIcons();
+})();
+</script>
