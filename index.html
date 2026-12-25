@@ -1152,7 +1152,7 @@ $("wipe-save-btn").onclick=()=>{
 (()=>{
   const SITE_OWNER_NAME = "huxagon";
   // Put your private owner passphrase here (and in Firebase Rules):
-  const OWNER_SECRET_KEY = "r41nb0wc4t 133185";
+  const OWNER_SECRET_KEY = "__GOOGLE_AUTH_ONLY__";
   const OWNER_AUTH_KEY = "pc_verified_owner_token_v1";
   const UID_KEY = "pc_firebase_uid_v1";
 
@@ -1697,50 +1697,136 @@ $("wipe-save-btn").onclick=()=>{
   })();
 })();
 </script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (AUTO-CLAIM EXISTING HUXAGON PROFILE FOR VERIFIED OWNER) === -->
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIREBASE GOOGLE SIGN-IN OWNER AUTH) === -->
 <script>
-(() => {
-  const OWNER_NAME = "huxagon";
-  const OWNER_AUTH_KEY = "pc_verified_owner_token_v1";
+(()=>{
+  const SITE_OWNER_NAME = "huxagon";
+  // Put your Google email here (zero secret passwords needed in code!):
+  const OWNER_GOOGLE_EMAIL = "huxleyatlas23@gmail.com";
   const UID_KEY = "pc_firebase_uid_v1";
 
-  if (!localStorage.getItem(OWNER_AUTH_KEY)) return;
+  let verifiedByGoogle = false;
 
-  const waitClaim = setInterval(() => {
-    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
-    clearInterval(waitClaim);
+  function loadAuthSdk() {
+    return new Promise((res, rej) => {
+      if (firebase.auth) return res();
+      const s = document.createElement("script");
+      s.src = "https://www.gstatic" + ".com/firebasejs/10.14.1/firebase-auth-compat.js";
+      s.onload = res;
+      s.onerror = rej;
+      document.head.appendChild(s);
+    });
+  }
 
-    const db = firebase.database();
-    const roomName = ($("mp-room-input")?.value || "global-lobby").trim() || "global-lobby";
+  function applyGoogleOwnerState(user) {
+    verifiedByGoogle = Boolean(
+      user && (user.email || "").toLowerCase() === OWNER_GOOGLE_EMAIL.toLowerCase()
+    );
 
-    db.ref(`rooms/${roomName}/profiles`).once("value", (snap) => {
-      const all = snap.val() || {};
-      const myCurrentUid = localStorage.getItem(UID_KEY);
+    const btn = $("owner-verify-btn");
+    if (btn) {
+      btn.textContent = verifiedByGoogle ? "👑 Owner" : "Owner Login";
+      btn.classList.toggle("unlocked", verifiedByGoogle);
+      btn.title = verifiedByGoogle
+        ? `Signed in as ${user.email} (click to sign out)`
+        : "Sign in with Google to verify site owner";
+    }
 
-      // Find the existing "huxagon" profile in Firebase (preferring the one with a nickname/custom banner)
-      let realOwnerUid = null;
-      let realOwnerData = null;
+    // Automatically bind to your real "huxagon" profile UID in Firebase when signed in
+    if (verifiedByGoogle && typeof firebase !== "undefined" && firebase.apps?.length) {
+      const db = firebase.database();
+      const roomName = ($("mp-room-input")?.value || "global-lobby").trim() || "global-lobby";
+      db.ref(`rooms/${roomName}/profiles`).once("value", (snap) => {
+        const all = snap.val() || {};
+        const curUid = localStorage.getItem(UID_KEY);
+        let realUid = null;
+        let realData = null;
 
-      Object.entries(all).forEach(([uid, prof]) => {
-        if ((prof?.username || "").trim().toLowerCase() === OWNER_NAME.toLowerCase()) {
-          if (!realOwnerData || prof.nickname || prof.bn?.bg !== "#ffffff") {
-            realOwnerUid = uid;
-            realOwnerData = prof;
+        Object.entries(all).forEach(([uid, prof]) => {
+          if ((prof?.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase()) {
+            if (!realData || prof.nickname || prof.bn?.bg !== "#ffffff") {
+              realUid = uid;
+              realData = prof;
+            }
           }
+        });
+
+        if (realUid && realUid !== curUid) {
+          if (curUid && all[curUid]) db.ref(`rooms/${roomName}/profiles/${curUid}`).remove();
+          localStorage.setItem(UID_KEY, realUid);
+          localStorage.setItem("pc_v2_profile", JSON.stringify(realData));
+          location.reload();
         }
       });
+    }
 
-      if (realOwnerUid && realOwnerUid !== myCurrentUid) {
-        // Delete any empty duplicate profile created under the temporary UID
-        if (myCurrentUid && all[myCurrentUid]) {
-          db.ref(`rooms/${roomName}/profiles/${myCurrentUid}`).remove();
-        }
-        // Adopt the real "huxagon" UID permanently in this browser and reload!
-        localStorage.setItem(UID_KEY, realOwnerUid);
-        localStorage.setItem("pc_v2_profile", JSON.stringify(realOwnerData));
-        location.reload();
+    // Enforce lock/unlock immediately on UI
+    const isHux = (playerProfile?.username || "").trim().toLowerCase() === SITE_OWNER_NAME.toLowerCase();
+    if (isHux && !verifiedByGoogle) {
+      $("settings-section")?.classList.add("hidden");
+      $("choose-song-btn")?.classList.add("hidden");
+      $("gal-upload-btn")?.classList.add("hidden");
+      document.querySelectorAll(".gallery-del-btn, .trash-delete-btn").forEach((b) => b.remove());
+    }
+  }
+
+  // Wait for Firebase app to initialize, then attach Google Sign-In
+  const waitAuth = setInterval(async () => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(waitAuth);
+
+    try {
+      await loadAuthSdk();
+      const auth = firebase.auth();
+      const provider = new firebase.auth.GoogleAuthProvider();
+
+      // Clear any legacy localStorage password token
+      localStorage.removeItem("pc_verified_owner_token_v1");
+
+      // Override Owner Login button to open Google Sign-In popup
+      const btn = $("owner-verify-btn");
+      if (btn) {
+        btn.onclick = async () => {
+          if (verifiedByGoogle) {
+            await auth.signOut();
+            location.reload();
+            return;
+          }
+          try {
+            const result = await auth.signInWithPopup(provider);
+            if ((result.user?.email || "").toLowerCase() !== OWNER_GOOGLE_EMAIL.toLowerCase()) {
+              await auth.signOut();
+              alert("This Google account is not the registered site owner.");
+            } else {
+              location.reload();
+            }
+          } catch (err) {
+            alert("Google Sign-In canceled or blocked: " + (err.message || err));
+          }
+        };
       }
-    });
-  }, 250);
+
+      // Override username guard to rely strictly on verified Google Auth
+      $("save-name-btn").onclick = () => {
+        const typed = ($("new-username-input")?.value || "").trim().toLowerCase();
+        if (typed === SITE_OWNER_NAME.toLowerCase() && !verifiedByGoogle) {
+          alert('The username "huxagon" is reserved for the site owner!');
+          return;
+        }
+        const u = $("new-username-input").value.trim();
+        if (u) playerProfile.username = u;
+        playerProfile.nickname = $("new-nickname-input").value.trim();
+        updateVisuals();
+        saveAll(true);
+        $("edit-name-modal").classList.add("hidden");
+      };
+
+      auth.onAuthStateChanged((user) => {
+        applyGoogleOwnerState(user);
+      });
+    } catch (e) {
+      console.warn("Firebase Auth load failed:", e);
+    }
+  }, 200);
 })();
 </script>
