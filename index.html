@@ -1697,3 +1697,50 @@ $("wipe-save-btn").onclick=()=>{
   })();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (AUTO-CLAIM EXISTING HUXAGON PROFILE FOR VERIFIED OWNER) === -->
+<script>
+(() => {
+  const OWNER_NAME = "huxagon";
+  const OWNER_AUTH_KEY = "pc_verified_owner_token_v1";
+  const UID_KEY = "pc_firebase_uid_v1";
+
+  if (!localStorage.getItem(OWNER_AUTH_KEY)) return;
+
+  const waitClaim = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(waitClaim);
+
+    const db = firebase.database();
+    const roomName = ($("mp-room-input")?.value || "global-lobby").trim() || "global-lobby";
+
+    db.ref(`rooms/${roomName}/profiles`).once("value", (snap) => {
+      const all = snap.val() || {};
+      const myCurrentUid = localStorage.getItem(UID_KEY);
+
+      // Find the existing "huxagon" profile in Firebase (preferring the one with a nickname/custom banner)
+      let realOwnerUid = null;
+      let realOwnerData = null;
+
+      Object.entries(all).forEach(([uid, prof]) => {
+        if ((prof?.username || "").trim().toLowerCase() === OWNER_NAME.toLowerCase()) {
+          if (!realOwnerData || prof.nickname || prof.bn?.bg !== "#ffffff") {
+            realOwnerUid = uid;
+            realOwnerData = prof;
+          }
+        }
+      });
+
+      if (realOwnerUid && realOwnerUid !== myCurrentUid) {
+        // Delete any empty duplicate profile created under the temporary UID
+        if (myCurrentUid && all[myCurrentUid]) {
+          db.ref(`rooms/${roomName}/profiles/${myCurrentUid}`).remove();
+        }
+        // Adopt the real "huxagon" UID permanently in this browser and reload!
+        localStorage.setItem(UID_KEY, realOwnerUid);
+        localStorage.setItem("pc_v2_profile", JSON.stringify(realOwnerData));
+        location.reload();
+      }
+    });
+  }, 250);
+})();
+</script>
