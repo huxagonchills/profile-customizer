@@ -464,7 +464,7 @@ function mergeProfileData(raw){
   const d=DEFAULTS();
   return {
     ...d,...raw,
-    bioText:raw.bioText??raw.bio??"",
+    bioText:typeof raw.bioText==="string"?raw.bioText:(typeof raw.bio==="string"?raw.bio:""),
     status:{...d.status,...(raw.status||{})},
     bn:{...d.bn,...(raw.bn||{})},
     bio:{...d.bio,...(raw.bio||{})},
