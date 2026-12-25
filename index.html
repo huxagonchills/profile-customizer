@@ -3468,3 +3468,248 @@ function loadScript(src){
   removeInfoIcons();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX ANIMATION TOGGLES, SPLIT POLL COLORS & BUG FIXES) === -->
+<script>
+(()=>{
+  // 1. Split Poll Text Color into "Prompt Color" and "Option Answer Color"
+  const oldPollTxtRow=$("in-pl-txt")?.closest("tr");
+  if(oldPollTxtRow){
+    oldPollTxtRow.outerHTML=`
+      <tr>
+        <td class="settings-label-cell">Prompt Color<span class="settings-desc">Poll question text color</span></td>
+        <td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-pcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-plsplit="promptCol">Reset</button></div></td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Option Answer Color<span class="settings-desc">Poll choice buttons &amp; percentage text color</span></td>
+        <td class="settings-action-cell"><div class="color-control-wrap"><input id="in-pl-ocol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-plsplit="optCol">Reset</button></div></td>
+      </tr>
+    `;
+
+    $("in-pl-pcol").oninput=e=>{
+      if(!playerProfile||viewingUid)return;
+      playerProfile.pollStyle=playerProfile.pollStyle||{};
+      playerProfile.pollStyle.promptCol=e.target.value;
+      updateVisuals();
+    };
+    $("in-pl-pcol").onchange=()=>saveAll(true);
+
+    $("in-pl-ocol").oninput=e=>{
+      if(!playerProfile||viewingUid)return;
+      playerProfile.pollStyle=playerProfile.pollStyle||{};
+      playerProfile.pollStyle.optCol=e.target.value;
+      updateVisuals();
+    };
+    $("in-pl-ocol").onchange=()=>saveAll(true);
+
+    document.querySelectorAll("[data-plsplit]").forEach(btn=>{
+      btn.onclick=()=>{
+        if(!playerProfile||viewingUid)return;
+        playerProfile.pollStyle=playerProfile.pollStyle||{};
+        playerProfile.pollStyle[btn.dataset.plsplit]="#111111";
+        updateVisuals();saveAll(true);
+      };
+    });
+  }
+
+  // 2. Fix Poll & Links Animation Toggle Buttons (sync active pill state + trigger render)
+  function wireCardAnimToggles(offId,onId,angId,spdId,styleKey){
+    const offBtn=$(offId),onBtn=$(onId),angIn=$(angId),spdIn=$(spdId);
+    if(offBtn){
+      offBtn.onclick=()=>{
+        if(!playerProfile||viewingUid)return;
+        playerProfile[styleKey]=playerProfile[styleKey]||{};
+        playerProfile[styleKey].anim=false;
+        updateVisuals();saveAll(true);
+      };
+    }
+    if(onBtn){
+      onBtn.onclick=()=>{
+        if(!playerProfile||viewingUid)return;
+        playerProfile[styleKey]=playerProfile[styleKey]||{};
+        playerProfile[styleKey].anim=true;
+        updateVisuals();saveAll(true);
+      };
+    }
+    if(angIn){
+      angIn.oninput=e=>{
+        if(!playerProfile||viewingUid)return;
+        playerProfile[styleKey]=playerProfile[styleKey]||{};
+        playerProfile[styleKey].ang=+e.target.value;
+        updateVisuals();saveAll();
+      };
+    }
+    if(spdIn){
+      spdIn.oninput=e=>{
+        if(!playerProfile||viewingUid)return;
+        playerProfile[styleKey]=playerProfile[styleKey]||{};
+        playerProfile[styleKey].spd=+e.target.value;
+        updateVisuals();saveAll();
+      };
+    }
+  }
+
+  wireCardAnimToggles("pl-anim-off","pl-anim-on","in-pl-ang","in-pl-spd","pollStyle");
+  wireCardAnimToggles("lk-anim-off","lk-anim-on","in-lk-ang","in-lk-spd","linksStyle");
+  wireCardAnimToggles("info-anim-off","info-anim-on","in-info-ang","in-info-spd","infoStyle");
+  wireCardAnimToggles("set-anim-off","set-anim-on","in-set-ang","in-set-spd","setStyle");
+
+  // 3. Dedicated 60 FPS GPU Animation Loop for Poll Card, Links Card, Poll Header & Links Header
+  const extraLayers=[
+    {el:()=>$("poll-pattern-layer"),st:()=>playerProfile?.pollStyle,isHdr:false,tile:16,x:0,y:0},
+    {el:()=>$("links-pattern-layer"),st:()=>playerProfile?.linksStyle,isHdr:false,tile:16,x:0,y:0},
+    {el:()=>$("phdr-pattern-layer"),st:()=>playerProfile?.pollStyle,isHdr:true,tile:12,x:0,y:0},
+    {el:()=>$("lhdr-pattern-layer"),st:()=>playerProfile?.linksStyle,isHdr:true,tile:12,x:0,y:0}
+  ];
+
+  // Make sure Poll & Links headers are positioned properly for their pattern layers
+  ["poll-panel-header","links-panel-header"].forEach(id=>{
+    const h=$(id);
+    if(h){
+      h.style.position="relative";h.style.overflow="hidden";
+      const l=h.querySelector(".gpu-pattern-layer");
+      if(l)l.style.inset="-48px";
+      Array.from(h.children).forEach(ch=>{if(ch!==l){ch.style.position="relative";ch.style.zIndex="1"}});
+    }
+  });
+
+  let animPrevTs=null;
+  function tickPollAndLinksPatterns(ts){
+    if(animPrevTs===null)animPrevTs=ts;
+    const dt=Math.min((ts-animPrevTs)/1e3,.1);
+    animPrevTs=ts;
+
+    if(playerProfile&&!document.hidden&&!$("profile-view").classList.contains("hidden")){
+      for(let i=0;i<extraLayers.length;i++){
+        const item=extraLayers[i];
+        const el=item.el(),s=item.st();
+        if(!el||!s)continue;
+        const pat=item.isHdr?(s.hpat||"none"):(s.pat||"none");
+        const on=item.isHdr?Boolean(s.hanim):Boolean(s.anim);
+        const ang=item.isHdr?(s.hang??s.ang??45):(s.ang??45);
+        const spd=item.isHdr?(s.hspd??s.spd??35):(s.spd??35);
+
+        if(on&&pat!=="none"){
+          const r=ang*Math.PI/180,w=item.tile*2;
+          item.x=(item.x+Math.cos(r)*spd*dt)%w;
+          item.y=(item.y+Math.sin(r)*spd*dt)%w;
+          el.style.transform=`translate3d(${item.x.toFixed(2)}px,${item.y.toFixed(2)}px,0)`;
+        }else if(el.style.transform!=="translate3d(0px, 0px, 0px)"){
+          el.style.transform="translate3d(0px,0px,0px)";
+        }
+      }
+    }
+    requestAnimationFrame(tickPollAndLinksPatterns);
+  }
+  requestAnimationFrame(tickPollAndLinksPatterns);
+
+  // 4. Sync All Toggle States, Separate Prompt/Option Colors, and Fix Empty-State Text Visibility
+  function syncAllFixedStates(){
+    if(!playerProfile)return;
+    const pl=playerProfile.pollStyle||{};
+    const lk=playerProfile.linksStyle||{};
+    const ic=playerProfile.infoStyle||{};
+    const sc=playerProfile.setStyle||{};
+
+    // Paint Poll & Links header patterns
+    extraLayers[0].tile=paintPattern($("poll-pattern-layer"),pl.pat||"none",16);
+    extraLayers[1].tile=paintPattern($("links-pattern-layer"),lk.pat||"none",16);
+    extraLayers[2].tile=paintPattern($("phdr-pattern-layer"),pl.hpat||"none",12);
+    extraLayers[3].tile=paintPattern($("lhdr-pattern-layer"),lk.hpat||"none",12);
+
+    // Apply separated Prompt Color vs. Option Answer Color on Poll Card
+    const pCol=pl.promptCol||pl.txt||"#111111";
+    const oCol=pl.optCol||pl.txt||"#111111";
+    const qTitle=$("poll-panel-body")?.querySelector(".poll-question-title");
+    if(qTitle)qTitle.style.color=pCol;
+    $("poll-panel-body")?.querySelectorAll(".poll-opt-btn").forEach(btn=>{
+      btn.style.color=oCol;
+      btn.querySelectorAll("span").forEach(sp=>sp.style.color=oCol);
+    });
+
+    // Make "No Poll Active..." & "No links added yet." match card text color instead of staying gray
+    const pollEmpty=$("poll-panel-body")?.querySelector(".bio-panel-empty");
+    if(pollEmpty)pollEmpty.style.color=pCol;
+    const linksEmpty=$("links-panel-body")?.querySelector(".bio-panel-empty");
+    if(linksEmpty)linksEmpty.style.color=lk.btnTxt||"#111111";
+
+    // Sync Poll & Links & Info & Settings UI Inputs & Toggle Pills
+    if($("in-pl-pcol"))$("in-pl-pcol").value=pCol;
+    if($("in-pl-ocol"))$("in-pl-ocol").value=oCol;
+    if($("in-pl-hbg"))$("in-pl-hbg").value=pl.hbg||"#fafafa";
+    if($("in-pl-hcol"))$("in-pl-hcol").value=pl.hcol||"#111111";
+    if($("in-pl-bar"))$("in-pl-bar").value=pl.barCol||"#111111";
+    if($("in-pl-bg"))$("in-pl-bg").value=pl.bg||"#ffffff";
+    if($("in-pl-pat"))$("in-pl-pat").value=pl.pat||"none";
+    if($("in-pl-brd"))$("in-pl-brd").value=pl.brd||"#111111";
+    $("pl-anim-off")?.classList.toggle("active",!pl.anim);
+    $("pl-anim-on")?.classList.toggle("active",Boolean(pl.anim));
+    if($("in-pl-ang"))$("in-pl-ang").value=pl.ang??45;
+    if($("lbl-pl-ang"))$("lbl-pl-ang").textContent=`${pl.ang??45}°`;
+    if($("in-pl-spd"))$("in-pl-spd").value=pl.spd??35;
+    if($("lbl-pl-spd"))$("lbl-pl-spd").textContent=`${pl.spd??35} px/s`;
+
+    if($("in-lk-hbg"))$("in-lk-hbg").value=lk.hbg||"#fafafa";
+    if($("in-lk-hcol"))$("in-lk-hcol").value=lk.hcol||"#111111";
+    if($("in-lk-bbg"))$("in-lk-bbg").value=lk.btnBg||"#ffffff";
+    if($("in-lk-btxt"))$("in-lk-btxt").value=lk.btnTxt||"#111111";
+    if($("in-lk-bg"))$("in-lk-bg").value=lk.bg||"#ffffff";
+    if($("in-lk-pat"))$("in-lk-pat").value=lk.pat||"none";
+    if($("in-lk-brd"))$("in-lk-brd").value=lk.brd||"#111111";
+    $("lk-anim-off")?.classList.toggle("active",!lk.anim);
+    $("lk-anim-on")?.classList.toggle("active",Boolean(lk.anim));
+    if($("in-lk-ang"))$("in-lk-ang").value=lk.ang??45;
+    if($("lbl-lk-ang"))$("lbl-lk-ang").textContent=`${lk.ang??45}°`;
+    if($("in-lk-spd"))$("in-lk-spd").value=lk.spd??35;
+    if($("lbl-lk-spd"))$("lbl-lk-spd").textContent=`${lk.spd??35} px/s`;
+
+    $("info-anim-off")?.classList.toggle("active",!ic.anim);
+    $("info-anim-on")?.classList.toggle("active",Boolean(ic.anim));
+    $("set-anim-off")?.classList.toggle("active",!sc.anim);
+    $("set-anim-on")?.classList.toggle("active",Boolean(sc.anim));
+
+    // Sync Header Pattern Selects & Header Animation Toggle Buttons across Info, Music, Gallery, Poll, Links & Feed
+    const hdrMap=[
+      ["infoStyle",playerProfile.infoStyle],
+      ["mus",playerProfile.mus],
+      ["gal",playerProfile.gal],
+      ["pollStyle",playerProfile.pollStyle],
+      ["linksStyle",playerProfile.linksStyle],
+      ["fd",playerProfile.fd]
+    ];
+    hdrMap.forEach(([prefix,obj])=>{
+      const sel=document.querySelector(`select[id^="pat_${prefix}_"]`);
+      const offB=document.querySelector(`button[id^="off_${prefix}_"]`);
+      const onB=document.querySelector(`button[id^="on_${prefix}_"]`);
+      if(sel)sel.value=obj?.hpat||"none";
+      if(offB)offB.classList.toggle("active",!obj?.hanim);
+      if(onB)onB.classList.toggle("active",Boolean(obj?.hanim));
+    });
+  }
+
+  // Preserve promptCol & optCol across mergeProfileData
+  const prevMerge=window.mergeProfileData;
+  window.mergeProfileData=function(raw){
+    const m=prevMerge(raw);
+    m.pollStyle={
+      ...m.pollStyle,
+      promptCol:raw.pollStyle?.promptCol||raw.pollStyle?.txt||"#111111",
+      optCol:raw.pollStyle?.optCol||raw.pollStyle?.txt||"#111111"
+    };
+    return m;
+  };
+
+  const prevUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    prevUpd();
+    syncAllFixedStates();
+  };
+
+  const prevOpen=window.openProfile;
+  window.openProfile=function(){
+    prevOpen();
+    syncAllFixedStates();
+  };
+
+  syncAllFixedStates();
+})();
+</script>
