@@ -1401,3 +1401,355 @@ function loadScript(src){
 </script>
 </body>
 </html>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (1000-CHAR BIO + INSTANT PFP RESET + JOINED TIMER + PERSONAL INFO) === -->
+<style>
+.bio-char-counter{width:100%;text-align:right;font-size:.78rem;font-weight:600;color:#666;margin-top:-6px}
+.banner-meta-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
+.banner-meta-pill{display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;background:rgba(255,255,255,.88);border:1px solid rgba(0,0,0,.15);font-size:.8rem;font-weight:600;color:#222;font-variant-numeric:tabular-nums}
+.personal-info-select{width:100%;padding:10px 12px;border:1px solid #d4d4d4;border-radius:8px;font-size:.92rem;background:#fff;color:#111;cursor:pointer}
+</style>
+
+<script>
+(()=>{
+  const HUX_JOINED_AT = 1797457218000; // Anchored so huxagon starts at ~0y 8d 5h 13m 42s and ticks forever
+
+  const COUNTRIES = [
+    "Afghanistan","Albania","Algeria","Andorra","Angola","Antigua and Barbuda","Argentina","Armenia","Australia","Austria",
+    "Azerbaijan","Bahamas","Bahrain","Bangladesh","Barbados","Belarus","Belgium","Belize","Benin","Bhutan",
+    "Bolivia","Bosnia and Herzegovina","Botswana","Brazil","Brunei","Bulgaria","Burkina Faso","Burundi","Cabo Verde","Cambodia",
+    "Cameroon","Canada","Central African Republic","Chad","Chile","China","Colombia","Comoros","Congo","Costa Rica",
+    "Croatia","Cuba","Cyprus","Czech Republic","Democratic Republic of the Congo","Denmark","Djibouti","Dominica","Dominican Republic","Ecuador",
+    "Egypt","El Salvador","Equatorial Guinea","Eritrea","Estonia","Eswatini","Ethiopia","Fiji","Finland","France",
+    "Gabon","Gambia","Georgia","Germany","Ghana","Greece","Grenada","Guatemala","Guinea","Guinea-Bissau",
+    "Guyana","Haiti","Honduras","Hungary","Iceland","India","Indonesia","Iran","Iraq","Ireland",
+    "Israel","Italy","Ivory Coast","Jamaica","Japan","Jordan","Kazakhstan","Kenya","Kiribati","Kuwait",
+    "Kyrgyzstan","Laos","Latvia","Lebanon","Lesotho","Liberia","Libya","Liechtenstein","Lithuania","Luxembourg",
+    "Madagascar","Malawi","Malaysia","Maldives","Mali","Malta","Marshall Islands","Mauritania","Mauritius","Mexico",
+    "Micronesia","Moldova","Monaco","Mongolia","Montenegro","Morocco","Mozambique","Myanmar","Namibia","Nauru",
+    "Nepal","Netherlands","New Zealand","Nicaragua","Niger","Nigeria","North Korea","North Macedonia","Norway","Oman",
+    "Pakistan","Palau","Palestine","Panama","Papua New Guinea","Paraguay","Peru","Philippines","Poland","Portugal",
+    "Qatar","Romania","Russia","Rwanda","Saint Kitts and Nevis","Saint Lucia","Saint Vincent and the Grenadines","Samoa","San Marino","Sao Tome and Principe",
+    "Saudi Arabia","Senegal","Serbia","Seychelles","Sierra Leone","Singapore","Slovakia","Slovenia","Solomon Islands","Somalia",
+    "South Africa","South Korea","South Sudan","Spain","Sri Lanka","Sudan","Suriname","Sweden","Switzerland","Syria",
+    "Taiwan","Tajikistan","Tanzania","Thailand","Timor-Leste","Togo","Tonga","Trinidad and Tobago","Tunisia","Turkey",
+    "Turkmenistan","Tuvalu","Uganda","Ukraine","United Arab Emirates","United Kingdom","United States","Uruguay","Uzbekistan","Vanuatu",
+    "Vatican City","Venezuela","Vietnam","Yemen","Zambia","Zimbabwe"
+  ];
+
+  // --- 1. Cap Bio at 1,000 Characters + Live Character Counter ---
+  const bioArea = $("bio-textarea-input");
+  if (bioArea) {
+    bioArea.maxLength = 1000;
+    const counterEl = document.createElement("div");
+    counterEl.id = "bio-char-counter";
+    counterEl.className = "bio-char-counter";
+    counterEl.textContent = "0 / 1000";
+    bioArea.insertAdjacentElement("afterend", counterEl);
+
+    const updateBioCounter = () => {
+      counterEl.textContent = `${bioArea.value.length} / 1000`;
+    };
+    bioArea.addEventListener("input", updateBioCounter);
+    $("edit-bio-btn")?.addEventListener("click", () => setTimeout(updateBioCounter, 0));
+  }
+
+  // --- 2. Fix Resetting Data so PFP Updates Immediately & Preserves joinedAt ---
+  const wipeBtn = $("wipe-save-btn");
+  if (wipeBtn) {
+    wipeBtn.addEventListener("click", () => {
+      // Run right after the 6th-click reset completes
+      setTimeout(() => {
+        if (!playerProfile) return;
+        if (isHuxName(playerProfile.username)) {
+          playerProfile.joinedAt = HUX_JOINED_AT;
+        } else if (!playerProfile.joinedAt) {
+          playerProfile.joinedAt = Date.now();
+        }
+        syncAvatars();
+        updateVisuals();
+      }, 0);
+    });
+  }
+
+  // --- 3. Live "Joined" Counter (ny nd nh nm ns) & Personal Info Display Under Banner ---
+  const bannerInfo = document.querySelector(".showcase-banner-info");
+  const oldStatusPill = $("banner-status-pill");
+  if (oldStatusPill) oldStatusPill.remove();
+
+  const metaRow = document.createElement("div");
+  metaRow.id = "banner-meta-row";
+  metaRow.className = "banner-meta-row";
+  metaRow.innerHTML = `
+    <span class="banner-meta-pill" id="banner-joined-pill">Joined: 0y 0d 0h 0m 0s</span>
+    <span class="banner-meta-pill hidden" id="banner-country-pill"></span>
+    <span class="banner-meta-pill hidden" id="banner-gender-pill"></span>
+  `;
+  if (bannerInfo) bannerInfo.appendChild(metaRow);
+
+  function formatDuration(ms) {
+    const totalSec = Math.max(0, Math.floor(ms / 1000));
+    const years = Math.floor(totalSec / (365 * 86400));
+    const remAfterYears = totalSec % (365 * 86400);
+    const days = Math.floor(remAfterYears / 86400);
+    const remAfterDays = remAfterYears % 86400;
+    const hours = Math.floor(remAfterDays / 3600);
+    const remAfterHours = remAfterDays % 3600;
+    const mins = Math.floor(remAfterHours / 60);
+    const secs = remAfterHours % 60;
+    return `${years}y ${days}d ${hours}h ${mins}m ${secs}s`;
+  }
+
+  function ensureJoinedTimestamp(prof) {
+    if (!prof) return Date.now();
+    if (isHuxName(prof.username)) {
+      if (prof.joinedAt !== HUX_JOINED_AT) {
+        prof.joinedAt = HUX_JOINED_AT;
+      }
+      return HUX_JOINED_AT;
+    }
+    if (!prof.joinedAt || typeof prof.joinedAt !== "number") {
+      prof.joinedAt = Date.now();
+    }
+    return prof.joinedAt;
+  }
+
+  function tickJoinedClock() {
+    if (playerProfile) {
+      const startTs = ensureJoinedTimestamp(playerProfile);
+      const pill = $("banner-joined-pill");
+      if (pill) {
+        pill.textContent = `Joined: ${formatDuration(Date.now() - startTs)}`;
+      }
+    }
+  }
+  setInterval(tickJoinedClock, 1000);
+
+  // --- 4. Replace Custom Status Bubble Setting with Personal Info Button & Modal ---
+  const statusRow = $("edit-status-btn")?.closest("tr");
+  if (statusRow) {
+    statusRow.innerHTML = `
+      <td class="settings-label-cell">Personal Info<span class="settings-desc">Country &amp; gender shown on your profile card</span></td>
+      <td class="settings-action-cell"><button id="edit-personal-info-btn" class="btn" type="button">Personal Info</button></td>
+    `;
+  }
+
+  const piModal = document.createElement("div");
+  piModal.id = "personal-info-modal";
+  piModal.className = "modal-backdrop hidden";
+  piModal.innerHTML = `
+    <div class="modal-box">
+      <h3>Personal Info</h3>
+      <div class="name-input-group">
+        <label for="in-pi-country">Country</label>
+        <select id="in-pi-country" class="personal-info-select">
+          <option value="">Prefer not to say</option>
+          ${COUNTRIES.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join("")}
+        </select>
+      </div>
+      <div class="name-input-group">
+        <label for="in-pi-gender">Gender</label>
+        <select id="in-pi-gender" class="personal-info-select">
+          <option value="Prefer not to say">Prefer not to say</option>
+          <option value="Female">Female</option>
+          <option value="Male">Male</option>
+          <option value="Prefer to self-describe">Prefer to self-describe</option>
+        </select>
+      </div>
+      <div class="name-input-group hidden" id="pi-custom-gender-wrap">
+        <label for="in-pi-custom-gender">Specify Gender</label>
+        <input id="in-pi-custom-gender" type="text" placeholder="Type your gender..." maxlength="36">
+      </div>
+      <div class="modal-actions">
+        <button id="cancel-pi-btn" class="btn" type="button">Cancel</button>
+        <button id="save-pi-btn" class="btn btn-primary" type="button">Save</button>
+      </div>
+    </div>
+  `;
+  document.body.appendChild(piModal);
+
+  const genderSelect = $("in-pi-gender");
+  const customGenderWrap = $("pi-custom-gender-wrap");
+  genderSelect.onchange = () => {
+    customGenderWrap.classList.toggle("hidden", genderSelect.value !== "Prefer to self-describe");
+    if (genderSelect.value === "Prefer to self-describe") {
+      $("in-pi-custom-gender").focus();
+    }
+  };
+
+  function syncPersonalInfoDisplay() {
+    if (!playerProfile) return;
+    const prevJoined = playerProfile.joinedAt;
+    ensureJoinedTimestamp(playerProfile);
+    if (!prevJoined && !viewingUid) saveAll(false);
+
+    tickJoinedClock();
+
+    const pi = playerProfile.personalInfo || { country: "", gender: "Prefer not to say", customGender: "" };
+    const countryPill = $("banner-country-pill");
+    const genderPill = $("banner-gender-pill");
+
+    if (countryPill) {
+      if (pi.country) {
+        countryPill.textContent = pi.country;
+        countryPill.classList.remove("hidden");
+      } else {
+        countryPill.classList.add("hidden");
+      }
+    }
+
+    if (genderPill) {
+      let gLabel = "";
+      if (pi.gender === "Female" || pi.gender === "Male") {
+        gLabel = pi.gender;
+      } else if (pi.gender === "Prefer to self-describe" && (pi.customGender || "").trim()) {
+        gLabel = pi.customGender.trim();
+      }
+      if (gLabel) {
+        genderPill.textContent = gLabel;
+        genderPill.classList.remove("hidden");
+      } else {
+        genderPill.classList.add("hidden");
+      }
+    }
+  }
+
+  $("edit-personal-info-btn")?.addEventListener("click", () => {
+    if (!playerProfile || viewingUid) return;
+    const pi = playerProfile.personalInfo || { country: "", gender: "Prefer not to say", customGender: "" };
+    $("in-pi-country").value = pi.country || "";
+    $("in-pi-gender").value = pi.gender || "Prefer not to say";
+    $("in-pi-custom-gender").value = pi.customGender || "";
+    customGenderWrap.classList.toggle("hidden", $("in-pi-gender").value !== "Prefer to self-describe");
+    piModal.classList.remove("hidden");
+  });
+
+  $("cancel-pi-btn").onclick = () => piModal.classList.add("hidden");
+
+  $("save-pi-btn").onclick = () => {
+    if (!playerProfile || viewingUid) return;
+    playerProfile.personalInfo = {
+      country: $("in-pi-country").value,
+      gender: $("in-pi-gender").value,
+      customGender: $("in-pi-custom-gender").value.trim()
+    };
+    syncPersonalInfoDisplay();
+    saveAll(true);
+    piModal.classList.add("hidden");
+  };
+
+  // Preserve joinedAt & personalInfo across mergeProfileData and visual updates
+  const origMerge = window.mergeProfileData;
+  window.mergeProfileData = function (raw) {
+    const m = origMerge(raw);
+    m.joinedAt = isHuxName(m.username) ? HUX_JOINED_AT : (typeof raw.joinedAt === "number" ? raw.joinedAt : Date.now());
+    m.personalInfo = {
+      country: raw.personalInfo?.country || "",
+      gender: raw.personalInfo?.gender || "Prefer not to say",
+      customGender: raw.personalInfo?.customGender || ""
+    };
+    return m;
+  };
+
+  const origUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    origUpd();
+    syncPersonalInfoDisplay();
+  };
+
+  const origOpen = window.openProfile;
+  window.openProfile = function () {
+    origOpen();
+    syncPersonalInfoDisplay();
+  };
+
+  syncPersonalInfoDisplay();
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SIDEBAR CARD PATTERN + ANIMATION) === -->
+<style>
+.sidebar-row-clip{position:absolute;inset:0;border-radius:10px;overflow:hidden;pointer-events:none;z-index:0}
+.sidebar-row-clip .gpu-pattern-layer{position:absolute;inset:-64px;pointer-events:none;will-change:transform}
+.profile-row>:not(.sidebar-row-clip){position:relative;z-index:1}
+</style>
+
+<script>
+(()=>{
+  const rowAnimStates=[];
+
+  function attachSidebarPatterns(){
+    const list=$("profile-list");
+    if(!list)return;
+    rowAnimStates.length=0;
+
+    // Build lookup map of all profiles currently in sidebar order
+    const combined=new Map();
+    if(typeof roomProfiles!=="undefined")roomProfiles.forEach((p,uid)=>combined.set(uid,p));
+    if(typeof myOwnProfile!=="undefined"&&myOwnProfile)combined.set(myUid,myOwnProfile);
+
+    const entries=Array.from(combined.entries()).map(([uid,prof])=>({
+      uid,prof,isMe:uid===myUid,isSiteOwner:isHuxName(prof.username)
+    }));
+    entries.sort((a,b)=>{
+      if(a.isSiteOwner!==b.isSiteOwner)return a.isSiteOwner?-1:1;
+      if(a.isMe!==b.isMe)return a.isMe?-1:1;
+      return a.prof.username.localeCompare(b.prof.username);
+    });
+
+    const rows=list.querySelectorAll(".profile-row");
+    rows.forEach((row,idx)=>{
+      const prof=entries[idx]?.prof;
+      if(!prof)return;
+
+      let clip=row.querySelector(".sidebar-row-clip");
+      if(!clip){
+        clip=document.createElement("div");
+        clip.className="sidebar-row-clip";
+        clip.innerHTML=`<div class="gpu-pattern-layer"></div>`;
+        row.insertBefore(clip,row.firstChild);
+      }
+
+      const layer=clip.querySelector(".gpu-pattern-layer");
+      const tile=paintPattern(layer,prof.bn.pat,14);
+      rowAnimStates.push({
+        layer,
+        tile,
+        on:Boolean(prof.bn.anim&&prof.bn.pat!=="none"),
+        ang:prof.bn.ang||45,
+        spd:prof.bn.spd||35,
+        x:0,
+        y:0
+      });
+    });
+  }
+
+  // Hook into renderSidebar & updateVisuals so live slider/pattern edits reflect immediately on the sidebar card
+  const prevRenderSidebar=window.renderSidebar;
+  window.renderSidebar=function(){
+    prevRenderSidebar();
+    attachSidebarPatterns();
+  };
+
+  let lastTs=null;
+  function tickSidebarRows(ts){
+    if(lastTs===null)lastTs=ts;
+    const dt=Math.min((ts-lastTs)/1e3,.1);
+    lastTs=ts;
+
+    if(!document.hidden){
+      for(let i=0;i<rowAnimStates.length;i++){
+        const st=rowAnimStates[i];
+        if(st.on){
+          const r=st.ang*Math.PI/180,w=st.tile*2;
+          st.x=(st.x+Math.cos(r)*st.spd*dt)%w;
+          st.y=(st.y+Math.sin(r)*st.spd*dt)%w;
+          st.layer.style.transform=`translate3d(${st.x.toFixed(2)}px,${st.y.toFixed(2)}px,0)`;
+        }
+      }
+    }
+    requestAnimationFrame(tickSidebarRows);
+  }
+
+  attachSidebarPatterns();
+  requestAnimationFrame(tickSidebarRows);
+})();
+</script>
