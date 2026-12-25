@@ -3713,3 +3713,40 @@ function loadScript(src){
   syncAllFixedStates();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (GUARANTEED MULTI-DEVICE CLOUD SYNC ON CONNECT) === -->
+<script>
+(() => {
+  const waitSync = setInterval(() => {
+    if (!db || !myOwnProfile) return;
+    clearInterval(waitSync);
+
+    const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+    // 1. Force push your profile to Firebase as soon as both `db` and `myOwnProfile` exist
+    pushMyProfileToCloud();
+
+    // 2. Attach a live listener to `rooms/{activeRoom}/profiles` so any device joining is rendered immediately
+    db.ref(`rooms/${activeRoom}/profiles`).on("value", (snap) => {
+      const data = snap.val() || {};
+      roomProfiles.clear();
+      Object.entries(data).forEach(([uid, raw]) => {
+        if (!raw || !raw.username) return;
+        const merged = mergeProfileData(raw);
+        merged.uid = uid;
+        roomProfiles.set(uid, merged);
+
+        if (uid !== myUid && merged.avatarDataUrl && roomAvatars.get(uid)?.src !== merged.avatarDataUrl) {
+          const im = new Image();
+          im.onload = () => {
+            roomAvatars.set(uid, im);
+            renderSidebar();
+            if (viewingUid === uid) syncAvatars();
+          };
+          im.src = merged.avatarDataUrl;
+        }
+      });
+      renderSidebar();
+    });
+  }, 300);
+})();
+</script>
