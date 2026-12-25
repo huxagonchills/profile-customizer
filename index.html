@@ -596,9 +596,7 @@ function paintPattern(el,pat,sc=16){
 function renderSidebar(){
   const list=$("profile-list");if(!list)return;
   if(myOwnProfile){
-    $("add-profile-btn").disabled=true;
-    $("add-profile-btn").innerHTML=`<canvas id="chk-cv" width="14" height="14"></canvas><span>Profile Active</span>`;
-    drawCheck($("chk-cv"),"#888");
+    if(myOwnProfile&&$("add-profile-btn")){$("add-profile-btn").disabled=true;$("add-profile-btn").innerHTML=`<canvas id="chk-cv" width="14" height="14"></canvas><span>Profile Active</span>`;drawCheck($("chk-cv"),"#888")}
   }
 
   const combined=new Map();
