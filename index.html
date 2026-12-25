@@ -806,7 +806,7 @@ function updateVisuals(){
   $("full-profile-username").textContent=p.username;$("full-profile-username").style.color=b.ncol;
   $("full-profile-aka").textContent=nick?`aka ${nick}`:"";$("full-profile-aka").style.color=b.nkcol;$("full-profile-aka").classList.toggle("hidden",!nick);
   const stStr=`${p.status?.emoji||""} ${p.status?.text||""}`.trim();
-  $("banner-status-pill").textContent=stStr;$("banner-status-pill").classList.toggle("hidden",!stStr);
+  if($("banner-status-pill")){$("banner-status-pill").textContent=stStr;$("banner-status-pill").classList.toggle("hidden",!stStr)}
   drawPresence($("banner-pres-cv"),p.presence,"#fff");
 
   // Bio Card
