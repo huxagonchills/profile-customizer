@@ -4864,3 +4864,109 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   requestAnimationFrame(hookRealtimeModeration);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PERSISTENT BAN ON REFRESH + TUTORIAL SIDEBAR DIM FIX) === -->
+<style>
+/* Prevent #member-sidebar (z-index: 10) from sitting above #main-stage's tutorial cutout shadow */
+body.tutorial-running #member-sidebar:not(.tutorial-spotlight-ring) {
+  z-index: 1 !important;
+  position: relative !important;
+}
+body.tutorial-running #member-sidebar.tutorial-spotlight-ring {
+  z-index: 9995 !important;
+}
+</style>
+
+<script>
+(() => {
+  const BAN_PERSIST_KEY = "pc_account_ban_until_v2";
+  const BAN_REASON_KEY = "pc_account_ban_reason_v2";
+
+  let lockedUntil = Number(localStorage.getItem(BAN_PERSIST_KEY) || 0) || 0;
+  let lockedReason = localStorage.getItem(BAN_REASON_KEY) || "Your account is temporarily restricted from accessing this site.";
+
+  function fmtLockClock(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  // 1. Update Ban Button to save to `rooms/{room}/bans/{uid}` + `accountBans/{uid}`
+  const confirmBtn = $("confirm-owner-ban-btn");
+  if (confirmBtn) {
+    confirmBtn.onclick = () => {
+      if (!verifiedByGoogle || !viewingUid || !playerProfile) return;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      const durationMs = Number($("in-ban-duration")?.value) || 300000;
+      const reason = ($("in-ban-reason")?.value || "").trim() || "Your account has been temporarily restricted from accessing this site.";
+      const banUntil = Date.now() + durationMs;
+
+      const payload = { banUntil, reason, username: playerProfile.username, issuedAt: Date.now() };
+      fdb.ref(`rooms/${activeRoom}/bans/${viewingUid}`).set(payload);
+      fdb.ref(`accountBans/${viewingUid}`).set(payload).catch(() => {});
+      $("owner-ban-modal")?.classList.add("hidden");
+    };
+  }
+
+  // 2. Listen to Firebase WITHOUT ever letting a null response wipe an active local ban before its timer expires
+  let banHooked = false;
+  function banAndTutorialFrame() {
+    if (!banHooked && typeof firebase !== "undefined" && firebase.apps?.length && myUid) {
+      banHooked = true;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const onBanUpdate = (snap) => {
+        const val = snap.val();
+        if (!val) return; // Never wipe active ban if a path is empty/unreadable
+        const until = Number(val.banUntil) || 0;
+        if (until > Date.now()) {
+          lockedUntil = until;
+          if (val.reason) lockedReason = val.reason;
+          localStorage.setItem(BAN_PERSIST_KEY, String(lockedUntil));
+          localStorage.setItem(BAN_REASON_KEY, lockedReason);
+        }
+      };
+
+      fdb.ref(`rooms/${activeRoom}/bans/${myUid}`).on("value", onBanUpdate);
+      fdb.ref(`accountBans/${myUid}`).on("value", onBanUpdate);
+    }
+
+    // Enforce Pitch-Black Lockout Screen across refreshes until timer reaches 0
+    const screen = $("account-ban-screen");
+    if (screen) {
+      const rem = lockedUntil - Date.now();
+      if (rem > 0 && !verifiedByGoogle) {
+        screen.classList.remove("hidden");
+        screen.style.display = "flex";
+        const tEl = $("account-ban-timer");
+        const sEl = $("account-ban-sub");
+        if (tEl) tEl.textContent = fmtLockClock(rem);
+        if (sEl) sEl.textContent = lockedReason;
+
+        const au = $("music-player-body")?.querySelector("audio");
+        if (au && !au.paused) au.pause();
+      } else if (lockedUntil > 0 && rem <= 0) {
+        lockedUntil = 0;
+        localStorage.removeItem(BAN_PERSIST_KEY);
+        localStorage.removeItem(BAN_REASON_KEY);
+        screen.classList.add("hidden");
+        screen.style.display = "none";
+      }
+    }
+
+    // 3. Keep `tutorial-running` class synced on <body> so #member-sidebar dims properly on Steps 2-7
+    const tutCard = $("tutorial-card");
+    const isTutOpen = tutCard && !tutCard.classList.contains("hidden");
+    document.body.classList.toggle("tutorial-running", Boolean(isTutOpen));
+
+    requestAnimationFrame(banAndTutorialFrame);
+  }
+
+  requestAnimationFrame(banAndTutorialFrame);
+})();
+</script>
