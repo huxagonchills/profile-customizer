@@ -2985,3 +2985,308 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FONT PORTAL, CUTOUT TUTORIAL, REAL QUALITY/TICK ENGINE & SLAMO SQUISH) === -->
+<style>
+/* Portal Font Menu on document.body so it NEVER clips behind red category headers */
+.custom-font-menu.portaled-menu{position:fixed!important;z-index:99999!important;box-shadow:0 12px 32px rgba(0,0,0,.32)!important;border:2px solid #111!important}
+
+/* True Cutout Spotlight for Tutorial (dims everything EXCEPT the highlighted card/button) */
+#tutorial-backdrop{background:transparent!important;pointer-events:none!important}
+.tutorial-spotlight-ring{position:relative!important;z-index:9995!important;box-shadow:0 0 0 4px #ffd426,0 0 0 9999px rgba(0,0,0,.64)!important;border-radius:14px!important;transition:box-shadow .25s ease}
+#room-chat-drawer.tutorial-spotlight-ring{position:fixed!important;z-index:9995!important}
+
+/* Slamo Squish Variants (0.125s snappy shrink + bounce back) */
+.slamo-img{transition:transform .125s cubic-bezier(.34,1.56,.64,1)!important}
+.slamo-img.squish-0{transform:scale(.84,.84)!important}
+.slamo-img.squish-1{transform:scale(1.06,.76)!important}
+.slamo-img.squish-2{transform:scale(.78,1.05)!important}
+.slamo-img.squish-3{transform:scale(.86,.86) rotate(-9deg)!important}
+.slamo-img.squish-4{transform:scale(.86,.86) rotate(9deg)!important}
+</style>
+
+<script>
+(()=>{
+  // --- 1. Fix Font Dropdown Clipping by Portaling #font-picker-menu to document.body ---
+  const fTrigger=$("font-picker-trigger"),fMenu=$("font-picker-menu");
+  if(fTrigger&&fMenu){
+    document.body.appendChild(fMenu);
+    fMenu.classList.add("portaled-menu");
+
+    const positionFontMenu=()=>{
+      const rect=fTrigger.getBoundingClientRect();
+      fMenu.style.width=Math.max(245,rect.width)+"px";
+      fMenu.style.left=Math.max(8,rect.right-Math.max(245,rect.width))+"px";
+      const spaceBelow=window.innerHeight-rect.bottom;
+      if(spaceBelow<270&&rect.top>270){
+        fMenu.style.top="auto";
+        fMenu.style.bottom=(window.innerHeight-rect.top+4)+"px";
+      }else{
+        fMenu.style.bottom="auto";
+        fMenu.style.top=(rect.bottom+4)+"px";
+      }
+    };
+
+    fTrigger.onclick=e=>{
+      e.stopPropagation();
+      const willOpen=fMenu.classList.contains("hidden");
+      if(willOpen){
+        positionFontMenu();
+        fMenu.classList.remove("hidden");
+      }else{
+        fMenu.classList.add("hidden");
+      }
+    };
+
+    document.addEventListener("click",e=>{
+      if(!fMenu.contains(e.target)&&e.target!==fTrigger)fMenu.classList.add("hidden");
+    });
+    window.addEventListener("resize",()=>{if(!fMenu.classList.contains("hidden"))positionFontMenu()});
+  }
+
+  // --- 2. Clean Up Quality Option Labels ("1p" without "(Potato)", ":)" and ":(" without "(On)"/"(Off)") ---
+  const pQualSel=$("qb-pic-qual");
+  if(pQualSel){
+    Array.from(pQualSel.options).forEach(o=>{
+      if(o.value==="1")o.textContent="1p";
+    });
+  }
+  const slamoSel=$("qb-slamo-load");
+  if(slamoSel){
+    Array.from(slamoSel.options).forEach(o=>{
+      if(o.value==="on")o.textContent=":) (Default)";
+      if(o.value==="off")o.textContent=":(";
+    });
+  }
+
+  // --- 3. Real Picture Quality Downscaler (1p -> 4320p) & Real Game Update Interval Throttle ---
+  const lowResCache=new Map();
+  function downscaleImageSrc(src,targetH){
+    if(!src||targetH>=720)return Promise.resolve(src);
+    const key=`${targetH}|${src.slice(0,80)}|${src.length}`;
+    if(lowResCache.has(key))return Promise.resolve(lowResCache.get(key));
+    return new Promise(res=>{
+      const im=new Image();
+      im.crossOrigin="anonymous";
+      im.onload=()=>{
+        const aspect=(im.width||1)/(im.height||1);
+        const h=Math.max(1,targetH);
+        const w=Math.max(1,Math.round(h*aspect));
+        const c=document.createElement("canvas");
+        c.width=w;c.height=h;
+        const ctx=c.getContext("2d");
+        ctx.imageSmoothingEnabled=false;
+        ctx.drawImage(im,0,0,w,h);
+        const out=c.toDataURL("image/png");
+        lowResCache.set(key,out);
+        res(out);
+      };
+      im.onerror=()=>res(src);
+      im.src=src;
+    });
+  }
+
+  async function applyRealPictureQuality(){
+    const q=Number(window.QB_SETTINGS?.picQual)||720;
+    const pixelated=q<720;
+
+    // Gallery photos (never touches #slamo-img-el!)
+    const galImgs=document.querySelectorAll(".gallery-thumb-item img");
+    for(const img of galImgs){
+      if(!img.dataset.origSrc)img.dataset.origSrc=img.src;
+      img.style.imageRendering=pixelated?"pixelated":"auto";
+      img.style.filter="none";
+      const scaled=await downscaleImageSrc(img.dataset.origSrc,q);
+      if(img.src!==scaled)img.src=scaled;
+    }
+
+    // Chat images
+    const chatImgs=document.querySelectorAll(".chat-sent-img");
+    for(const img of chatImgs){
+      if(!img.dataset.origSrc)img.dataset.origSrc=img.src;
+      img.style.imageRendering=pixelated?"pixelated":"auto";
+      const scaled=await downscaleImageSrc(img.dataset.origSrc,q);
+      if(img.src!==scaled)img.src=scaled;
+    }
+
+    // Page Wallpaper
+    const fl=$("fandom-bg-layer");
+    if(fl&&playerProfile?.pbg?.img){
+      fl.style.imageRendering=pixelated?"pixelated":"auto";
+      const scaledWall=await downscaleImageSrc(playerProfile.pbg.img,q);
+      if(window.QB_SETTINGS?.pageBg!=="off"){
+        fl.style.backgroundImage=`url("${scaledWall}")`;
+      }
+    }
+  }
+
+  // Override Game Update Interval for Patterns AND Live Joined Clock
+  let lastAllowedTick=0,simClockNow=Date.now();
+  const baseAnimLoop=window.animLoop;
+  window.animLoop=function(ts){
+    const interval=Math.max(1,Number(window.QB_SETTINGS?.tickMs)||10);
+    if(window.QB_SETTINGS?.bgRender!=="anim_on"){
+      requestAnimationFrame(window.animLoop);
+      return;
+    }
+    if(ts-lastAllowedTick>=interval){
+      lastAllowedTick=ts;
+      simClockNow=Date.now();
+      const pill=$("info-joined-pill");
+      if(pill&&playerProfile){
+        pill.textContent=`Joined: ${formatDuration(simClockNow-(playerProfile.joinedAt||simClockNow))}`;
+      }
+      baseAnimLoop(ts);
+    }else{
+      requestAnimationFrame(window.animLoop);
+    }
+  };
+
+  // Hook quality & render updates
+  const prevUpd=window.updateVisuals;
+  window.updateVisuals=function(){
+    prevUpd();
+    applyRealPictureQuality();
+  };
+  const prevRenderGal=window.renderGallery;
+  window.renderGallery=function(){
+    prevRenderGal();
+    applyRealPictureQuality();
+  };
+  ["qb-pic-qual","qb-tick-ms","qb-autoplay","qb-bg-render","qb-page-bg","qb-slamo-load","qb-prof-limit"].forEach(id=>{
+    $(id)?.addEventListener("change",()=>setTimeout(applyRealPictureQuality,20));
+  });
+
+  // --- 4. Slamo Overhaul: Remove Floating Name, Shuffle Card Title Every 0.10s, 5 Squish Shrink Variants (0.125s) & Reset Counter ---
+  $("slamo-cycling-name")?.remove();
+
+  // Cycle the Slamo Card Header Title through all 27 built-in fonts every 0.10 seconds (100ms)
+  const DEFAULT_FONTS_ONLY=FONTS.slice(0,28);
+  let titleFontIdx=0;
+  setInterval(()=>{
+    const hdrTitle=$("slamo-hdr-title");
+    const card=$("profile-slamo-card");
+    if(!hdrTitle||!card||card.classList.contains("hidden")||document.hidden)return;
+    titleFontIdx=(titleFontIdx+1)%DEFAULT_FONTS_ONLY.length;
+    hdrTitle.style.setProperty("font-family",DEFAULT_FONTS_ONLY[titleFontIdx][2],"important");
+  },100);
+
+  // Replace Slamo click handler with 5 distinct smaller squish variants lasting 0.125s (125ms)
+  const oldTarget=$("slamo-click-target");
+  if(oldTarget){
+    const freshTarget=oldTarget.cloneNode(true);
+    oldTarget.parentNode.replaceChild(freshTarget,oldTarget);
+
+    let squishResetTimer=null,lastVariant=-1;
+    freshTarget.addEventListener("click",()=>{
+      const img=$("slamo-img-el");
+      if(img){
+        img.classList.remove("bouncing","squish-0","squish-1","squish-2","squish-3","squish-4");
+        let v=Math.floor(Math.random()*5);
+        if(v===lastVariant)v=(v+1)%5;
+        lastVariant=v;
+        void img.offsetWidth; // force reflow so rapid clicks re-trigger cleanly
+        img.classList.add(`squish-${v}`);
+        clearTimeout(squishResetTimer);
+        squishResetTimer=setTimeout(()=>{
+          img.classList.remove("squish-0","squish-1","squish-2","squish-3","squish-4");
+        },125);
+      }
+
+      if(db){
+        db.ref("globalSlamo/count").transaction(cur=>(Number(cur)||0)+1);
+      }
+    });
+  }
+
+  // Add "Reset Counter" button inside Slamo Card Customization (clears global counter + removes Milestone 1-10 badges)
+  const slamoSettingsTbody=document.querySelector("#in-sl-txt")?.closest("tbody");
+  if(slamoSettingsTbody&&!$("reset-slamo-counter-btn")){
+    slamoSettingsTbody.insertAdjacentHTML("beforeend",`
+      <tr>
+        <td class="settings-label-cell">Reset Slamo Counter<span class="settings-desc">Resets global counter to 0 &amp; clears Milestone badges</span></td>
+        <td class="settings-action-cell"><button type="button" id="reset-slamo-counter-btn" class="btn btn-danger-outline">Reset Counter</button></td>
+      </tr>
+    `);
+
+    let slRstStep=0,slRstTimer=null;
+    $("reset-slamo-counter-btn").onclick=()=>{
+      if(!verifiedByGoogle)return;
+      clearTimeout(slRstTimer);
+      const btn=$("reset-slamo-counter-btn");
+      if(slRstStep===0){
+        slRstStep=1;
+        btn.textContent="Confirm Reset?";
+        btn.style.background="#fff5f5";
+        slRstTimer=setTimeout(()=>{slRstStep=0;btn.textContent="Reset Counter";btn.style.background=""},4000);
+      }else{
+        slRstStep=0;
+        btn.textContent="Reset Counter";
+        btn.style.background="";
+        if(db)db.ref("globalSlamo/count").set(0);
+
+        // Strip all Cleared Milestone 1..10 badges from your unlocked & equipped badges
+        if(myOwnProfile){
+          myOwnProfile.unlockedBadges=(myOwnProfile.unlockedBadges||[]).filter(id=>!id.startsWith("slamo_m_"));
+          myOwnProfile.equippedBadges=(myOwnProfile.equippedBadges||[]).filter(id=>!id.startsWith("slamo_m_"));
+          if(myOwnProfile.achDates){
+            for(let i=1;i<=10;i++)delete myOwnProfile.achDates[`slamo_m_${i}`];
+          }
+          updateVisuals();
+          saveAll(true);
+        }
+      }
+    };
+  }
+
+  // --- 5. Fix Tutorial Step 7 Text ("bottom-right" chat & "top-left" Menu) + Cutout Highlighting ---
+  const tutNext=$("tut-next-btn"),tutPrev=$("tut-prev-btn"),tutMenuBtn=$("menu-tut-btn");
+  const FIXED_TUT_STEPS=[
+    {sel:"#member-sidebar",title:"1. Live Member Sidebar",desc:"See everyone currently in your room! Click any user to visit their profile, or use the top-left ◀ Profiles button to collapse this bar."},
+    {sel:"#profile-showcase-banner",title:"2. Your Showcase Banner",desc:"Your avatar, online status dot, equipped badges, username, and custom nickname style appear right here."},
+    {sel:"#bio-panel-card",title:"3. Bio & Info Cards",desc:"Share up to 1,000 characters in your Bio, track your live Joined timer, and display your Country & Gender in the Info card."},
+    {sel:"#profile-poll-card",title:"4. Live Polls & Marquee Links",desc:"Launch real-time polls with animated percentage bars, view past poll history, and add scrolling marquee links to your profile."},
+    {sel:"#feed-section",title:"5. Profile Feed",desc:"Visitors can leave messages on your wall based on your posting permissions (Anyone, Trusted, or Only You)."},
+    {sel:"#settings-section",title:"6. Customize Everything",desc:"Change colors, fonts (or import your own .ttf/.woff), animated 60 FPS patterns, music, gallery photos, and page wallpapers."},
+    {sel:"#room-chat-drawer",title:"7. Shared Room Chat & Menu",desc:"Chat live with the room in the bottom-right drawer, request private 1-on-1 DMs on user profiles, and open the top-left Menu ▾ for Quality settings, Achievements & Guidelines!"}
+  ];
+
+  let fTutIdx=0,fHighlight=null;
+  function showFixedTutStep(){
+    if(fHighlight){fHighlight.classList.remove("tutorial-spotlight-ring");fHighlight=null}
+    const step=FIXED_TUT_STEPS[fTutIdx];
+    $("tut-step-tag").textContent=`Step ${fTutIdx+1} of ${FIXED_TUT_STEPS.length}`;
+    $("tut-title").textContent=step.title;
+    $("tut-desc").textContent=step.desc;
+    if(tutPrev)tutPrev.disabled=fTutIdx===0;
+    if(tutNext)tutNext.textContent=fTutIdx===FIXED_TUT_STEPS.length-1?"Finish":"Next";
+
+    const el=document.querySelector(step.sel);
+    if(el){
+      if(el.id==="member-sidebar"&&el.classList.contains("collapsed-away")){
+        el.classList.remove("collapsed-away");
+        document.body.classList.remove("sidebar-hidden");
+      }
+      el.classList.add("tutorial-spotlight-ring");
+      fHighlight=el;
+      if(el.id!=="room-chat-drawer")el.scrollIntoView({behavior:"smooth",block:"center"});
+    }
+  }
+
+  window.startTutorial=function(){
+    window.TUTORIAL_ACTIVE=true;
+    const au=$("music-player-body")?.querySelector("audio");
+    if(au)au.pause();
+    fTutIdx=0;
+    $("tutorial-backdrop").classList.remove("hidden");
+    $("tutorial-card").classList.remove("hidden");
+    showFixedTutStep();
+  };
+
+  if(tutPrev)tutPrev.onclick=()=>{if(fTutIdx>0){fTutIdx--;showFixedTutStep()}};
+  if(tutNext)tutNext.onclick=()=>{if(fTutIdx<FIXED_TUT_STEPS.length-1){fTutIdx++;showFixedTutStep()}else{$("tut-skip-btn")?.click()}};
+  $("tut-skip-btn")?.addEventListener("click",()=>{
+    if(fHighlight){fHighlight.classList.remove("tutorial-spotlight-ring");fHighlight=null}
+  });
+  if(tutMenuBtn)tutMenuBtn.onclick=()=>{$("main-menu-panel").classList.add("hidden");window.startTutorial()};
+})();
+</script>
