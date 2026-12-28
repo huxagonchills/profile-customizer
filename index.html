@@ -3572,3 +3572,121 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
   if (typeof updateVisuals === "function") updateVisuals();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SLAMO +1 FIX & MASTER REFRESH RATE SYNC) === -->
+<script>
+(() => {
+  const SLAM_LS_KEY = "pc_slamo_backup_v1";
+
+  // 1. Stop any leftover background intervals (1s Joined clock & 100ms Slamo font timer)
+  const highestId = window.setInterval(() => {}, 999999);
+  for (let i = 1; i <= highestId; i++) {
+    window.clearInterval(i);
+  }
+
+  // Re-attach ONLY the 1s Tutorial/Chat dot & ban checker (without touching Joined clock or Slamo fonts)
+  setInterval(() => {
+    if (typeof DOT_FRAMES !== "undefined" && $("room-typing-bar")) {
+      dotFrameIdx = (dotFrameIdx + 1) % DOT_FRAMES.length;
+      const bar = $("room-typing-bar");
+      if (!activeTypers.length) {
+        bar.classList.add("hidden");
+      } else {
+        bar.classList.remove("hidden");
+        const dots = DOT_FRAMES[dotFrameIdx];
+        bar.textContent = activeTypers.length === 1
+          ? `${activeTypers[0]} is typing${dots}`
+          : `${activeTypers[0]} + ${activeTypers.length - 1} others are typing${dots}`;
+      }
+    }
+    if (typeof checkTimeAndSettingsAchievements === "function") {
+      checkTimeAndSettingsAchievements();
+    }
+  }, 1000);
+
+  // 2. Fix Slamo Double-Increment (+2 -> +1) by replacing #slamo-click-target cleanly
+  const oldSlamoTarget = $("slamo-click-target");
+  if (oldSlamoTarget) {
+    const cleanTarget = oldSlamoTarget.cloneNode(true);
+    oldSlamoTarget.parentNode.replaceChild(cleanTarget, oldSlamoTarget);
+
+    let sqResetTimer = null, lastVariant = -1;
+    cleanTarget.addEventListener("click", (e) => {
+      e.stopImmediatePropagation();
+
+      const img = $("slamo-img-el");
+      if (img) {
+        img.classList.remove("bouncing", "squish-0", "squish-1", "squish-2", "squish-3", "squish-4");
+        let v = Math.floor(Math.random() * 5);
+        if (v === lastVariant) v = (v + 1) % 5;
+        lastVariant = v;
+        void img.offsetWidth;
+        img.classList.add(`squish-${v}`);
+        clearTimeout(sqResetTimer);
+        sqResetTimer = setTimeout(() => {
+          img.classList.remove("squish-0", "squish-1", "squish-2", "squish-3", "squish-4");
+        }, 125);
+      }
+
+      const curLocal = Number(localStorage.getItem(SLAM_LS_KEY) || 0) || 0;
+      const nextVal = curLocal + 1;
+      localStorage.setItem(SLAM_LS_KEY, String(nextVal));
+
+      const valEl = $("slamo-counter-val");
+      if (valEl) valEl.textContent = nextVal.toLocaleString();
+
+      if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        firebase.database().ref("globalSlamo/count").transaction((srv) => {
+          return (Number(srv) || 0) + 1;
+        });
+      }
+    }, true);
+  }
+
+  // 3. Single Unified Master Tick Loop Driven Strictly by Game Update Interval (tickMs)
+  const DEFAULT_FONTS_ONLY = FONTS.slice(0, 28);
+  let lastTickTs = 0, lastFontStepTs = 0, fontCycleIdx = 0, marqueePos = 100;
+
+  function unifiedRefreshLoop(ts) {
+    const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
+
+    if (ts - lastTickTs >= tickMs) {
+      const dtSec = (ts - lastTickTs) / 1000;
+      lastTickTs = ts;
+
+      // A) Update Joined Counter strictly at chosen Game Update Interval
+      if (playerProfile) {
+        const pill = $("info-joined-pill");
+        if (pill) {
+          pill.textContent = `Joined: ${formatDuration(Date.now() - (playerProfile.joinedAt || Date.now()))}`;
+        }
+      }
+
+      // B) Step Links Card Marquee strictly at chosen Game Update Interval
+      const tracks = document.querySelectorAll(".link-marquee-track");
+      if (tracks.length) {
+        marqueePos -= Math.min(dtSec, 10) * 22;
+        if (marqueePos < -100) marqueePos = 100;
+        tracks.forEach((tr) => {
+          tr.style.transform = `translate3d(${marqueePos.toFixed(1)}%, 0, 0)`;
+        });
+      }
+
+      // C) Cycle Slamo Card Header Font (respects Game Update Interval: max(100ms, tickMs))
+      const fontInterval = Math.max(100, tickMs);
+      if (ts - lastFontStepTs >= fontInterval) {
+        lastFontStepTs = ts;
+        const hdrTitle = $("slamo-hdr-title");
+        const card = $("profile-slamo-card");
+        if (hdrTitle && card && !card.classList.contains("hidden") && !document.hidden) {
+          fontCycleIdx = (fontCycleIdx + 1) % DEFAULT_FONTS_ONLY.length;
+          hdrTitle.style.setProperty("font-family", DEFAULT_FONTS_ONLY[fontCycleIdx][2], "important");
+        }
+      }
+    }
+
+    requestAnimationFrame(unifiedRefreshLoop);
+  }
+
+  requestAnimationFrame(unifiedRefreshLoop);
+})();
+</script>
