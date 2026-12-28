@@ -3892,3 +3892,47 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   }, 300);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (LOCK CRASH FALLBACK MESSAGE ON EVERY LOOP) === -->
+<script>
+(() => {
+  const NT_FALLBACK_MSG = "If you see this, it means the news ticker messages have crashed and huxagon will now have to painstakingly write them all out again.";
+  const nodeTextDesc = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+
+  ["global-news-track", "user-news-track"].forEach((id) => {
+    const el = $(id);
+    if (!el || !nodeTextDesc) return;
+
+    Object.defineProperty(el, "textContent", {
+      configurable: true,
+      get() {
+        return nodeTextDesc.get.call(this);
+      },
+      set(val) {
+        const list = Array.isArray(window.LIVE_NT_MESSAGES)
+          ? window.LIVE_NT_MESSAGES.filter((x) => typeof x === "string" && x.trim())
+          : [];
+        const finalMsg = list.length === 0 ? NT_FALLBACK_MSG : val;
+        nodeTextDesc.set.call(this, finalMsg);
+      }
+    });
+
+    if (!Array.isArray(window.LIVE_NT_MESSAGES) || window.LIVE_NT_MESSAGES.length === 0) {
+      el.textContent = NT_FALLBACK_MSG;
+    }
+  });
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (DISABLE NEWS TICKER TEXT SELECTION) === -->
+<style>
+#global-news-ticker,
+#global-news-track,
+#user-news-ticker,
+#user-news-track,
+.news-ticker-track {
+  -webkit-user-select: none !important;
+  -moz-user-select: none !important;
+  -ms-user-select: none !important;
+  user-select: none !important;
+  cursor: default !important;
+}
+</style>
