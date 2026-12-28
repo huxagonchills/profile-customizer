@@ -2006,19 +2006,40 @@ function loadScript(src){return new Promise((res,rej)=>{const s=document.createE
 </script>
 </body>
 </html>
-<!-- === UPDATE PART 1 OF 4: MENU BAR, QUALITY MODAL, GUIDELINES, BUG REPORT, ACHIEVEMENTS & TUTORIAL === -->
+<!-- === CLEAN REBUILD PART 1 OF 4: NEWS TICKER, STYLES & MODALS === -->
 <style>
+/* Global Top-of-Screen News Ticker (Mode: "Show" — Above Everything, Locked Black/White, Default System Font) */
+#global-news-ticker{width:100vw;height:30px;background:#000!important;color:#fff!important;border-bottom:2px solid #222;overflow:hidden;display:flex;align-items:center;position:relative;z-index:500;flex-shrink:0}
+#global-news-ticker .news-ticker-track{display:inline-block;white-space:nowrap;font-family:system-ui,-apple-system,sans-serif!important;font-size:.84rem;font-weight:700;color:#fff!important;will-change:transform}
+body.has-global-ticker #app-shell,body.has-global-ticker #member-sidebar,body.has-global-ticker #main-stage{height:calc(100vh - 30px)!important}
+body.has-global-ticker #fandom-bg-layer{top:30px!important}
+
+/* User-Page News Ticker (Mode: "Show on User Pages" — Top of User Page, Uses Profile Font & Settings) */
+#user-news-ticker{position:relative;overflow:hidden;width:100%;height:34px;background:#fff;border:2px solid #111;border-radius:12px;box-shadow:3px 3px 0 #111;margin-bottom:14px;display:flex;align-items:center}
+#user-news-ticker .gpu-pattern-layer{position:absolute;inset:-48px;pointer-events:none;z-index:0;will-change:transform}
+#user-news-ticker .news-ticker-track{position:relative;z-index:1;display:inline-block;white-space:nowrap;font-size:.88rem;font-weight:800;will-change:transform}
+
 /* Sidebar Collapse Toggle & Top Utility Menu */
 #member-sidebar{transition:width .25s ease,min-width .25s ease,opacity .2s ease}
 #member-sidebar.collapsed-away{width:0!important;min-width:0!important;overflow:hidden!important;border-right:none!important;opacity:0;pointer-events:none}
 #fandom-bg-layer{transition:left .25s ease}
 body.sidebar-hidden #fandom-bg-layer{left:0!important}
 
+/* Strip CSS text arrows so Canvas vector chevrons replace them cleanly */
+.settings-category>summary::after,.sub-category>summary::after,.custom-font-trigger::after{content:""!important;display:none!important}
+.cv-icon{display:inline-block;vertical-align:middle;flex-shrink:0}
+.cv-chev{transition:transform .15s ease}
+details[open]>summary .cv-chev{transform:rotate(90deg)}
+
 .top-left-controls{display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
 .menu-dropdown-wrap{position:relative;display:inline-block;z-index:320}
-.menu-dropdown-panel{position:absolute;left:0;top:calc(100% + 6px);width:210px;background:#fff;border:2px solid #111;border-radius:12px;box-shadow:4px 4px 0 #111;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:9999}
-.menu-item-btn{width:100%;text-align:left;background:transparent;border:none;border-radius:8px;padding:8px 11px;font-size:.86rem;font-weight:700;color:#111;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.menu-dropdown-panel{position:absolute;left:0;top:calc(100% + 6px);width:215px;background:#fff;border:2px solid #111;border-radius:12px;box-shadow:4px 4px 0 #111;padding:6px;display:flex;flex-direction:column;gap:4px;z-index:9999}
+.menu-item-btn{width:100%;text-align:left;background:transparent;border:none;border-radius:8px;padding:8px 11px;font-size:.86rem;font-weight:700;color:#111;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px}
 .menu-item-btn:hover{background:#f2f3f5}
+.menu-item-left{display:inline-flex;align-items:center;gap:8px}
+
+/* Portal Font Menu on document.body */
+.custom-font-menu.portaled-menu{position:fixed!important;z-index:99999!important;box-shadow:0 12px 32px rgba(0,0,0,.32)!important;border:2px solid #111!important}
 
 /* Load More Profiles Button */
 #load-more-profiles-wrap{padding:8px 4px 14px 4px;text-align:center}
@@ -2030,40 +2051,46 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
 .slamo-panel-header>:not(.card-hdr-pat){position:relative;z-index:1}
 .slamo-panel-body{padding:16px 18px;display:flex;flex-direction:column;gap:14px}
 .slamo-top-row{display:flex;align-items:center;justify-content:space-around;gap:18px}
-.slamo-figure-box{position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none}
+.slamo-figure-box{position:relative;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;user-select:none}
 .slamo-img{width:124px;height:124px;object-fit:contain;display:block;transition:transform .125s cubic-bezier(.34,1.56,.64,1);image-rendering:auto!important}
-.slamo-img.bouncing{transform:scale(1.22)}
-.slamo-cycling-label{position:absolute;top:-6px;background:rgba(17,17,17,.88);color:#fff;padding:2px 10px;border-radius:999px;font-size:.95rem;font-weight:800;letter-spacing:.03em;pointer-events:none;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.slamo-img.squish-0{transform:scale(.84,.84)!important}
+.slamo-img.squish-1{transform:scale(1.06,.76)!important}
+.slamo-img.squish-2{transform:scale(.78,1.05)!important}
+.slamo-img.squish-3{transform:scale(.86,.86) rotate(-9deg)!important}
+.slamo-img.squish-4{transform:scale(.86,.86) rotate(9deg)!important}
 .slamo-counter-box{text-align:center}
 .slamo-counter-label{font-size:.76rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;opacity:.75}
 .slamo-counter-num{font-size:2.1rem;font-weight:900;font-variant-numeric:tabular-nums;line-height:1.1}
 .slamo-milestone-wrap{width:100%}
 .slamo-milestone-top{display:flex;justify-content:space-between;font-size:.82rem;font-weight:800;margin-bottom:5px;font-variant-numeric:tabular-nums}
 .slamo-bar-track{width:100%;height:14px;border-radius:999px;background:rgba(128,128,128,.2);overflow:hidden;border:1.5px solid #111}
-.slamo-bar-fill{height:100%;width:0%;background:#23a55a;transition:width .25s ease}
+.slamo-bar-fill{height:100%;width:0%;background:#23a55a;transition:width .2s ease}
 
-/* Chat Moderation & Report Micro-Buttons */
-.chat-act-group{display:inline-flex;align-items:center;gap:3px;margin-left:auto}
-.chat-mini-btn{border:1px solid rgba(0,0,0,.18);background:#fff;border-radius:5px;padding:1px 5px;font-size:.68rem;font-weight:800;cursor:pointer;line-height:1.2}
+/* JS-Driven Links Marquee */
+.link-marquee-track{animation:none!important;padding-left:0!important;will-change:transform}
+
+/* Chat Owner Moderation Buttons */
+.chat-act-group{display:inline-flex;align-items:center;gap:4px;margin-left:auto}
+.chat-mini-btn{border:1px solid rgba(0,0,0,.18);background:#fff;border-radius:5px;padding:2px 6px;font-size:.68rem;font-weight:800;cursor:pointer;line-height:1.2;display:inline-flex;align-items:center;gap:3px}
 .chat-mini-btn.del{color:#c53030;border-color:#feb2b2;background:#fff5f5}
 .chat-mini-btn.warn{color:#b45309;border-color:#fde68a;background:#fffbeb}
-.chat-mini-btn.rep{color:#4b5563}
 .chat-del-all-btn{background:#c53030;color:#fff;border:none;border-radius:6px;padding:2px 7px;font-size:.7rem;font-weight:800;cursor:pointer;margin-left:6px}
 
-/* Achievements Grid & Hover Tooltip */
+/* Achievements Grid */
 .ach-showcase-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;width:100%;max-height:280px;overflow-y:auto;padding:4px}
 .ach-tile{position:relative;border:1.5px solid #d4d4d4;border-radius:12px;padding:10px 6px;background:#fff;display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;font-size:.74rem;font-weight:800}
-.ach-tile.locked{background:#f3f4f6;color:#888;filter:grayscale(1)}
+.ach-tile.locked{background:#f3f4f6;color:#888}
 .ach-hover-box{width:100%;min-height:54px;padding:9px 12px;border-radius:10px;background:#f8f9fa;border:1px solid #e0e0e0;font-size:.82rem;color:#222;text-align:center;display:flex;flex-direction:column;justify-content:center;gap:2px}
 
-/* Quality Settings Table inside Modal */
-.qb-scroll-list{width:100%;max-height:340px;overflow-y:auto;border:1px solid #e5e5e5;border-radius:10px}
-.qb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #eee;font-size:.86rem;font-weight:700}
+/* Quality Settings Modal */
+.qb-scroll-list{width:100%;max-height:360px;overflow-y:auto;border:1px solid #e5e5e5;border-radius:10px}
+.qb-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-bottom:1px solid #eee;font-size:.85rem;font-weight:700}
 .qb-row:last-child{border-bottom:none}
 
-/* Interactive Tutorial Spotlight Overlay */
-#tutorial-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:9990;pointer-events:auto}
-.tutorial-spotlight-ring{position:relative!important;z-index:9995!important;box-shadow:0 0 0 4px #ffd426,0 0 28px rgba(255,212,38,.75)!important;border-radius:12px}
+/* Tutorial Cutout Spotlight */
+#tutorial-backdrop{position:fixed;inset:0;background:transparent;z-index:9990;pointer-events:none}
+.tutorial-spotlight-ring{position:relative!important;z-index:9995!important;box-shadow:0 0 0 4px #ffd426,0 0 0 9999px rgba(0,0,0,.64)!important;border-radius:14px!important}
+#room-chat-drawer.tutorial-spotlight-ring{position:fixed!important;z-index:9995!important}
 #tutorial-card{position:fixed;bottom:28px;left:50%;transform:translateX(-50%);width:92%;max-width:410px;background:#fff;border:2.5px solid #111;border-radius:16px;box-shadow:6px 6px 0 #111;padding:18px;z-index:9999;display:flex;flex-direction:column;gap:10px}
 .tut-step-tag{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:#666}
 .tut-title{font-size:1.05rem;font-weight:900;color:#111}
@@ -2071,22 +2098,29 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
 .tut-actions{display:flex;gap:8px;margin-top:4px}
 .tut-actions .btn{flex:1}
 
-/* Warning / Ban Modal */
+/* Warning Modal */
 .warn-timer-btn{width:100%;padding:11px;border-radius:10px;border:2px solid #111;background:#111;color:#fff;font-size:.95rem;font-weight:800;cursor:pointer}
 .warn-timer-btn:disabled{background:#e5e7eb;color:#6b7280;border-color:#d1d5db;cursor:not-allowed}
 </style>
 
-<!-- NEW MODALS & TUTORIAL OVERLAY -->
+<!-- GLOBAL TOP NEWS TICKER (SHOWN ABOVE EVERYTHING WHEN MODE = "SHOW") -->
+<div id="global-news-ticker" class="hidden">
+  <span class="news-ticker-track" id="global-news-track"></span>
+</div>
+
+<!-- MODALS -->
 <div id="qb-modal" class="modal-backdrop hidden">
-  <div class="modal-box" style="max-width:460px">
-    <h3>Quality &amp; Performance Settings</h3>
+  <div class="modal-box" style="max-width:480px">
+    <h3>Quality &amp; Display Settings</h3>
     <div class="qb-scroll-list">
-      <div class="qb-row"><span>Picture Quality</span><select id="qb-pic-qual" class="pattern-select"><option value="4320">4320p (8K)</option><option value="2160">2160p (4K)</option><option value="1440">1440p (2K)</option><option value="1080">1080p (HD)</option><option value="720" selected>720p (Default)</option><option value="480">480p</option><option value="360">360p</option><option value="240">240p</option><option value="144">144p</option><option value="1">1p (Potato)</option></select></div>
-      <div class="qb-row"><span>Game Update Interval</span><select id="qb-tick-ms" class="pattern-select"><option value="1">1ms</option><option value="5">5ms</option><option value="10" selected>10ms (Default)</option><option value="25">25ms</option><option value="50">50ms</option><option value="75">75ms</option><option value="100">100ms</option><option value="150">150ms</option><option value="250">250ms</option><option value="350">350ms</option><option value="500">500ms</option><option value="750">750ms</option><option value="1000">1000ms (1s)</option><option value="1500">1.5s</option><option value="2500">2.5s</option><option value="3500">3.5s</option><option value="5000">5s</option><option value="7500">7.5s</option><option value="10000">10s</option></select></div>
+      <div class="qb-row"><span>Picture Quality</span><select id="qb-pic-qual" class="pattern-select"><option value="4320">4320p</option><option value="2160">2160p</option><option value="1440">1440p</option><option value="1080">1080p</option><option value="720" selected>720p (Default)</option><option value="480">480p</option><option value="360">360p</option><option value="240">240p</option><option value="144">144p</option><option value="1">1p</option></select></div>
+      <div class="qb-row"><span>Game Update Interval</span><div class="slider-control-wrap"><input id="qb-tick-slider" type="range" min="0" max="1000" value="250"><span id="lbl-qb-tick" class="slider-value-tag">10ms</span></div></div>
+      <div class="qb-row"><span>News Ticker Display</span><select id="qb-news-mode" class="pattern-select"><option value="user_pages" selected>Show on User Pages (Default)</option><option value="global">Show (Above Everything)</option><option value="hide">Hide</option></select></div>
+      <div class="qb-row"><span>News Ticker Speed</span><div class="slider-control-wrap"><input id="qb-news-speed" type="range" min="50" max="200" value="100"><span id="lbl-qb-news-speed" class="slider-value-tag">100%</span></div></div>
       <div class="qb-row"><span>Auto-Play Songs</span><select id="qb-autoplay" class="pattern-select"><option value="on" selected>On (Default)</option><option value="off">Off</option></select></div>
       <div class="qb-row"><span>BG Rendering</span><select id="qb-bg-render" class="pattern-select"><option value="anim_on" selected>Animation On (Default)</option><option value="anim_off">Animation Off</option><option value="bg_off">Background Off</option></select></div>
       <div class="qb-row"><span>Page BG Rendering</span><select id="qb-page-bg" class="pattern-select"><option value="on" selected>On (Default)</option><option value="off">Off</option></select></div>
-      <div class="qb-row"><span>Load the Slamo</span><select id="qb-slamo-load" class="pattern-select"><option value="on" selected>:) (On - Default)</option><option value="off">:( (Off)</option></select></div>
+      <div class="qb-row"><span>Load the Slamo</span><select id="qb-slamo-load" class="pattern-select"><option value="on" selected>:) (Default)</option><option value="off">:(</option></select></div>
       <div class="qb-row"><span>Loaded Profiles</span><select id="qb-prof-limit" class="pattern-select"><option value="infinite">Infinite</option><option value="100" selected>100 (Default)</option><option value="75">75</option><option value="50">50</option><option value="35">35</option><option value="25">25</option><option value="15">15</option><option value="10">10</option><option value="7">7</option><option value="5">5</option><option value="3">3</option><option value="2">2</option><option value="1">1</option></select></div>
     </div>
     <div class="modal-actions"><button type="button" id="close-qb-btn" class="btn btn-primary">Done</button></div>
@@ -2100,27 +2134,9 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
       <li><strong>No Spamming:</strong> Do not flood global chat, private DMs, or profile feeds with repetitive messages.</li>
       <li><strong>Be Respectful:</strong> No harassment, hate speech, bullying, or targeted attacks against other users.</li>
       <li><strong>Keep Media Safe:</strong> No inappropriate, NSFW, or harmful images in avatars, galleries, wallpapers, or chat.</li>
-      <li><strong>Respect Ownership:</strong> Do not impersonate the site owner or abuse bug/user report tools.</li>
+      <li><strong>Respect Ownership:</strong> Do not impersonate the site owner.</li>
     </ul>
     <div class="modal-actions"><button type="button" id="close-guidelines-btn" class="btn btn-primary">I Understand</button></div>
-  </div>
-</div>
-
-<div id="report-modal" class="modal-backdrop hidden">
-  <div class="modal-box" style="max-width:420px">
-    <h3 id="report-modal-title">Report a Bug</h3>
-    <div class="name-input-group" id="report-subj-group">
-      <label for="in-report-subj">Subject</label>
-      <input id="in-report-subj" type="text" placeholder="Short summary..." maxlength="80">
-    </div>
-    <div class="name-input-group">
-      <label id="report-desc-label" for="in-report-desc">Description</label>
-      <textarea id="in-report-desc" class="bio-textarea" placeholder="Explain what happened..." maxlength="600"></textarea>
-    </div>
-    <div class="modal-actions">
-      <button type="button" id="cancel-report-btn" class="btn">Cancel</button>
-      <button type="button" id="send-report-btn" class="btn btn-primary">Send</button>
-    </div>
   </div>
 </div>
 
@@ -2135,7 +2151,7 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
 
 <div id="warning-modal" class="modal-backdrop hidden" style="z-index:9998">
   <div class="modal-box" style="max-width:430px;border:3px solid #ef4444">
-    <h3 id="warn-modal-title" style="color:#c53030">⚠️ Warning Issued</h3>
+    <h3 id="warn-modal-title" style="color:#c53030;display:flex;align-items:center;gap:8px"><canvas id="warn-hdr-icon" width="22" height="22"></canvas><span>Warning Issued</span></h3>
     <p id="warn-modal-reason" style="font-size:.92rem;font-weight:700;text-align:center;color:#111"></p>
     <p id="warn-modal-ban-note" class="hidden" style="font-size:.88rem;font-weight:800;text-align:center;color:#c53030;background:#fff5f5;padding:8px 12px;border-radius:8px;border:1px solid #feb2b2"></p>
     <div style="font-size:.8rem;color:#444;background:#f8f9fa;padding:10px;border-radius:8px;width:100%">
@@ -2156,40 +2172,554 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
     <button type="button" id="tut-next-btn" class="btn btn-primary">Next</button>
   </div>
 </div>
-<!-- === UPDATE PART 2 OF 4: THE SLAMO CARD, MILESTONE BADGES, AUTO-CLOSE DROPDOWNS & POLL DELETE === -->
+<!-- === CLEAN REBUILD PART 2 OF 4: CANVAS VECTOR ICONS, EMOJI REPLACER & NEWS TICKER === -->
 <script>
 (()=>{
-  const OWNER_REPORT_EMAIL="huxleyatlas23@gmail.com"; // Change to your email for Bug & User Reports
-  window.OWNER_REPORT_EMAIL=OWNER_REPORT_EMAIL;
+  // =========================================================================
+  // EDIT YOUR NEWS TICKER TEXT RIGHT HERE:
+  const NEWS_TICKER_MESSAGES = [
+  "Welcome to Profile Customizer!",
+  "Click Slamo on huxagon's profile to level up the global milestones!",
+  "Import custom .ttf or .woff fonts in Border, Font & Text Colors!",
+  "Launch live polls and add scrolling links on your profile!",
+  "Remember to follow the Community Guidelines in Shared Room Chat!"
+];
 
-  // 1. Register the 10 Slamo Milestone Badges into ACH_LIST
-  const MILESTONE_COLS=["#ef4444","#f97316","#eab308","#84cc16","#23a55a","#06b6d4","#3b82f6","#6366f1","#a855f7","#ffd426"];
-  for(let i=1;i<=10;i++){
-    const targetVal=Math.pow(10,i-1);
-    ACH_LIST.push({
-      id:`slamo_m_${i}`,
-      name:`Cleared Milestone ${i}`,
-      desc:`Global Slamo counter reached ${targetVal.toLocaleString()}`,
-      col:MILESTONE_COLS[i-1],
-      sym:`M${i}`
-    });
+window.pickRandomTickerMessage = function () {
+  if (!NEWS_TICKER_MESSAGES.length) return "";
+  return NEWS_TICKER_MESSAGES[Math.floor(Math.random() * NEWS_TICKER_MESSAGES.length)];
+};
+
+const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
+
+  // =========================================================================
+  window.NEWS_TICKER_TEXT = NEWS_TICKER_TEXT;
+
+  // 1. Place Global News Ticker at very top of document.body (above #app-shell)
+  const gTicker = $("global-news-ticker");
+  const appShell = $("app-shell");
+  if (gTicker && appShell) {
+    document.body.insertBefore(gTicker, appShell);
+    $("global-news-track").textContent = NEWS_TICKER_TEXT;
   }
 
-  // 2. Auto-Close All Nested Dropdowns Whenever a Main Category Dropdown Closes
-  document.querySelectorAll("#settings-section > details.settings-category").forEach(mainDet=>{
-    mainDet.addEventListener("toggle",()=>{
-      if(!mainDet.open){
-        mainDet.querySelectorAll("details.sub-category").forEach(sub=>sub.open=false);
+  // 2. Create User-Page News Ticker at top of #profile-view (above .top-nav)
+  const profView = $("profile-view");
+  const topNav = profView?.querySelector(".top-nav");
+  const uTicker = document.createElement("div");
+  uTicker.id = "user-news-ticker";
+  uTicker.className = "hidden";
+  uTicker.innerHTML = `<div class="gpu-pattern-layer" id="nt-pattern-layer"></div><span class="news-ticker-track" id="user-news-track"></span>`;
+  if (profView && topNav) {
+    profView.insertBefore(uTicker, topNav);
+    $("user-news-track").textContent = NEWS_TICKER_TEXT;
+  }
+
+  // 3. Vector Canvas Icon Library (Zero Emojis & Zero Tacky Text Arrows)
+  window.drawVectorIcon = function(c, name, col = "#111", sz = 16) {
+    if (!c) return;
+    c.width = sz; c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+    x.strokeStyle = col; x.fillStyle = col;
+    x.lineWidth = 1.8; x.lineCap = "round"; x.lineJoin = "round";
+
+    if (name === "chev_right") {
+      x.beginPath(); x.moveTo(6, 3.5); x.lineTo(11, 8); x.lineTo(6, 12.5); x.stroke();
+    } else if (name === "chev_down") {
+      x.beginPath(); x.moveTo(3.5, 6); x.lineTo(8, 11); x.lineTo(12.5, 6); x.stroke();
+    } else if (name === "chev_up") {
+      x.beginPath(); x.moveTo(3.5, 10.5); x.lineTo(8, 5.5); x.lineTo(12.5, 10.5); x.stroke();
+    } else if (name === "arrow_left") {
+      x.beginPath(); x.moveTo(13, 8); x.lineTo(3.5, 8); x.moveTo(7, 4.5); x.lineTo(3.5, 8); x.lineTo(7, 11.5); x.stroke();
+    } else if (name === "gear") {
+      x.beginPath(); x.arc(8, 8, 2.6, 0, Math.PI * 2); x.stroke();
+      for (let i = 0; i < 8; i++) {
+        const a = (i * Math.PI) / 4;
+        x.beginPath();
+        x.moveTo(8 + Math.cos(a) * 4.2, 8 + Math.sin(a) * 4.2);
+        x.lineTo(8 + Math.cos(a) * 6.4, 8 + Math.sin(a) * 6.4);
+        x.stroke();
+      }
+    } else if (name === "scroll") {
+      x.beginPath(); x.roundRect(3, 2.5, 10, 11, 2); x.stroke();
+      x.beginPath(); x.moveTo(5.5, 6); x.lineTo(10.5, 6); x.moveTo(5.5, 8.5); x.lineTo(10.5, 8.5); x.moveTo(5.5, 11); x.lineTo(8.5, 11); x.stroke();
+    } else if (name === "trophy") {
+      x.beginPath(); x.moveTo(4.5, 3); x.lineTo(11.5, 3); x.lineTo(10.5, 8.5); x.arc(8, 8.5, 2.5, 0, Math.PI, false); x.closePath(); x.stroke();
+      x.beginPath(); x.moveTo(8, 11); x.lineTo(8, 13.5); x.moveTo(5.5, 13.5); x.lineTo(10.5, 13.5); x.stroke();
+    } else if (name === "compass") {
+      x.beginPath(); x.arc(8, 8, 6, 0, Math.PI * 2); x.stroke();
+      x.beginPath(); x.moveTo(10.5, 5.5); x.lineTo(9, 9); x.lineTo(5.5, 10.5); x.lineTo(7, 7); x.closePath(); x.fill();
+    } else if (name === "warn") {
+      x.beginPath(); x.moveTo(8, 2); x.lineTo(14.5, 13.5); x.lineTo(1.5, 13.5); x.closePath(); x.stroke();
+      x.beginPath(); x.moveTo(8, 6.2); x.lineTo(8, 9.6); x.moveTo(8, 11.6); x.lineTo(8, 11.7); x.stroke();
+    } else if (name === "lock") {
+      x.beginPath(); x.roundRect(3.5, 7, 9, 6.5, 1.5); x.stroke();
+      x.beginPath(); x.arc(8, 6.5, 2.8, Math.PI, 0); x.stroke();
+    } else if (name === "menu") {
+      x.beginPath(); x.moveTo(2.5, 4.5); x.lineTo(13.5, 4.5); x.moveTo(2.5, 8); x.lineTo(13.5, 8); x.moveTo(2.5, 11.5); x.lineTo(13.5, 11.5); x.stroke();
+    }
+    x.restore();
+  };
+
+  // Replace emoji symbols in ACH_LIST with crisp geometric vector emblems
+  const VEC_SYMS = {
+    hello_world: "HW", new_phone: "NP", one_on_one: "DM",
+    go_touch_grass: "100K", slower_potato: "1P", faster_potato: "8K"
+  };
+  ACH_LIST.forEach(a => {
+    if (VEC_SYMS[a.id]) a.sym = VEC_SYMS[a.id];
+  });
+
+  // Replace emoji animal avatars with crisp geometric animal silhouettes on Canvas
+  const coreRenderAvatar = window.renderAvatar;
+  window.renderAvatar = function(c, img, emoji, shape) {
+    if (!c) return;
+    const q = Math.max(1, Math.min(4320, Number(window.QB_SETTINGS?.picQual) || 720));
+    const dim = q >= 720 ? 720 : q;
+
+    const tmp = document.createElement("canvas");
+    tmp.width = dim; tmp.height = dim;
+    const tctx = tmp.getContext("2d");
+    tctx.imageSmoothingEnabled = q >= 720;
+    tctx.save();
+    tctx.beginPath();
+    shape === "circle" ? tctx.arc(dim / 2, dim / 2, dim / 2, 0, Math.PI * 2) : tctx.roundRect(0, 0, dim, dim, dim * 0.12);
+    tctx.clip();
+
+    if (img) {
+      const m = Math.min(img.width, img.height);
+      tctx.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, dim, dim);
+    } else {
+      // Crisp Canvas Geometric Animal Emblem (Zero OS Emojis!)
+      let hash = 0;
+      const seed = String(emoji || "Cat");
+      for (let i = 0; i < seed.length; i++) hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+      const bgPal = ["#fee2e2", "#dbeafe", "#dcfce7", "#fef3c7", "#f3e8ff", "#fce7f3", "#e0f2fe"];
+      const fgPal = ["#dc2626", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#db2777", "#0284c7"];
+      tctx.fillStyle = bgPal[hash % bgPal.length];
+      tctx.fillRect(0, 0, dim, dim);
+
+      tctx.fillStyle = fgPal[hash % fgPal.length];
+      const u = dim / 16;
+      // Ears
+      tctx.beginPath(); tctx.moveTo(3.5 * u, 6.5 * u); tctx.lineTo(4.5 * u, 2.5 * u); tctx.lineTo(6.8 * u, 5.2 * u); tctx.closePath(); tctx.fill();
+      tctx.beginPath(); tctx.moveTo(12.5 * u, 6.5 * u); tctx.lineTo(11.5 * u, 2.5 * u); tctx.lineTo(9.2 * u, 5.2 * u); tctx.closePath(); tctx.fill();
+      // Head
+      tctx.beginPath(); tctx.arc(8 * u, 9 * u, 4.6 * u, 0, Math.PI * 2); tctx.fill();
+      // Eyes
+      tctx.fillStyle = "#fff";
+      tctx.beginPath(); tctx.arc(6.4 * u, 8.4 * u, 0.75 * u, 0, Math.PI * 2); tctx.fill();
+      tctx.beginPath(); tctx.arc(9.6 * u, 8.4 * u, 0.75 * u, 0, Math.PI * 2); tctx.fill();
+    }
+    tctx.restore();
+
+    c.width = 720; c.height = 720;
+    const ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 720, 720);
+    ctx.imageSmoothingEnabled = q >= 720;
+    ctx.drawImage(tmp, 0, 0, 720, 720);
+  };
+
+  // Replace tacky text arrows on Back button, Font Picker, Chat Drawers & Settings Summaries with Canvas Chevrons
+  const backBtn = $("back-btn");
+  if (backBtn) {
+    backBtn.innerHTML = `<canvas class="cv-icon" width="14" height="14"></canvas><span>Back</span>`;
+    drawVectorIcon(backBtn.querySelector("canvas"), "arrow_left", "#111", 14);
+  }
+
+  document.querySelectorAll("#settings-section summary").forEach(sum => {
+    if (sum.querySelector(".cv-chev")) return;
+    const cv = document.createElement("canvas");
+    cv.className = "cv-icon cv-chev";
+    drawVectorIcon(cv, "chev_right", "#111", 14);
+    sum.appendChild(cv);
+  });
+
+  // Replace Owner Login emoji crown with Canvas crown
+  const origAuthHandler = () => {
+    const lb = $("owner-verify-btn");
+    if (!lb) return;
+    if (verifiedByGoogle) {
+      lb.innerHTML = `<canvas class="cv-icon" width="16" height="12" style="margin-right:4px"></canvas><span>Owner</span>`;
+      drawMiniOwnerCrown(lb.querySelector("canvas"));
+    } else {
+      lb.textContent = "Owner Login";
+    }
+  };
+  setInterval(origAuthHandler, 500);
+
+  // Auto-Close Nested Dropdowns When Parent Dropdown Closes
+  document.querySelectorAll("#settings-section > details.settings-category").forEach(mainDet => {
+    mainDet.addEventListener("toggle", () => {
+      if (!mainDet.open) {
+        mainDet.querySelectorAll("details.sub-category").forEach(sub => sub.open = false);
       }
     });
   });
 
-  // 3. Create "Slamo" Card on huxagon's Profile (Right Column Below Info Card)
-  const infoCard=$("info-panel-card");
-  const slamoCard=document.createElement("div");
-  slamoCard.id="profile-slamo-card";
-  slamoCard.className="slamo-panel-card hidden";
-  slamoCard.innerHTML=`
+  // 4. Add "News Ticker Customization" Category to Settings (For "Show on User Pages" mode)
+  const NT_DEF = { bg: "#ffffff", pat: "none", anim: false, ang: 45, spd: 35, brd: "#111111", txt: "#111111" };
+  window.getNewsTickerStyle = function() {
+    if (!playerProfile) return { ...NT_DEF };
+    playerProfile.newsTicker = { ...NT_DEF, ...(playerProfile.newsTicker || {}) };
+    return playerProfile.newsTicker;
+  };
+
+  const setSec = $("settings-section");
+  const pbgCat = Array.from(setSec?.querySelectorAll(":scope > details.settings-category") || []).find(d => d.querySelector("summary")?.textContent.trim() === "Page Background");
+  const ntCat = document.createElement("details");
+  ntCat.className = "settings-category";
+  ntCat.innerHTML = `
+    <summary>News Ticker Customization<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+    <div class="sub-category-wrap">
+      <details class="sub-category"><summary>Ticker Fill, Pattern &amp; Colors<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary><table class="settings-table"><tbody>
+        <tr><td class="settings-label-cell">Ticker Background<span class="settings-desc">Background fill color on your user page</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-nt-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-ntrst="bg">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Ticker Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-nt-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+        <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide ticker pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="nt-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="nt-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-nt-ang" type="range" min="0" max="360" value="45"><span id="lbl-nt-ang" class="slider-value-tag">45°</span></div></td></tr>
+        <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-nt-spd" type="range" min="5" max="150" value="35"><span id="lbl-nt-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        <tr><td class="settings-label-cell">Ticker Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-nt-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-ntrst="brd">Reset</button></div></td></tr>
+        <tr><td class="settings-label-cell">Sliding Text Color<span class="settings-desc">Ticker text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-nt-txt" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-ntrst="txt">Reset</button></div></td></tr>
+      </tbody></table></details>
+    </div>
+  `;
+  ntCat.querySelectorAll(".cv-chev").forEach(cv => drawVectorIcon(cv, "chev_right", "#111", 14));
+  ntCat.addEventListener("toggle", () => {
+    if (!ntCat.open) ntCat.querySelectorAll("details.sub-category").forEach(sub => sub.open = false);
+  });
+  if (pbgCat) pbgCat.insertAdjacentElement("beforebegin", ntCat);
+
+  if (Array.isArray(window.GPU_ANIM_TARGETS)) {
+    GPU_ANIM_TARGETS.push({ el: () => $("nt-pattern-layer"), cfg: () => getNewsTickerStyle(), hdr: false, tile: 14, x: 0, y: 0 });
+  }
+
+  [["in-nt-bg", "bg"], ["in-nt-brd", "brd"], ["in-nt-txt", "txt"]].forEach(([id, k]) => {
+    $(id).oninput = e => { if (!playerProfile || viewingUid) return; getNewsTickerStyle()[k] = e.target.value; updateVisuals(); };
+    $(id).onchange = () => saveAll(true);
+  });
+  $("in-nt-pat").onchange = e => { if (!playerProfile || viewingUid) return; getNewsTickerStyle().pat = e.target.value; updateVisuals(); saveAll(true); };
+  $("nt-anim-off").onclick = () => { if (!playerProfile || viewingUid) return; getNewsTickerStyle().anim = false; updateVisuals(); saveAll(true); };
+  $("nt-anim-on").onclick = () => { if (!playerProfile || viewingUid) return; getNewsTickerStyle().anim = true; updateVisuals(); saveAll(true); };
+  $("in-nt-ang").oninput = e => { if (!playerProfile || viewingUid) return; getNewsTickerStyle().ang = +e.target.value; updateVisuals(); saveAll(); };
+  $("in-nt-spd").oninput = e => { if (!playerProfile || viewingUid) return; getNewsTickerStyle().spd = +e.target.value; updateVisuals(); saveAll(); };
+  document.querySelectorAll("[data-ntrst]").forEach(b => b.onclick = () => {
+    if (!playerProfile || viewingUid) return;
+    const k = b.dataset.ntrst;
+    getNewsTickerStyle()[k] = NT_DEF[k];
+    updateVisuals(); saveAll(true);
+  });
+})();
+</script>
+<!-- === CLEAN REBUILD PART 3 OF 4: THE SLAMO, MENU BAR, LIGHT-SNAP QUALITY SLIDERS & CASE CHECKS === -->
+<script>
+(()=>{
+  // 1. Strict Case-Sensitive Owner & Username Checks ("huxagon" exact lowercase only)
+  window.isHuxName = function(u) {
+    return (u || "").trim() === "huxagon";
+  };
+
+  window.isUsernameTaken = function(candidate) {
+    const exact = (candidate || "").trim();
+    if (!exact) return false;
+    if (exact === "huxagon" && !verifiedByGoogle) return true;
+    let taken = false;
+    roomProfiles.forEach((prof, uid) => {
+      if (uid !== myUid && (prof.username || "").trim() === exact) taken = true;
+    });
+    return taken;
+  };
+
+  // Register Milestone 1..10 & Potato Achievements (Canvas Vector Emblems only)
+  const MS_COLS = ["#ef4444","#f97316","#eab308","#84cc16","#23a55a","#06b6d4","#3b82f6","#6366f1","#a855f7","#ffd426"];
+  for (let i = 1; i <= 10; i++) {
+    ACH_LIST.push({
+      id: `slamo_m_${i}`,
+      name: `Cleared Milestone ${i}`,
+      desc: `Global Slamo counter reached ${Math.pow(10, i - 1).toLocaleString()}`,
+      col: MS_COLS[i - 1],
+      sym: `M${i}`
+    });
+  }
+  ACH_LIST.push(
+    { id: "slower_potato", name: "Slower Than A Potato", desc: "Set all quality settings to the lowest possible", col: "#78350f", sym: "1P" },
+    { id: "faster_potato", name: "Faster Than A Potato", desc: "Set all quality settings to the highest possible", col: "#0ea5e9", sym: "8K" }
+  );
+
+  // 2. Portal Font Picker Menu to document.body & Replace Trigger Arrow with Canvas Chevron
+  const fTrigger = $("font-picker-trigger"), fMenu = $("font-picker-menu");
+  if (fTrigger && fMenu) {
+    document.body.appendChild(fMenu);
+    fMenu.classList.add("portaled-menu");
+
+    const posMenu = () => {
+      const r = fTrigger.getBoundingClientRect();
+      fMenu.style.width = Math.max(245, r.width) + "px";
+      fMenu.style.left = Math.max(8, r.right - Math.max(245, r.width)) + "px";
+      if (window.innerHeight - r.bottom < 270 && r.top > 270) {
+        fMenu.style.top = "auto";
+        fMenu.style.bottom = (window.innerHeight - r.top + 4) + "px";
+      } else {
+        fMenu.style.bottom = "auto";
+        fMenu.style.top = (r.bottom + 4) + "px";
+      }
+    };
+
+    fTrigger.onclick = e => {
+      e.stopPropagation();
+      const open = fMenu.classList.contains("hidden");
+      if (open) { posMenu(); fMenu.classList.remove("hidden"); }
+      else fMenu.classList.add("hidden");
+    };
+    document.addEventListener("click", e => {
+      if (!fMenu.contains(e.target) && e.target !== fTrigger) fMenu.classList.add("hidden");
+    });
+  }
+
+  // 3. Top Canvas-Icon Menu Bar & Sidebar Collapse Button
+  const topNav = document.querySelector(".top-nav");
+  const backBtn = $("back-btn");
+  if (topNav && backBtn) {
+    const leftWrap = document.createElement("div");
+    leftWrap.className = "top-left-controls";
+    topNav.insertBefore(leftWrap, backBtn);
+
+    const sideBtn = document.createElement("button");
+    sideBtn.type = "button"; sideBtn.id = "toggle-sidebar-btn"; sideBtn.className = "btn";
+    sideBtn.innerHTML = `<canvas class="cv-icon" width="14" height="14" style="margin-right:4px"></canvas><span>Profiles</span>`;
+    drawVectorIcon(sideBtn.querySelector("canvas"), "arrow_left", "#111", 14);
+
+    const menuWrap = document.createElement("div");
+    menuWrap.className = "menu-dropdown-wrap";
+    menuWrap.innerHTML = `
+      <button type="button" id="main-menu-trigger" class="btn btn-primary" style="display:inline-flex;align-items:center;gap:6px"><canvas id="menu-btn-ic" width="14" height="14"></canvas><span>Menu</span><canvas id="menu-btn-chv" width="14" height="14"></canvas></button>
+      <div id="main-menu-panel" class="menu-dropdown-panel hidden">
+        <button type="button" class="menu-item-btn" id="menu-qb-btn"><span class="menu-item-left"><canvas id="mi-gear" width="15" height="15"></canvas><span>Settings (Quality)</span></span></button>
+        <button type="button" class="menu-item-btn" id="menu-guide-btn"><span class="menu-item-left"><canvas id="mi-scroll" width="15" height="15"></canvas><span>Guidelines</span></span></button>
+        <button type="button" class="menu-item-btn" id="menu-ach-btn"><span class="menu-item-left"><canvas id="mi-trophy" width="15" height="15"></canvas><span>Achievements</span></span></button>
+        <button type="button" class="menu-item-btn" id="menu-tut-btn"><span class="menu-item-left"><canvas id="mi-comp" width="15" height="15"></canvas><span>Tutorial</span></span></button>
+      </div>
+    `;
+
+    leftWrap.appendChild(sideBtn);
+    leftWrap.appendChild(menuWrap);
+    leftWrap.appendChild(backBtn);
+
+    drawVectorIcon($("menu-btn-ic"), "menu", "#fff", 14);
+    drawVectorIcon($("menu-btn-chv"), "chev_down", "#fff", 14);
+    drawVectorIcon($("mi-gear"), "gear", "#111", 15);
+    drawVectorIcon($("mi-scroll"), "scroll", "#111", 15);
+    drawVectorIcon($("mi-trophy"), "trophy", "#111", 15);
+    drawVectorIcon($("mi-comp"), "compass", "#111", 15);
+
+    sideBtn.onclick = () => {
+      const sb = $("member-sidebar");
+      const hid = sb.classList.toggle("collapsed-away");
+      document.body.classList.toggle("sidebar-hidden", hid);
+      const sp = sideBtn.querySelector("span");
+      if (sp) sp.textContent = hid ? "Show Profiles" : "Profiles";
+    };
+
+    $("main-menu-trigger").onclick = e => {
+      e.stopPropagation();
+      $("main-menu-panel").classList.toggle("hidden");
+    };
+    document.addEventListener("click", e => {
+      if (!menuWrap.contains(e.target)) $("main-menu-panel").classList.add("hidden");
+    });
+  }
+
+  // 4. Quality & Display Settings ("qb") with Light-Snap Sliders (10ms & 100%)
+  const QB_KEY = "pc_qb_settings_v2";
+  const QB_DEF = { picQual: "720", tickMs: 10, newsMode: "user_pages", newsSpeed: 100, autoplay: "on", bgRender: "anim_on", pageBg: "on", slamoLoad: "on", profLimit: "100" };
+  let savedQb = {}; try { savedQb = JSON.parse(localStorage.getItem(QB_KEY) || "{}"); } catch (e) {}
+  window.QB_SETTINGS = { ...QB_DEF, ...savedQb };
+  window.CURRENT_VISIBLE_CAP = window.QB_SETTINGS.profLimit === "infinite" ? Infinity : Number(window.QB_SETTINGS.profLimit) || 100;
+
+  // Logarithmic slider mapping for Game Update Interval (0..1000 -> 1ms..10,000ms, where 250 = 10ms)
+  function sliderToTickMs(val) {
+    const v = Number(val);
+    if (v <= 250) return Math.max(1, Math.round(1 + (v / 250) * 9));
+    const t = (v - 250) / 750;
+    return Math.round(10 * Math.pow(1000, t));
+  }
+  function tickMsToSlider(ms) {
+    const m = Math.max(1, Math.min(10000, Number(ms) || 10));
+    if (m <= 10) return Math.round(((m - 1) / 9) * 250);
+    return Math.round(250 + (Math.log10(m / 10) / 3) * 750);
+  }
+  function formatTickLabel(ms) {
+    return ms >= 1000 ? `${(ms / 1000).toFixed(ms % 1000 === 0 ? 0 : 1)}s` : `${ms}ms`;
+  }
+
+  const tickSlider = $("qb-tick-slider");
+  if (tickSlider) {
+    tickSlider.oninput = () => {
+      let raw = Number(tickSlider.value);
+      // Very light snap to 10ms (slider value 250)
+      if (Math.abs(raw - 250) <= 14) { raw = 250; tickSlider.value = "250"; }
+      const ms = sliderToTickMs(raw);
+      $("lbl-qb-tick").textContent = formatTickLabel(ms);
+      window.QB_SETTINGS.tickMs = ms;
+      localStorage.setItem(QB_KEY, JSON.stringify(window.QB_SETTINGS));
+      checkPotatoAchievements();
+    };
+  }
+
+  const newsSpdSlider = $("qb-news-speed");
+  if (newsSpdSlider) {
+    newsSpdSlider.oninput = () => {
+      let spd = Number(newsSpdSlider.value);
+      // Very light snap to 100%
+      if (Math.abs(spd - 100) <= 4) { spd = 100; newsSpdSlider.value = "100"; }
+      $("lbl-qb-news-speed").textContent = `${spd}%`;
+      window.QB_SETTINGS.newsSpeed = spd;
+      localStorage.setItem(QB_KEY, JSON.stringify(window.QB_SETTINGS));
+    };
+  }
+
+  function checkPotatoAchievements() {
+    if (!myOwnProfile) return;
+    const q = window.QB_SETTINGS;
+    if (q.picQual === "1" && Number(q.tickMs) === 10000 && q.autoplay === "off" && q.bgRender === "bg_off" && q.pageBg === "off") {
+      unlockAchievement("slower_potato");
+    }
+    if (q.picQual === "4320" && Number(q.tickMs) === 1 && q.autoplay === "on" && q.bgRender === "anim_on" && q.pageBg === "on") {
+      unlockAchievement("faster_potato");
+    }
+  }
+
+  // Real Picture Quality Downscaler (Mutates Gallery, Chat Images & Wallpaper; PFPs handled in renderAvatar; Slamo stays 720p)
+  const lowResCache = new Map();
+  function downscaleImageSrc(src, targetH) {
+    if (!src || targetH >= 720) return Promise.resolve(src);
+    const key = `${targetH}|${src.slice(0, 70)}|${src.length}`;
+    if (lowResCache.has(key)) return Promise.resolve(lowResCache.get(key));
+    return new Promise(res => {
+      const im = new Image();
+      im.crossOrigin = "anonymous";
+      im.onload = () => {
+        const aspect = (im.width || 1) / (im.height || 1);
+        const h = Math.max(1, targetH), w = Math.max(1, Math.round(h * aspect));
+        const c = document.createElement("canvas"); c.width = w; c.height = h;
+        const ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(im, 0, 0, w, h);
+        const out = c.toDataURL("image/png");
+        lowResCache.set(key, out);
+        res(out);
+      };
+      im.onerror = () => res(src);
+      im.src = src;
+    });
+  }
+
+  window.applyDisplayAndQuality = async function() {
+    const q = window.QB_SETTINGS;
+    const isViewing = !$("profile-view")?.classList.contains("hidden");
+
+    // News Ticker Mode ("user_pages", "global", "hide")
+    const gTick = $("global-news-ticker"), uTick = $("user-news-ticker");
+    if (q.newsMode === "global") {
+      gTick?.classList.remove("hidden");
+      document.body.classList.add("has-global-ticker");
+      uTick?.classList.add("hidden");
+    } else if (q.newsMode === "user_pages") {
+      gTick?.classList.add("hidden");
+      document.body.classList.remove("has-global-ticker");
+      uTick?.classList.toggle("hidden", !isViewing);
+    } else {
+      gTick?.classList.add("hidden");
+      document.body.classList.remove("has-global-ticker");
+      uTick?.classList.add("hidden");
+    }
+
+    // Apply User-Page News Ticker Styling (Uses selected profile font & settings)
+    if (uTick && playerProfile && q.newsMode === "user_pages") {
+      const ns = getNewsTickerStyle();
+      uTick.style.backgroundColor = ns.bg;
+      uTick.style.borderColor = ns.brd;
+      uTick.style.boxShadow = `3px 3px 0 ${ns.brd}`;
+      $("user-news-track").style.color = ns.txt;
+      paintPattern($("nt-pattern-layer"), ns.pat, 14);
+
+      $("in-nt-bg").value = ns.bg; $("in-nt-brd").value = ns.brd; $("in-nt-txt").value = ns.txt;
+      $("in-nt-pat").value = ns.pat;
+      $("nt-anim-off").classList.toggle("active", !ns.anim);
+      $("nt-anim-on").classList.toggle("active", Boolean(ns.anim));
+      $("in-nt-ang").value = ns.ang; $("lbl-nt-ang").textContent = `${ns.ang}°`;
+      $("in-nt-spd").value = ns.spd; $("lbl-nt-spd").textContent = `${ns.spd} px/s`;
+    }
+
+    // Page BG Rendering
+    const fl = $("fandom-bg-layer");
+    if (fl) fl.style.display = q.pageBg === "off" ? "none" : "block";
+
+    // BG Rendering Mode
+    document.querySelectorAll(".gpu-pattern-layer,.card-hdr-pat").forEach(el => {
+      el.style.display = q.bgRender === "bg_off" ? "none" : "block";
+    });
+
+    // Picture Quality on Gallery, Chat Images & Wallpaper (Slamo stays 720p)
+    const qNum = Number(q.picQual) || 720;
+    const pix = qNum < 720;
+    for (const img of document.querySelectorAll(".gallery-thumb-item img, .chat-sent-img")) {
+      if (!img.dataset.origSrc) img.dataset.origSrc = img.src;
+      img.style.imageRendering = pix ? "pixelated" : "auto";
+      img.src = await downscaleImageSrc(img.dataset.origSrc, qNum);
+    }
+    if (fl && playerProfile?.pbg?.img && q.pageBg !== "off") {
+      fl.style.imageRendering = pix ? "pixelated" : "auto";
+      const sw = await downscaleImageSrc(playerProfile.pbg.img, qNum);
+      fl.style.backgroundImage = `url("${sw}")`;
+    }
+
+    syncAvatars();
+    if (typeof syncSlamoCard === "function") syncSlamoCard();
+    checkPotatoAchievements();
+  };
+
+  $("menu-qb-btn")?.addEventListener("click", () => {
+    $("main-menu-panel").classList.add("hidden");
+    const q = window.QB_SETTINGS;
+    $("qb-pic-qual").value = q.picQual;
+    $("qb-tick-slider").value = String(tickMsToSlider(q.tickMs));
+    $("lbl-qb-tick").textContent = formatTickLabel(q.tickMs);
+    $("qb-news-mode").value = q.newsMode;
+    $("qb-news-speed").value = String(q.newsSpeed);
+    $("lbl-qb-news-speed").textContent = `${q.newsSpeed}%`;
+    $("qb-autoplay").value = q.autoplay;
+    $("qb-bg-render").value = q.bgRender;
+    $("qb-page-bg").value = q.pageBg;
+    $("qb-slamo-load").value = q.slamoLoad;
+    $("qb-prof-limit").value = q.profLimit;
+    $("qb-modal").classList.remove("hidden");
+  });
+
+  ["qb-pic-qual", "qb-news-mode", "qb-autoplay", "qb-bg-render", "qb-page-bg", "qb-slamo-load", "qb-prof-limit"].forEach(id => {
+    $(id)?.addEventListener("change", () => {
+      window.QB_SETTINGS.picQual = $("qb-pic-qual").value;
+      window.QB_SETTINGS.newsMode = $("qb-news-mode").value;
+      window.QB_SETTINGS.autoplay = $("qb-autoplay").value;
+      window.QB_SETTINGS.bgRender = $("qb-bg-render").value;
+      window.QB_SETTINGS.pageBg = $("qb-page-bg").value;
+      window.QB_SETTINGS.slamoLoad = $("qb-slamo-load").value;
+      window.QB_SETTINGS.profLimit = $("qb-prof-limit").value;
+      localStorage.setItem(QB_KEY, JSON.stringify(window.QB_SETTINGS));
+      window.CURRENT_VISIBLE_CAP = window.QB_SETTINGS.profLimit === "infinite" ? Infinity : Number(window.QB_SETTINGS.profLimit) || 100;
+      renderSidebar();
+      applyDisplayAndQuality();
+    });
+  });
+  $("close-qb-btn").onclick = () => $("qb-modal").classList.add("hidden");
+
+  // 5. Build "Slamo" Card on huxagon's Profile (Starts at 0 -> 1 on first click, slamo.webp at 720p)
+  const infoCard = $("info-panel-card");
+  const slamoCard = document.createElement("div");
+  slamoCard.id = "profile-slamo-card";
+  slamoCard.className = "slamo-panel-card hidden";
+  slamoCard.innerHTML = `
     <div class="gpu-pattern-layer" id="slamo-pattern-layer"></div>
     <div class="slamo-panel-header" id="slamo-panel-header">
       <div class="card-hdr-pat" id="shdr-pattern-layer"></div>
@@ -2197,8 +2727,7 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
     </div>
     <div class="slamo-panel-body">
       <div class="slamo-top-row">
-        <div class="slamo-figure-box" id="slamo-click-target" title="Click Slamo!">
-          <span class="slamo-cycling-label" id="slamo-cycling-name">Slamo</span>
+        <div class="slamo-figure-box" id="slamo-click-target">
           <img src="slamo.webp" alt="Slamo" class="slamo-img" id="slamo-img-el">
         </div>
         <div class="slamo-counter-box">
@@ -2217,91 +2746,92 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
       </div>
     </div>
   `;
-  if(infoCard)infoCard.insertAdjacentElement("afterend",slamoCard);
+  if (infoCard) infoCard.insertAdjacentElement("afterend", slamoCard);
 
-  // Cycle "Slamo" label through every built-in font every 0.05 seconds (50ms)
-  const DEFAULT_ONLY_FONTS=FONTS.slice(0,28);
-  let slamoFontIdx=0;
-  setInterval(()=>{
-    const lbl=$("slamo-cycling-name");
-    if(!lbl||slamoCard.classList.contains("hidden")||document.hidden)return;
-    slamoFontIdx=(slamoFontIdx+1)%DEFAULT_ONLY_FONTS.length;
-    lbl.style.setProperty("font-family",DEFAULT_ONLY_FONTS[slamoFontIdx][2],"important");
-  },50);
+  const SLAM_LS_KEY = "pc_slamo_count_v2";
+  window.LATEST_SLAMO_COUNT = Number(localStorage.getItem(SLAM_LS_KEY) || 0) || 0;
+  let slamoExplicitReset = false;
 
-  // Global Slamo Counter & Milestone Math
-  let globalSlamoCount=0,bounceTimer=null;
+  window.renderSlamoNumbers = function(val) {
+    const count = Math.max(0, Number(val) || 0);
+    $("slamo-counter-val").textContent = count.toLocaleString();
+    let lvl = 1, prev = 0, next = 1;
+    while (count >= next) { lvl++; prev = next; next *= 10; }
+    const pct = Math.min(100, Math.max(0, ((count - prev) / (next - prev)) * 100));
+    $("slamo-ms-label").textContent = `Milestone ${lvl} (Target: ${next.toLocaleString()})`;
+    $("slamo-ms-pct").textContent = `${pct.toFixed(2)}%`;
+    $("slamo-bar-fill").style.width = `${pct.toFixed(2)}%`;
 
-  function computeSlamoMilestone(count){
-    let level=1,prevReq=0,nextReq=1;
-    while(count>=nextReq){
-      level++;
-      prevReq=nextReq;
-      nextReq*=10;
-    }
-    const span=nextReq-prevReq;
-    const pct=Math.min(100,Math.max(0,((count-prevReq)/span)*100));
-    return{level,nextReq,pct};
-  }
-
-  function renderSlamoState(){
-    $("slamo-counter-val").textContent=globalSlamoCount.toLocaleString();
-    const ms=computeSlamoMilestone(globalSlamoCount);
-    $("slamo-ms-label").textContent=`Milestone ${ms.level} (Target: ${ms.nextReq.toLocaleString()})`;
-    $("slamo-ms-pct").textContent=`${ms.pct.toFixed(2)}%`;
-    $("slamo-bar-fill").style.width=`${ms.pct.toFixed(2)}%`;
-
-    // Award Cleared Milestone badges (1..10) to everyone whenever cleared
-    if(myOwnProfile){
-      for(let m=1;m<=10;m++){
-        const req=Math.pow(10,m-1);
-        if(globalSlamoCount>=req)unlockAchievement(`slamo_m_${m}`);
+    if (myOwnProfile) {
+      for (let m = 1; m <= 10; m++) {
+        if (count >= Math.pow(10, m - 1)) unlockAchievement(`slamo_m_${m}`);
       }
     }
-  }
+  };
 
-  $("slamo-click-target")?.addEventListener("click",()=>{
-    const img=$("slamo-img-el");
-    if(img){
-      img.classList.add("bouncing");
-      clearTimeout(bounceTimer);
-      bounceTimer=setTimeout(()=>img.classList.remove("bouncing"),250);
+  // Single clean click listener on Slamo (0 -> 1 on first click, 5 random 0.125s shrink-squish variants)
+  let sqTimer = null, lastSq = -1;
+  $("slamo-click-target")?.addEventListener("click", () => {
+    const img = $("slamo-img-el");
+    if (img) {
+      img.classList.remove("squish-0", "squish-1", "squish-2", "squish-3", "squish-4");
+      let v = Math.floor(Math.random() * 5);
+      if (v === lastSq) v = (v + 1) % 5;
+      lastSq = v;
+      void img.offsetWidth;
+      img.classList.add(`squish-${v}`);
+      clearTimeout(sqTimer);
+      sqTimer = setTimeout(() => img.classList.remove("squish-0", "squish-1", "squish-2", "squish-3", "squish-4"), 125);
     }
-    globalSlamoCount++;
-    renderSlamoState();
-    if(db){
-      db.ref("globalSlamo/count").transaction(cur=>(Number(cur)||0)+1);
+
+    window.LATEST_SLAMO_COUNT++;
+    localStorage.setItem(SLAM_LS_KEY, String(window.LATEST_SLAMO_COUNT));
+
+    if (db) {
+      db.ref("globalSlamo/count").transaction(srv => (Number(srv) || 0) + 1);
     }
   });
 
-  const waitSlamoDb=setInterval(()=>{
-    if(!db)return;
+  const waitSlamoDb = setInterval(() => {
+    if (!db) return;
     clearInterval(waitSlamoDb);
-    db.ref("globalSlamo/count").on("value",snap=>{
-      globalSlamoCount=Number(snap.val())||0;
-      renderSlamoState();
+    const ref = db.ref("globalSlamo/count");
+    ref.on("value", snap => {
+      const sv = snap.val();
+      if (sv === null || sv === undefined) {
+        if (window.LATEST_SLAMO_COUNT > 0) ref.set(window.LATEST_SLAMO_COUNT);
+      } else {
+        const num = Number(sv) || 0;
+        if (num === 0 && window.LATEST_SLAMO_COUNT > 0 && !slamoExplicitReset) {
+          ref.set(window.LATEST_SLAMO_COUNT);
+        } else {
+          window.LATEST_SLAMO_COUNT = num;
+          localStorage.setItem(SLAM_LS_KEY, String(num));
+        }
+      }
+      slamoExplicitReset = false;
     });
-  },300);
+  }, 250);
 
-  // 4. Add "Slamo Card Customization" Category to Settings (Colors, Patterns, Animations, Border — NO Title/Name/Counter edits)
-  const SLAMO_DEF={hbg:"#fafafa",hcol:"#111111",hpat:"none",hanim:false,hang:45,hspd:35,bg:"#ffffff",pat:"none",anim:false,ang:45,spd:35,brd:"#111111",txt:"#111111",barCol:"#23a55a"};
-  const getSlamoStyle=()=>{if(!playerProfile)return{...SLAMO_DEF};playerProfile.slamo={...SLAMO_DEF,...(playerProfile.slamo||{})};return playerProfile.slamo};
+  // Slamo Card Customization in Settings (with Owner-only Reset Counter button)
+  const SLAMO_DEF = { hbg: "#fafafa", hcol: "#111111", hpat: "none", hanim: false, hang: 45, hspd: 35, bg: "#ffffff", pat: "none", anim: false, ang: 45, spd: 35, brd: "#111111", txt: "#111111", barCol: "#23a55a" };
+  const getSlamoStyle = () => { if (!playerProfile) return { ...SLAMO_DEF }; playerProfile.slamo = { ...SLAMO_DEF, ...(playerProfile.slamo || {}) }; return playerProfile.slamo; };
 
-  const setSec=$("settings-section");
-  const linksCat=Array.from(setSec?.querySelectorAll(":scope > details.settings-category")||[]).find(d=>d.querySelector("summary")?.textContent.trim()==="Links Card Customization");
-  const slamoCat=document.createElement("details");
-  slamoCat.className="settings-category";
-  slamoCat.innerHTML=`
-    <summary>Slamo Card Customization</summary>
+  const setSec = $("settings-section");
+  const linksCat = Array.from(setSec?.querySelectorAll(":scope > details.settings-category") || []).find(d => d.querySelector("summary")?.textContent.trim() === "Links Card Customization");
+  const slamoCat = document.createElement("details");
+  slamoCat.className = "settings-category";
+  slamoCat.innerHTML = `
+    <summary>Slamo Card Customization<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
     <div class="sub-category-wrap">
-      <details class="sub-category"><summary>Header &amp; Milestone Bar Colors</summary><table class="settings-table"><tbody>
+      <details class="sub-category"><summary>Header &amp; Milestone Bar Colors<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary><table class="settings-table"><tbody>
         <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sl-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-slrst="hbg">Reset</button></div></td></tr>
         <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sl-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-slrst="hcol">Reset</button></div></td></tr>
         <tr><td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay texture on header</span></td><td class="settings-action-cell"><select id="in-sl-hpat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
         <tr><td class="settings-label-cell">Animate Header Pattern<span class="settings-desc">Slide header pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="sl-hanim-off" class="toggle-pill-btn active">Off</button><button type="button" id="sl-hanim-on" class="toggle-pill-btn">On</button></div></td></tr>
         <tr><td class="settings-label-cell">Milestone Fill Color<span class="settings-desc">Progress bar color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sl-bar" class="color-swatch-input" type="color" value="#23a55a"><button type="button" class="btn mini-reset-btn" data-slrst="barCol">Reset</button></div></td></tr>
       </tbody></table></details>
-      <details class="sub-category"><summary>Card Fill, Pattern &amp; Border</summary><table class="settings-table"><tbody>
+      <details class="sub-category"><summary>Card Fill, Pattern &amp; Reset<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary><table class="settings-table"><tbody>
         <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Slamo card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sl-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-slrst="bg">Reset</button></div></td></tr>
         <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-sl-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
         <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide Slamo card pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="sl-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="sl-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
@@ -2309,79 +2839,104 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
         <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sl-spd" type="range" min="5" max="150" value="35"><span id="lbl-sl-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
         <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sl-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-slrst="brd">Reset</button></div></td></tr>
         <tr><td class="settings-label-cell">Text Color<span class="settings-desc">Counter &amp; milestone text color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sl-txt" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-slrst="txt">Reset</button></div></td></tr>
+        <tr id="slamo-reset-row"><td class="settings-label-cell">Reset Slamo Counter<span class="settings-desc">Resets global counter to 0 &amp; clears Milestone badges</span></td><td class="settings-action-cell"><button type="button" id="reset-slamo-counter-btn" class="btn btn-danger-outline">Reset Counter</button></td></tr>
       </tbody></table></details>
     </div>
   `;
-  if(linksCat)linksCat.insertAdjacentElement("afterend",slamoCat);
+  slamoCat.querySelectorAll(".cv-chev").forEach(cv => drawVectorIcon(cv, "chev_right", "#111", 14));
+  slamoCat.addEventListener("toggle", () => { if (!slamoCat.open) slamoCat.querySelectorAll("details.sub-category").forEach(s => s.open = false); });
+  if (linksCat) linksCat.insertAdjacentElement("afterend", slamoCat);
 
-  // Register Slamo Card & Header layers into GPU_ANIM_TARGETS
-  if(Array.isArray(window.GPU_ANIM_TARGETS)){
+  if (Array.isArray(window.GPU_ANIM_TARGETS)) {
     GPU_ANIM_TARGETS.push(
-      {el:()=>$("slamo-pattern-layer"),cfg:()=>getSlamoStyle(),hdr:false,tile:16,x:0,y:0},
-      {el:()=>$("shdr-pattern-layer"),cfg:()=>getSlamoStyle(),hdr:true,tile:12,x:0,y:0}
+      { el: () => $("slamo-pattern-layer"), cfg: () => getSlamoStyle(), hdr: false, tile: 16, x: 0, y: 0 },
+      { el: () => $("shdr-pattern-layer"), cfg: () => getSlamoStyle(), hdr: true, tile: 12, x: 0, y: 0 }
     );
   }
 
-  window.syncSlamoCard=function(){
-    if(!playerProfile)return;
-    const isHux=isHuxName(playerProfile.username);
-    const slamoEnabled=(window.QB_SETTINGS?.slamoLoad||"on")==="on";
-    slamoCard.classList.toggle("hidden",!isHux||!slamoEnabled);
-    slamoCat.classList.toggle("hidden",!isHux);
+  window.syncSlamoCard = function() {
+    if (!playerProfile) return;
+    const isHux = isHuxName(playerProfile.username);
+    const enabled = (window.QB_SETTINGS?.slamoLoad || "on") === "on";
+    slamoCard.classList.toggle("hidden", !isHux || !enabled);
+    slamoCat.classList.toggle("hidden", !isHux);
+    $("slamo-reset-row")?.classList.toggle("hidden", !verifiedByGoogle);
 
-    const s=getSlamoStyle();
-    slamoCard.style.backgroundColor=s.bg;slamoCard.style.borderColor=s.brd;slamoCard.style.boxShadow=`4px 4px 0 ${s.brd}`;
-    $("slamo-panel-header").style.backgroundColor=s.hbg;$("slamo-panel-header").style.borderBottomColor=s.brd;
-    $("slamo-hdr-title").style.color=s.hcol;
-    $("slamo-cnt-lbl").style.color=s.txt;$("slamo-counter-val").style.color=s.txt;$("slamo-ms-top").style.color=s.txt;
-    $("slamo-bar-track").style.borderColor=s.brd;$("slamo-bar-fill").style.backgroundColor=s.barCol;
+    const s = getSlamoStyle();
+    slamoCard.style.backgroundColor = s.bg; slamoCard.style.borderColor = s.brd; slamoCard.style.boxShadow = `4px 4px 0 ${s.brd}`;
+    $("slamo-panel-header").style.backgroundColor = s.hbg; $("slamo-panel-header").style.borderBottomColor = s.brd;
+    $("slamo-hdr-title").style.color = s.hcol;
+    $("slamo-cnt-lbl").style.color = s.txt; $("slamo-counter-val").style.color = s.txt; $("slamo-ms-top").style.color = s.txt;
+    $("slamo-bar-track").style.borderColor = s.brd; $("slamo-bar-fill").style.backgroundColor = s.barCol;
+    paintPattern($("slamo-pattern-layer"), s.pat, 16);
+    paintPattern($("shdr-pattern-layer"), s.hpat, 12);
 
-    paintPattern($("slamo-pattern-layer"),s.pat,16);
-    paintPattern($("shdr-pattern-layer"),s.hpat,12);
-
-    $("in-sl-hbg").value=s.hbg;$("in-sl-hcol").value=s.hcol;$("in-sl-hpat").value=s.hpat;
-    $("sl-hanim-off").classList.toggle("active",!s.hanim);$("sl-hanim-on").classList.toggle("active",Boolean(s.hanim));
-    $("in-sl-bar").value=s.barCol;$("in-sl-bg").value=s.bg;$("in-sl-pat").value=s.pat;
-    $("sl-anim-off").classList.toggle("active",!s.anim);$("sl-anim-on").classList.toggle("active",Boolean(s.anim));
-    $("in-sl-ang").value=s.ang;$("lbl-sl-ang").textContent=`${s.ang}°`;
-    $("in-sl-spd").value=s.spd;$("lbl-sl-spd").textContent=`${s.spd} px/s`;
-    $("in-sl-brd").value=s.brd;$("in-sl-txt").value=s.txt;
+    $("in-sl-hbg").value = s.hbg; $("in-sl-hcol").value = s.hcol; $("in-sl-hpat").value = s.hpat;
+    $("sl-hanim-off").classList.toggle("active", !s.hanim); $("sl-hanim-on").classList.toggle("active", Boolean(s.hanim));
+    $("in-sl-bar").value = s.barCol; $("in-sl-bg").value = s.bg; $("in-sl-pat").value = s.pat;
+    $("sl-anim-off").classList.toggle("active", !s.anim); $("sl-anim-on").classList.toggle("active", Boolean(s.anim));
+    $("in-sl-ang").value = s.ang; $("lbl-sl-ang").textContent = `${s.ang}°`;
+    $("in-sl-spd").value = s.spd; $("lbl-sl-spd").textContent = `${s.spd} px/s`;
+    $("in-sl-brd").value = s.brd; $("in-sl-txt").value = s.txt;
   };
 
-  [["in-sl-hbg","hbg"],["in-sl-hcol","hcol"],["in-sl-bar","barCol"],["in-sl-bg","bg"],["in-sl-brd","brd"],["in-sl-txt","txt"]].forEach(([id,k])=>{
-    $(id).oninput=e=>{if(!playerProfile||viewingUid)return;getSlamoStyle()[k]=e.target.value;syncSlamoCard()};
-    $(id).onchange=()=>saveAll(true);
+  [["in-sl-hbg","hbg"],["in-sl-hcol","hcol"],["in-sl-bar","barCol"],["in-sl-bg","bg"],["in-sl-brd","brd"],["in-sl-txt","txt"]].forEach(([id,k]) => {
+    $(id).oninput = e => { if (!playerProfile || viewingUid) return; getSlamoStyle()[k] = e.target.value; syncSlamoCard(); };
+    $(id).onchange = () => saveAll(true);
   });
-  $("in-sl-hpat").onchange=e=>{if(!playerProfile||viewingUid)return;getSlamoStyle().hpat=e.target.value;syncSlamoCard();saveAll(true)};
-  $("sl-hanim-off").onclick=()=>{if(!playerProfile||viewingUid)return;getSlamoStyle().hanim=false;syncSlamoCard();saveAll(true)};
-  $("sl-hanim-on").onclick=()=>{if(!playerProfile||viewingUid)return;getSlamoStyle().hanim=true;syncSlamoCard();saveAll(true)};
-  $("in-sl-pat").onchange=e=>{if(!playerProfile||viewingUid)return;getSlamoStyle().pat=e.target.value;syncSlamoCard();saveAll(true)};
-  $("sl-anim-off").onclick=()=>{if(!playerProfile||viewingUid)return;getSlamoStyle().anim=false;syncSlamoCard();saveAll(true)};
-  $("sl-anim-on").onclick=()=>{if(!playerProfile||viewingUid)return;getSlamoStyle().anim=true;syncSlamoCard();saveAll(true)};
-  $("in-sl-ang").oninput=e=>{if(!playerProfile||viewingUid)return;getSlamoStyle().ang=+e.target.value;syncSlamoCard();saveAll()};
-  $("in-sl-spd").oninput=e=>{if(!playerProfile||viewingUid)return;getSlamoStyle().spd=+e.target.value;syncSlamoCard();saveAll()};
-  document.querySelectorAll("[data-slrst]").forEach(b=>b.onclick=()=>{if(!playerProfile||viewingUid)return;const k=b.dataset.slrst;getSlamoStyle()[k]=SLAMO_DEF[k];syncSlamoCard();saveAll(true)});
+  $("in-sl-hpat").onchange = e => { if (!playerProfile || viewingUid) return; getSlamoStyle().hpat = e.target.value; syncSlamoCard(); saveAll(true); };
+  $("sl-hanim-off").onclick = () => { if (!playerProfile || viewingUid) return; getSlamoStyle().hanim = false; syncSlamoCard(); saveAll(true); };
+  $("sl-hanim-on").onclick = () => { if (!playerProfile || viewingUid) return; getSlamoStyle().hanim = true; syncSlamoCard(); saveAll(true); };
+  $("in-sl-pat").onchange = e => { if (!playerProfile || viewingUid) return; getSlamoStyle().pat = e.target.value; syncSlamoCard(); saveAll(true); };
+  $("sl-anim-off").onclick = () => { if (!playerProfile || viewingUid) return; getSlamoStyle().anim = false; syncSlamoCard(); saveAll(true); };
+  $("sl-anim-on").onclick = () => { if (!playerProfile || viewingUid) return; getSlamoStyle().anim = true; syncSlamoCard(); saveAll(true); };
+  $("in-sl-ang").oninput = e => { if (!playerProfile || viewingUid) return; getSlamoStyle().ang = +e.target.value; syncSlamoCard(); saveAll(); };
+  $("in-sl-spd").oninput = e => { if (!playerProfile || viewingUid) return; getSlamoStyle().spd = +e.target.value; syncSlamoCard(); saveAll(); };
+  document.querySelectorAll("[data-slrst]").forEach(b => b.onclick = () => { if (!playerProfile || viewingUid) return; const k = b.dataset.slrst; getSlamoStyle()[k] = SLAMO_DEF[k]; syncSlamoCard(); saveAll(true); });
 
-  // 5. Let People Delete Polls from Their Poll History
-  const origRenderPoll=window.renderPollCard;
-  window.renderPollCard=function(){
+  let slRstStep = 0, slRstTimer = null;
+  $("reset-slamo-counter-btn").onclick = () => {
+    if (!verifiedByGoogle) return;
+    clearTimeout(slRstTimer);
+    const btn = $("reset-slamo-counter-btn");
+    if (slRstStep === 0) {
+      slRstStep = 1; btn.textContent = "Confirm Reset?"; btn.style.background = "#fff5f5";
+      slRstTimer = setTimeout(() => { slRstStep = 0; btn.textContent = "Reset Counter"; btn.style.background = ""; }, 4000);
+    } else {
+      slRstStep = 0; btn.textContent = "Reset Counter"; btn.style.background = "";
+      slamoExplicitReset = true;
+      window.LATEST_SLAMO_COUNT = 0;
+      localStorage.setItem(SLAM_LS_KEY, "0");
+      renderSlamoNumbers(0);
+      if (db) db.ref("globalSlamo/count").set(0);
+      if (myOwnProfile) {
+        myOwnProfile.unlockedBadges = (myOwnProfile.unlockedBadges || []).filter(id => !id.startsWith("slamo_m_"));
+        myOwnProfile.equippedBadges = (myOwnProfile.equippedBadges || []).filter(id => !id.startsWith("slamo_m_"));
+        if (myOwnProfile.achDates) { for (let i = 1; i <= 10; i++) delete myOwnProfile.achDates[`slamo_m_${i}`]; }
+        updateVisuals(); saveAll(true);
+      }
+    }
+  };
+
+  // Delete Past Polls in Poll History
+  const origRenderPoll = window.renderPollCard;
+  window.renderPollCard = function() {
     origRenderPoll();
-    $("view-past-polls-btn")?.addEventListener("click",()=>{
-      const isOther=Boolean(viewingUid),isHux=isHuxName(playerProfile?.username),canEdit=!isOther&&(!isHux||verifiedByGoogle);
-      if(!canEdit)return;
-      $("past-polls-list").querySelectorAll(".poll-past-item").forEach((card,idx)=>{
-        const hdr=card.firstElementChild;
-        if(!hdr||hdr.querySelector(".del-past-poll-btn"))return;
-        const delBtn=document.createElement("button");
-        delBtn.type="button";delBtn.className="btn mini-reset-btn del-past-poll-btn";
-        delBtn.style.cssText="float:right;color:#c53030;padding:2px 7px;font-size:.72rem";
-        delBtn.textContent="Delete";
-        delBtn.onclick=()=>{
-          playerProfile.pastPolls.splice(idx,1);
-          saveAll(true);
-          renderPollCard();
+    $("view-past-polls-btn")?.addEventListener("click", () => {
+      const isOther = Boolean(viewingUid), isHux = isHuxName(playerProfile?.username), canEdit = !isOther && (!isHux || verifiedByGoogle);
+      if (!canEdit) return;
+      $("past-polls-list").querySelectorAll(".poll-past-item").forEach((card, idx) => {
+        const hdr = card.firstElementChild;
+        if (!hdr || hdr.querySelector(".del-past-poll-btn")) return;
+        const delBtn = document.createElement("button");
+        delBtn.type = "button"; delBtn.className = "btn mini-reset-btn del-past-poll-btn";
+        delBtn.style.cssText = "float:right;color:#c53030;padding:2px 7px;font-size:.72rem";
+        delBtn.textContent = "Delete";
+        delBtn.onclick = () => {
+          playerProfile.pastPolls.splice(idx, 1);
+          saveAll(true); renderPollCard();
           $("view-past-polls-btn")?.click();
-          if(!playerProfile.pastPolls.length)$("past-polls-modal").classList.add("hidden");
+          if (!playerProfile.pastPolls.length) $("past-polls-modal").classList.add("hidden");
         };
         hdr.appendChild(delBtn);
       });
@@ -2389,1304 +2944,719 @@ body.sidebar-hidden #fandom-bg-layer{left:0!important}
   };
 })();
 </script>
-<!-- === UPDATE PART 3 OF 4: TOP MENU BAR, SIDEBAR COLLAPSE, QUALITY ENGINE & ACHIEVEMENTS VIEWER === -->
+<!-- === CLEAN REBUILD PART 4 OF 4: MASTER TICK ENGINE, CHAT MODERATION, ACHIEVEMENTS & TUTORIAL === -->
 <script>
 (()=>{
-  const QB_KEY="pc_qb_settings_v1";
-  const QB_DEF={picQual:"720",tickMs:10,autoplay:"on",bgRender:"anim_on",pageBg:"on",slamoLoad:"on",profLimit:"100"};
-  let savedQb={};try{savedQb=JSON.parse(localStorage.getItem(QB_KEY)||"{}")}catch(e){}
-  window.QB_SETTINGS={...QB_DEF,...savedQb};
-  let currentVisibleCap=window.QB_SETTINGS.profLimit==="infinite"?Infinity:Number(window.QB_SETTINGS.profLimit)||100;
+  // 1. Stop any leftover background 1s intervals so Game Update Interval controls EVERYTHING
+  const maxInt = window.setInterval(() => {}, 999999);
+  for (let i = 1; i <= maxInt; i++) window.clearInterval(i);
 
-  // 1. Add Sidebar Collapse Button & Top Menu Dropdown ("Menu ▾")
-  const topNav=document.querySelector(".top-nav");
-  const backBtn=$("back-btn");
-  if(topNav&&backBtn){
-    const leftWrap=document.createElement("div");
-    leftWrap.className="top-left-controls";
-    topNav.insertBefore(leftWrap,backBtn);
+  // Draw Canvas Warning Icon on Warning Modal
+  drawVectorIcon($("warn-hdr-icon"), "warn", "#c53030", 22);
 
-    const toggleSideBtn=document.createElement("button");
-    toggleSideBtn.type="button";toggleSideBtn.id="toggle-sidebar-btn";toggleSideBtn.className="btn";
-    toggleSideBtn.textContent="◀ Profiles";
-
-    const menuWrap=document.createElement("div");
-    menuWrap.className="menu-dropdown-wrap";
-    menuWrap.innerHTML=`
-      <button type="button" id="main-menu-trigger" class="btn btn-primary">Menu ▾</button>
-      <div id="main-menu-panel" class="menu-dropdown-panel hidden">
-        <button type="button" class="menu-item-btn" id="menu-qb-btn"><span>Settings (Quality)</span><span>⚙</span></button>
-        <button type="button" class="menu-item-btn" id="menu-guide-btn"><span>Guidelines</span><span>📜</span></button>
-        <button type="button" class="menu-item-btn" id="menu-bug-btn"><span>Report Bug</span><span>🐞</span></button>
-        <button type="button" class="menu-item-btn" id="menu-ach-btn"><span>Achievements</span><span>🏆</span></button>
-        <button type="button" class="menu-item-btn" id="menu-tut-btn"><span>Tutorial</span><span>🧭</span></button>
-      </div>
-    `;
-
-    leftWrap.appendChild(toggleSideBtn);
-    leftWrap.appendChild(menuWrap);
-    leftWrap.appendChild(backBtn);
-
-    toggleSideBtn.onclick=()=>{
-      const sb=$("member-sidebar");
-      const hidden=sb.classList.toggle("collapsed-away");
-      document.body.classList.toggle("sidebar-hidden",hidden);
-      toggleSideBtn.textContent=hidden?"▶ Profiles":"◀ Profiles";
+  // Replace tacky ▲ / ▼ arrows on Room Chat & Private DM headers with Canvas Chevrons
+  const setupDrawerChevron = (hdrId, arrowId, drawerId) => {
+    const ar = $(arrowId);
+    if (!ar) return;
+    ar.innerHTML = `<canvas class="cv-icon" width="14" height="14"></canvas>`;
+    const cv = ar.querySelector("canvas");
+    const syncDir = () => {
+      const collapsed = $(drawerId)?.classList.contains("collapsed");
+      drawVectorIcon(cv, collapsed ? "chev_up" : "chev_down", "#fff", 14);
     };
-
-    $("main-menu-trigger").onclick=e=>{
-      e.stopPropagation();
-      $("main-menu-panel").classList.toggle("hidden");
-    };
-    document.addEventListener("click",e=>{
-      if(!menuWrap.contains(e.target))$("main-menu-panel").classList.add("hidden");
-    });
-  }
-
-  // 2. Quality & Performance Settings ("qb" Screen) + Potato Achievements
-  function checkPotatoAchievements(){
-    if(!myOwnProfile)return;
-    const q=window.QB_SETTINGS;
-    if(q.picQual==="1"&&Number(q.tickMs)===10000&&q.autoplay==="off"&&q.bgRender==="bg_off"&&q.pageBg==="off"){
-      unlockAchievement("slower_potato");
-    }
-    if(q.picQual==="4320"&&Number(q.tickMs)===1&&q.autoplay==="on"&&q.bgRender==="anim_on"&&q.pageBg==="on"){
-      unlockAchievement("faster_potato");
-    }
-  }
-
-  // Register Slower & Faster Than A Potato into ACH_LIST
-  ACH_LIST.push(
-    {id:"slower_potato",name:"Slower Than A Potato",desc:"Set all quality settings to the lowest possible",col:"#78350f",sym:"🥔"},
-    {id:"faster_potato",name:"Faster Than A Potato",desc:"Set all quality settings to the highest possible",col:"#0ea5e9",sym:"⚡"}
-  );
-
-  // Apply Picture Quality Scaling to Avatars & Gallery (Slamo stays 720p!)
-  const origRenderAvatar=window.renderAvatar;
-  window.renderAvatar=function(c,img,emoji,shape){
-    if(!c)return;
-    const targetRes=Math.max(1,Math.min(4320,Number(window.QB_SETTINGS.picQual)||720));
-    if(targetRes>=720){
-      c.width=720;c.height=720;
-      origRenderAvatar(c,img,emoji,shape);
-    }else{
-      const tmp=document.createElement("canvas");
-      tmp.width=targetRes;tmp.height=targetRes;
-      origRenderAvatar(tmp,img,emoji,shape);
-      c.width=720;c.height=720;
-      const ctx=c.getContext("2d");
-      ctx.clearRect(0,0,720,720);
-      ctx.imageSmoothingEnabled=false;
-      ctx.drawImage(tmp,0,0,720,720);
-    }
+    syncDir();
+    $(hdrId)?.addEventListener("click", () => setTimeout(syncDir, 10));
   };
+  setupDrawerChevron("chat-drawer-toggle", "chat-toggle-arrow", "room-chat-drawer");
+  setupDrawerChevron("dm-drawer-toggle", "dm-toggle-arrow", "dm-chat-drawer");
 
-  function applyQualityRuntime(){
-    const q=window.QB_SETTINGS;
-    // Page BG Rendering toggle
-    const fl=$("fandom-bg-layer");
-    if(fl)fl.style.display=q.pageBg==="off"?"none":"block";
-
-    // BG Rendering mode (anim_on, anim_off, bg_off)
-    document.querySelectorAll(".gpu-pattern-layer,.card-hdr-pat").forEach(el=>{
-      el.style.display=q.bgRender==="bg_off"?"none":"block";
-    });
-
-    // Gallery picture quality pixelation
-    const qNum=Number(q.picQual)||720;
-    document.querySelectorAll(".gallery-thumb-item img").forEach(im=>{
-      im.style.imageRendering=qNum<=144?"pixelated":"auto";
-      im.style.filter=qNum===1?"blur(14px)":qNum<=144?"contrast(1.1)":"none";
-    });
-
-    syncAvatars();
-    if(typeof syncSlamoCard==="function")syncSlamoCard();
-    checkPotatoAchievements();
-  }
-
-  // Throttle GPU Animation Loop according to Game Update Interval (tickMs)
-  let customLastFrame=0;
-  const origAnimLoop=window.animLoop;
-  window.animLoop=function(ts){
-    const interval=Math.max(1,Number(window.QB_SETTINGS.tickMs)||10);
-    if(window.QB_SETTINGS.bgRender!=="anim_on"){
-      requestAnimationFrame(window.animLoop);
-      return;
-    }
-    if(ts-customLastFrame>=interval){
-      customLastFrame=ts;
-      origAnimLoop(ts);
-    }else{
-      requestAnimationFrame(window.animLoop);
-    }
-  };
-
-  // Respect Auto-Play Songs setting & Tutorial Active State
-  window.TUTORIAL_ACTIVE=false;
-  const origOpenProfile=window.openProfile;
-  window.openProfile=function(){
-    origOpenProfile();
-    const au=$("music-player-body")?.querySelector("audio");
-    if(au&&(window.QB_SETTINGS.autoplay==="off"||window.TUTORIAL_ACTIVE)){
-      au.pause();
-    }
-    applyQualityRuntime();
-  };
-
-  // Wire up Quality ("qb") Modal Controls
-  $("menu-qb-btn")?.addEventListener("click",()=>{
-    $("main-menu-panel").classList.add("hidden");
-    const q=window.QB_SETTINGS;
-    $("qb-pic-qual").value=q.picQual;
-    $("qb-tick-ms").value=String(q.tickMs);
-    $("qb-autoplay").value=q.autoplay;
-    $("qb-bg-render").value=q.bgRender;
-    $("qb-page-bg").value=q.pageBg;
-    $("qb-slamo-load").value=q.slamoLoad;
-    $("qb-prof-limit").value=q.profLimit;
-    $("qb-modal").classList.remove("hidden");
-  });
-
-  ["qb-pic-qual","qb-tick-ms","qb-autoplay","qb-bg-render","qb-page-bg","qb-slamo-load","qb-prof-limit"].forEach(id=>{
-    $(id)?.addEventListener("change",()=>{
-      window.QB_SETTINGS={
-        picQual:$("qb-pic-qual").value,
-        tickMs:Number($("qb-tick-ms").value),
-        autoplay:$("qb-autoplay").value,
-        bgRender:$("qb-bg-render").value,
-        pageBg:$("qb-page-bg").value,
-        slamoLoad:$("qb-slamo-load").value,
-        profLimit:$("qb-prof-limit").value
-      };
-      localStorage.setItem(QB_KEY,JSON.stringify(window.QB_SETTINGS));
-      currentVisibleCap=window.QB_SETTINGS.profLimit==="infinite"?Infinity:Number(window.QB_SETTINGS.profLimit)||100;
-      renderSidebar();
-      applyQualityRuntime();
-    });
-  });
-  $("close-qb-btn").onclick=()=>$("qb-modal").classList.add("hidden");
-
-  // 3. Loaded Profiles Cap + "Load More" Button in Sidebar
-  const origRenderSidebar=window.renderSidebar;
-  window.renderSidebar=function(){
+  // 2. Loaded Profiles Limit + "Load More" Button in Sidebar
+  const origRenderSidebar = window.renderSidebar;
+  window.renderSidebar = function() {
     origRenderSidebar();
-    const list=$("profile-list");
-    if(!list)return;
-    const rows=Array.from(list.querySelectorAll(".profile-row"));
+    const list = $("profile-list");
+    if (!list) return;
+    const rows = Array.from(list.querySelectorAll(".profile-row"));
     $("load-more-profiles-wrap")?.remove();
 
-    if(currentVisibleCap!==Infinity&&rows.length>currentVisibleCap){
-      rows.forEach((r,idx)=>{
-        if(idx>=currentVisibleCap)r.classList.add("hidden");
-      });
-      const step=Number(window.QB_SETTINGS.profLimit)||100;
-      const wrap=document.createElement("div");
-      wrap.id="load-more-profiles-wrap";
-      wrap.innerHTML=`<button type="button" id="load-more-profiles-btn" class="btn mini-reset-btn">Load More (${rows.length-currentVisibleCap} hidden)</button>`;
-      list.insertAdjacentElement("afterend",wrap);
-      $("load-more-profiles-btn").onclick=()=>{
-        currentVisibleCap+=step;
+    const cap = window.CURRENT_VISIBLE_CAP ?? Infinity;
+    if (cap !== Infinity && rows.length > cap) {
+      rows.forEach((r, idx) => { if (idx >= cap) r.classList.add("hidden"); });
+      const step = Number(window.QB_SETTINGS?.profLimit) || 100;
+      const wrap = document.createElement("div");
+      wrap.id = "load-more-profiles-wrap";
+      wrap.innerHTML = `<button type="button" id="load-more-profiles-btn" class="btn mini-reset-btn">Load More (${rows.length - cap} hidden)</button>`;
+      list.insertAdjacentElement("afterend", wrap);
+      $("load-more-profiles-btn").onclick = () => {
+        window.CURRENT_VISIBLE_CAP += step;
         window.renderSidebar();
       };
     }
   };
 
-  // 4. Guidelines, Bug Report & User Report Modals
-  $("menu-guide-btn")?.addEventListener("click",()=>{
+  // 3. Owner Global Chat Controls ("Delete All", Single Delete "✕", and "Warn") — No Report Buttons
+  const chatHdrLeft = $("chat-drawer-toggle")?.querySelector(".chat-hdr-left");
+  const delAllBtn = document.createElement("button");
+  delAllBtn.type = "button"; delAllBtn.id = "chat-delete-all-btn"; delAllBtn.className = "chat-del-all-btn hidden";
+  delAllBtn.textContent = "Delete All";
+  if (chatHdrLeft) chatHdrLeft.appendChild(delAllBtn);
+
+  let delAllStep = 0, delAllTimer = null;
+  delAllBtn.onclick = e => {
+    e.stopPropagation();
+    if (!verifiedByGoogle || !db) return;
+    clearTimeout(delAllTimer);
+    if (delAllStep === 0) {
+      delAllStep = 1; delAllBtn.textContent = "Confirm Delete All?";
+      delAllTimer = setTimeout(() => { delAllStep = 0; delAllBtn.textContent = "Delete All"; }, 4000);
+    } else {
+      delAllStep = 0; delAllBtn.textContent = "Delete All";
+      db.ref(`rooms/${roomName}/chat`).remove();
+    }
+  };
+
+  // Throttle Chat Rendering to Game Update Interval (tickMs) so even sent/received messages obey refresh rate!
+  let chatRenderPending = false;
+  const rawBaseRenderChat = window.renderChat;
+  function flushChatRender() {
+    rawBaseRenderChat();
+    delAllBtn.classList.toggle("hidden", !verifiedByGoogle);
+
+    const recent = chatMessages.slice(-100);
+    const lis = $("room-chat-messages")?.querySelectorAll(".chat-msg-line") || [];
+    lis.forEach((li, idx) => {
+      const m = recent[idx];
+      if (!m || !verifiedByGoogle || li.querySelector(".chat-act-group")) return;
+
+      const grp = document.createElement("span");
+      grp.className = "chat-act-group";
+
+      if (m.senderUid && m.senderUid !== myUid) {
+        const warnBtn = document.createElement("button");
+        warnBtn.type = "button"; warnBtn.className = "chat-mini-btn warn";
+        warnBtn.textContent = "Warn";
+        warnBtn.onclick = e => {
+          e.stopPropagation();
+          if (!db) return;
+          const reason = prompt(`Send warning to ${m.name}:`, "Please follow the Community Guidelines.");
+          if (reason && reason.trim()) {
+            db.ref(`rooms/${roomName}/warnings/${m.senderUid}`).set({ reason: reason.trim(), ts: Date.now() });
+          }
+        };
+        grp.appendChild(warnBtn);
+      }
+
+      if (m.fbKey) {
+        const delBtn = document.createElement("button");
+        delBtn.type = "button"; delBtn.className = "chat-mini-btn del";
+        delBtn.textContent = "✕";
+        delBtn.onclick = e => {
+          e.stopPropagation();
+          if (db) db.ref(`rooms/${roomName}/chat/${m.fbKey}`).remove();
+        };
+        grp.appendChild(delBtn);
+      }
+      li.appendChild(grp);
+    });
+  }
+
+  window.renderChat = function() {
+    chatRenderPending = true;
+  };
+
+  // 4. Escalating Warning & Ban System (1st: 10.0s wait -> chat; 2nd: 5-min ban; 3rd+: 24-hr ban)
+  const WARN_KEY = "pc_user_warnings_v2";
+  let warnState = { count: 0, banUntil: 0 };
+  try { warnState = { ...warnState, ...JSON.parse(localStorage.getItem(WARN_KEY) || "{}") }; } catch (e) {}
+  const saveWarn = () => localStorage.setItem(WARN_KEY, JSON.stringify(warnState));
+
+  let warnTimer = null;
+  window.triggerUserWarning = function(reasonText = "Please follow the Community Guidelines.") {
+    warnState.count = (warnState.count || 0) + 1;
+    const now = Date.now();
+    let banMsg = "";
+
+    if (warnState.count === 2) {
+      warnState.banUntil = Math.max(warnState.banUntil || 0, now + 5 * 60 * 1000);
+      banMsg = "2nd Warning: You have received a 5-minute chat ban.";
+    } else if (warnState.count >= 3) {
+      warnState.banUntil = Math.max(warnState.banUntil || 0, now + 24 * 60 * 60 * 1000);
+      banMsg = `Warning #${warnState.count}: You have received a 24-hour chat ban.`;
+    }
+    saveWarn();
+
+    $("warn-modal-title").querySelector("span").textContent = `Warning #${warnState.count}`;
+    $("warn-modal-reason").textContent = reasonText;
+    const banEl = $("warn-modal-ban-note");
+    if (banMsg) { banEl.textContent = banMsg; banEl.classList.remove("hidden"); }
+    else banEl.classList.add("hidden");
+
+    const okBtn = $("warn-okay-btn");
+    okBtn.disabled = true;
+    let tenths = 100;
+    okBtn.textContent = "10.0s";
+    $("warning-modal").classList.remove("hidden");
+
+    clearInterval(warnTimer);
+    warnTimer = setInterval(() => {
+      tenths--;
+      if (tenths <= 0) {
+        clearInterval(warnTimer);
+        okBtn.disabled = false;
+        okBtn.textContent = "Okay";
+      } else {
+        okBtn.textContent = `${(tenths / 10).toFixed(1)}s`;
+      }
+    }, 100);
+  };
+  $("warn-okay-btn").onclick = () => $("warning-modal").classList.add("hidden");
+
+  // Spam (>5 messages in 3s) + Guideline Check
+  const recentMsgs = [];
+  const BAD_RE = /\b(kys|kill yourself)\b/i;
+  const origSend = $("room-chat-send").onclick;
+  $("room-chat-send").onclick = () => {
+    if ((warnState.banUntil || 0) > Date.now()) return;
+    const txt = ($("room-chat-input")?.value || "").trim();
+    if (!txt) return;
+
+    const now = Date.now();
+    recentMsgs.push(now);
+    while (recentMsgs.length && now - recentMsgs[0] > 3000) recentMsgs.shift();
+    if (recentMsgs.length > 5) {
+      recentMsgs.length = 0;
+      $("room-chat-input").value = "";
+      triggerUserWarning("Spam Warning: You sent more than 5 messages in 3 seconds.");
+      return;
+    }
+    if (BAD_RE.test(txt)) {
+      $("room-chat-input").value = "";
+      triggerUserWarning("Guideline Violation: Please keep chat respectful.");
+      return;
+    }
+    origSend();
+  };
+  $("room-chat-input").onkeydown = e => { if (e.key === "Enter") $("room-chat-send").click(); };
+
+  const waitWarnDb = setInterval(() => {
+    if (!db || !myUid) return;
+    clearInterval(waitWarnDb);
+    db.ref(`rooms/${roomName}/warnings/${myUid}`).on("value", snap => {
+      const w = snap.val();
+      if (w && w.ts) {
+        db.ref(`rooms/${roomName}/warnings/${myUid}`).remove();
+        triggerUserWarning(w.reason || "An administrator issued you a warning.");
+      }
+    });
+  }, 400);
+
+  // 5. Guidelines & Achievements Viewer Modals (Canvas Lock Icon, Zero Emojis)
+  $("menu-guide-btn")?.addEventListener("click", () => {
     $("main-menu-panel").classList.add("hidden");
     $("guidelines-modal").classList.remove("hidden");
   });
-  $("close-guidelines-btn").onclick=()=>$("guidelines-modal").classList.add("hidden");
+  $("close-guidelines-btn").onclick = () => $("guidelines-modal").classList.add("hidden");
 
-  let activeReportMode="bug",reportedUserTarget="";
-  window.openReportModal=function(mode="bug",targetUsername=""){
-    activeReportMode=mode;
-    reportedUserTarget=targetUsername;
-    $("in-report-subj").value="";
-    $("in-report-desc").value="";
-    if(mode==="user"){
-      $("report-modal-title").textContent=`Reporting (${targetUsername})`;
-      $("report-subj-group").classList.add("hidden");
-      $("report-desc-label").textContent=`Why are you reporting ${targetUsername}?`;
-      $("in-report-desc").placeholder="Describe the rule violation...";
-    }else{
-      $("report-modal-title").textContent="Report a Bug";
-      $("report-subj-group").classList.remove("hidden");
-      $("report-desc-label").textContent="Description";
-      $("in-report-desc").placeholder="Explain what happened...";
-    }
-    $("report-modal").classList.remove("hidden");
-  };
-
-  $("menu-bug-btn")?.addEventListener("click",()=>{
-    $("main-menu-panel").classList.add("hidden");
-    openReportModal("bug");
-  });
-  $("cancel-report-btn").onclick=()=>$("report-modal").classList.add("hidden");
-
-  function showMiniConfirmToast(title,desc){
-    const box=document.createElement("div");
-    box.className="ach-toast";
-    box.innerHTML=`<div style="font-size:1.3rem">📨</div><div><div class="ach-toast-title">${esc(title)}</div><div class="ach-toast-name">${esc(desc)}</div></div>`;
-    $("ach-toast-container").appendChild(box);
-    setTimeout(()=>box.classList.add("fade-out"),2600);
-    setTimeout(()=>box.remove(),3100);
-  }
-
-  $("send-report-btn").onclick=()=>{
-    const desc=$("in-report-desc").value.trim();
-    if(activeReportMode==="user"){
-      if(!desc){alert("Please write why the report is being sent.");return}
-      if(db){
-        db.ref(`ownerReports/userReports`).push({
-          reportedUser:reportedUserTarget,
-          reporterName:myOwnProfile?.username||"Guest",
-          reason:desc,
-          ts:Date.now()
-        });
-      }
-      const mailto=`mailto:${encodeURIComponent(window.OWNER_REPORT_EMAIL)}?subject=${encodeURIComponent(`Reporting (${reportedUserTarget})`)}&body=${encodeURIComponent(`Reported User: ${reportedUserTarget}\nReporter: ${myOwnProfile?.username||"Guest"}\n\nReason:\n${desc}`)}`;
-      window.open(mailto,"_blank");
-      $("report-modal").classList.add("hidden");
-      showMiniConfirmToast("Report Sent","Your report has been submitted.");
-    }else{
-      const subj=$("in-report-subj").value.trim();
-      if(!subj||!desc){alert("Please fill in both Subject and Description.");return}
-      if(db){
-        db.ref(`ownerReports/bugReports`).push({
-          subject:subj,
-          description:desc,
-          reporterName:myOwnProfile?.username||"Guest",
-          ts:Date.now()
-        });
-      }
-      const mailto=`mailto:${encodeURIComponent(window.OWNER_REPORT_EMAIL)}?subject=${encodeURIComponent(`[Bug Report] ${subj}`)}&body=${encodeURIComponent(desc)}`;
-      window.open(mailto,"_blank");
-      $("report-modal").classList.add("hidden");
-      showMiniConfirmToast("Bug Report Sent","Thank you for helping improve the site!");
-    }
-  };
-
-  // 5. Achievements Viewer Modal (Hover unlocked -> Name + Date + How; Hover locked -> Name only)
-  const origUnlock=window.unlockAchievement;
-  window.unlockAchievement=function(id){
-    if(myOwnProfile&&!(myOwnProfile.unlockedBadges||[]).includes(id)){
-      myOwnProfile.achDates=myOwnProfile.achDates||{};
-      myOwnProfile.achDates[id]=new Date().toLocaleDateString();
+  const origUnlock = window.unlockAchievement;
+  window.unlockAchievement = function(id) {
+    if (myOwnProfile && !(myOwnProfile.unlockedBadges || []).includes(id)) {
+      myOwnProfile.achDates = myOwnProfile.achDates || {};
+      myOwnProfile.achDates[id] = new Date().toLocaleDateString();
     }
     origUnlock(id);
   };
 
-  $("menu-ach-btn")?.addEventListener("click",()=>{
+  $("menu-ach-btn")?.addEventListener("click", () => {
     $("main-menu-panel").classList.add("hidden");
-    const grid=$("ach-showcase-grid");
-    const hoverBox=$("ach-hover-info");
-    grid.innerHTML="";
-    hoverBox.textContent="Hover over any achievement to inspect it!";
-    const unlocked=myOwnProfile?.unlockedBadges||["hello_world"];
-    const dates=myOwnProfile?.achDates||{};
+    const grid = $("ach-showcase-grid"), hoverBox = $("ach-hover-info");
+    grid.innerHTML = "";
+    hoverBox.textContent = "Hover over any achievement to inspect it!";
+    const unlocked = myOwnProfile?.unlockedBadges || ["hello_world"];
+    const dates = myOwnProfile?.achDates || {};
 
-    ACH_LIST.forEach(a=>{
-      const isUnl=unlocked.includes(a.id);
-      const tile=document.createElement("div");
-      tile.className=`ach-tile ${isUnl?"":"locked"}`;
-      tile.innerHTML=`<canvas width="32" height="32"></canvas><div>${isUnl?esc(a.name):"🔒 Locked"}</div>`;
-      drawBadgeCanvas(tile.querySelector("canvas"),a.id,32);
+    ACH_LIST.forEach(a => {
+      const isUnl = unlocked.includes(a.id);
+      const tile = document.createElement("div");
+      tile.className = `ach-tile ${isUnl ? "" : "locked"}`;
+      tile.innerHTML = `<canvas width="32" height="32"></canvas><div>${isUnl ? esc(a.name) : "Locked"}</div>`;
+      const cv = tile.querySelector("canvas");
+      if (isUnl) drawBadgeCanvas(cv, a.id, 32);
+      else drawVectorIcon(cv, "lock", "#666", 28);
 
-      tile.onmouseenter=()=>{
-        if(isUnl){
-          const dtStr=dates[a.id]||new Date(myOwnProfile?.joinedAt||Date.now()).toLocaleDateString();
-          hoverBox.innerHTML=`<strong>${esc(a.name)}</strong><span>Achieved: ${esc(dtStr)} &bull; ${esc(a.desc)}</span>`;
-        }else{
-          hoverBox.innerHTML=`<strong>${esc(a.name)}</strong>`;
+      tile.onmouseenter = () => {
+        if (isUnl) {
+          const dtStr = dates[a.id] || new Date(myOwnProfile?.joinedAt || Date.now()).toLocaleDateString();
+          hoverBox.innerHTML = `<strong>${esc(a.name)}</strong><span>Achieved: ${esc(dtStr)} &bull; ${esc(a.desc)}</span>`;
+        } else {
+          hoverBox.innerHTML = `<strong>${esc(a.name)}</strong>`;
         }
       };
       grid.appendChild(tile);
     });
     $("ach-viewer-modal").classList.remove("hidden");
   });
-  $("close-ach-viewer-btn").onclick=()=>$("ach-viewer-modal").classList.add("hidden");
-})();
-</script>
-<!-- === UPDATE PART 4 OF 4: CHAT MODERATION, WARNINGS/BANS, REPORT BUTTONS & TUTORIAL === -->
-<script>
-(()=>{
-  const WARN_STORAGE_KEY="pc_user_warnings_v1";
-  let warnState={count:0,banUntil:0};
-  try{warnState={...warnState,...JSON.parse(localStorage.getItem(WARN_STORAGE_KEY)||"{}")}}catch(e){}
-  const saveWarnState=()=>localStorage.setItem(WARN_STORAGE_KEY,JSON.stringify(warnState));
+  $("close-ach-viewer-btn").onclick = () => $("ach-viewer-modal").classList.add("hidden");
 
-  // 1. Add "Delete All" Button to Shared Room Chat Header (Shown Only to Verified Owner)
-  const chatHdr=$("chat-drawer-toggle");
-  const chatHdrLeft=chatHdr?.querySelector(".chat-hdr-left");
-  const delAllBtn=document.createElement("button");
-  delAllBtn.type="button";delAllBtn.id="chat-delete-all-btn";delAllBtn.className="chat-del-all-btn hidden";
-  delAllBtn.textContent="Delete All";
-  if(chatHdrLeft)chatHdrLeft.appendChild(delAllBtn);
-
-  let delAllStep=0,delAllTimer=null;
-  delAllBtn.onclick=e=>{
-    e.stopPropagation();
-    if(!verifiedByGoogle||!db)return;
-    clearTimeout(delAllTimer);
-    if(delAllStep===0){
-      delAllStep=1;delAllBtn.textContent="Confirm Delete All?";
-      delAllTimer=setTimeout(()=>{delAllStep=0;delAllBtn.textContent="Delete All"},4000);
-    }else{
-      delAllStep=0;delAllBtn.textContent="Delete All";
-      db.ref(`rooms/${roomName}/chat`).remove();
-    }
-  };
-
-  // 2. Escalating Warning & Ban Engine (1st: 10.0s wait -> chat right away; 2nd: 5-min ban; 3rd+: 24-hr ban)
-  let warnCountdownInterval=null;
-
-  window.triggerUserWarning=function(reasonText="Please follow the Community Guidelines."){
-    warnState.count=(warnState.count||0)+1;
-    const now=Date.now();
-    let banMsg="";
-
-    if(warnState.count===1){
-      banMsg="";
-    }else if(warnState.count===2){
-      warnState.banUntil=Math.max(warnState.banUntil||0,now+5*60*1000);
-      banMsg="2nd Warning: You have received a 5-minute chat ban.";
-    }else{
-      warnState.banUntil=Math.max(warnState.banUntil||0,now+24*60*60*1000);
-      banMsg=`Warning #${warnState.count}: You have received a 24-hour chat ban.`;
-    }
-    saveWarnState();
-
-    $("warn-modal-title").textContent=`⚠️ Warning #${warnState.count}`;
-    $("warn-modal-reason").textContent=reasonText;
-    const banEl=$("warn-modal-ban-note");
-    if(banMsg){banEl.textContent=banMsg;banEl.classList.remove("hidden")}
-    else banEl.classList.add("hidden");
-
-    const okBtn=$("warn-okay-btn");
-    okBtn.disabled=true;
-    let remainingTenths=100; // 10.0 seconds
-    okBtn.textContent="10.0s";
-    $("warning-modal").classList.remove("hidden");
-
-    clearInterval(warnCountdownInterval);
-    warnCountdownInterval=setInterval(()=>{
-      remainingTenths--;
-      if(remainingTenths<=0){
-        clearInterval(warnCountdownInterval);
-        okBtn.disabled=false;
-        okBtn.textContent="Okay";
-      }else{
-        okBtn.textContent=`${(remainingTenths/10).toFixed(1)}s`;
-      }
-    },100);
-  };
-
-  $("warn-okay-btn").onclick=()=>$("warning-modal").classList.add("hidden");
-
-  // Enforce active chat ban timer on Shared Room Chat input
-  setInterval(()=>{
-    const inp=$("room-chat-input"),sendB=$("room-chat-send");
-    if(!inp||!sendB)return;
-    const remMs=(warnState.banUntil||0)-Date.now();
-    if(remMs>0){
-      const mins=Math.floor(remMs/60000),secs=Math.floor((remMs%60000)/1000);
-      inp.disabled=true;sendB.disabled=true;
-      inp.placeholder=`Chat banned (${mins}m ${secs}s remaining)`;
-    }else if(inp.disabled){
-      inp.disabled=false;sendB.disabled=false;
-      inp.placeholder="Chat with the room...";
-    }
-  },500);
-
-  // 3. Spam Detection (>5 messages in 3 seconds) + Inappropriate Text Check
-  const recentSendTimestamps=[];
-  const BAD_WORDS_RE=/\b(kys|kill yourself|slur_placeholder)\b/i;
-
-  const baseRoomSend=$("room-chat-send").onclick;
-  $("room-chat-send").onclick=()=>{
-    if((warnState.banUntil||0)>Date.now())return;
-    const txt=($("room-chat-input")?.value||"").trim();
-    if(!txt)return;
-
-    const now=Date.now();
-    recentSendTimestamps.push(now);
-    while(recentSendTimestamps.length&&now-recentSendTimestamps[0]>3000){
-      recentSendTimestamps.shift();
-    }
-    if(recentSendTimestamps.length>5){
-      recentSendTimestamps.length=0;
-      $("room-chat-input").value="";
-      triggerUserWarning("Spam Warning: You sent more than 5 messages within 3 seconds.");
-      return;
-    }
-    if(BAD_WORDS_RE.test(txt)){
-      $("room-chat-input").value="";
-      triggerUserWarning("Guideline Violation: Please keep chat respectful and follow community guidelines.");
-      return;
-    }
-    baseRoomSend();
-  };
-  $("room-chat-input").onkeydown=e=>{if(e.key==="Enter")$("room-chat-send").click()};
-
-  // Listen for live Owner Warnings pushed to our UID via Firebase
-  const waitWarnDb=setInterval(()=>{
-    if(!db||!myUid)return;
-    clearInterval(waitWarnDb);
-    db.ref(`rooms/${roomName}/warnings/${myUid}`).on("value",snap=>{
-      const w=snap.val();
-      if(w&&w.ts){
-        db.ref(`rooms/${roomName}/warnings/${myUid}`).remove();
-        triggerUserWarning(w.reason||"An administrator issued you a warning.");
-      }
-    });
-  },400);
-
-  // 4. Add Report Button (Everyone), Delete Button (Owner) & Warn Button (Owner) Beside Every Chat Message
-  const baseRenderChat=window.renderChat;
-  window.renderChat=function(){
-    baseRenderChat();
-    delAllBtn.classList.toggle("hidden",!verifiedByGoogle);
-
-    const recent=chatMessages.slice(-100);
-    const lis=$("room-chat-messages")?.querySelectorAll(".chat-msg-line")||[];
-    lis.forEach((li,idx)=>{
-      const m=recent[idx];
-      if(!m||li.querySelector(".chat-act-group"))return;
-
-      const grp=document.createElement("span");
-      grp.className="chat-act-group";
-
-      // Report button for everyone beside every message
-      const repBtn=document.createElement("button");
-      repBtn.type="button";repBtn.className="chat-mini-btn rep";repBtn.title=`Report ${m.name}`;
-      repBtn.textContent="⚑";
-      repBtn.onclick=e=>{
-        e.stopPropagation();
-        openReportModal("user",m.name||"User");
-      };
-      grp.appendChild(repBtn);
-
-      // Owner-only Warn & Delete buttons
-      if(verifiedByGoogle){
-        if(m.senderUid&&m.senderUid!==myUid){
-          const warnBtn=document.createElement("button");
-          warnBtn.type="button";warnBtn.className="chat-mini-btn warn";warnBtn.title=`Warn ${m.name}`;
-          warnBtn.textContent="Warn";
-          warnBtn.onclick=e=>{
-            e.stopPropagation();
-            if(!db)return;
-            const reason=prompt(`Send warning to ${m.name}:`, "Please follow the Community Guidelines.");
-            if(reason&&reason.trim()){
-              db.ref(`rooms/${roomName}/warnings/${m.senderUid}`).set({reason:reason.trim(),ts:Date.now()});
-            }
-          };
-          grp.appendChild(warnBtn);
-        }
-
-        if(m.fbKey){
-          const delBtn=document.createElement("button");
-          delBtn.type="button";delBtn.className="chat-mini-btn del";delBtn.title="Delete message";
-          delBtn.textContent="✕";
-          delBtn.onclick=e=>{
-            e.stopPropagation();
-            if(db)db.ref(`rooms/${roomName}/chat/${m.fbKey}`).remove();
-          };
-          grp.appendChild(delBtn);
-        }
-      }
-
-      li.appendChild(grp);
-    });
-  };
-
-  // 5. Interactive Spotlight Tutorial Walkthrough (Pauses Music, Dims Screen, Highlights Targets)
-  const TUT_STEPS=[
-    {sel:"#member-sidebar",title:"1. Live Member Sidebar",desc:"See everyone currently in your room! Click any user to visit their profile, or use the top-left ◀ Profiles button to collapse this bar."},
-    {sel:"#profile-showcase-banner",title:"2. Your Showcase Banner",desc:"Your avatar, online status dot, equipped badges, username, and custom nickname style appear right here."},
-    {sel:"#bio-panel-card",title:"3. Bio & Info Cards",desc:"Share up to 1,000 characters in your Bio, track your live Joined timer, and display your Country & Gender in the Info card."},
-    {sel:"#profile-poll-card",title:"4. Live Polls & Marquee Links",desc:"Launch real-time polls with animated percentage bars, view past poll history, and add scrolling marquee links to your profile."},
-    {sel:"#feed-section",title:"5. Profile Feed",desc:"Visitors can leave messages on your wall based on your posting permissions (Anyone, Trusted, or Only You)."},
-    {sel:"#settings-section",title:"6. Customize Everything",desc:"Change colors, fonts (or import your own .ttf/.woff), animated 60 FPS patterns, music, gallery photos, and page wallpapers."},
-    {sel:"#room-chat-drawer",title:"7. Shared Room Chat & Menu",desc:"Chat live with the room, request private 1-on-1 DMs on user profiles, and open the top-left Menu for Quality settings, Achievements & Guidelines!"}
+  // 6. Cutout Spotlight Tutorial Walkthrough (Pauses Music, Dims Screen, Lights Up Target)
+  const TUT_STEPS = [
+    { sel: "#member-sidebar", title: "1. Live Member Sidebar", desc: "See everyone currently in your room! Click any user to visit their profile, or use the top-left Profiles button to collapse this bar." },
+    { sel: "#profile-showcase-banner", title: "2. Your Showcase Banner", desc: "Your avatar, online status dot, equipped badges, username, and custom nickname style appear right here." },
+    { sel: "#bio-panel-card", title: "3. Bio & Info Cards", desc: "Share up to 1,000 characters in your Bio, track your live Joined timer, and display your Country & Gender in the Info card." },
+    { sel: "#profile-poll-card", title: "4. Live Polls & Marquee Links", desc: "Launch real-time polls with animated percentage bars, view past poll history, and add scrolling marquee links to your profile." },
+    { sel: "#feed-section", title: "5. Profile Feed", desc: "Visitors can leave messages on your wall based on your posting permissions (Anyone, Trusted, or Only You)." },
+    { sel: "#settings-section", title: "6. Customize Everything", desc: "Change colors, fonts (or import your own .ttf/.woff), animated 60 FPS patterns, music, gallery photos, news ticker, and page wallpapers." },
+    { sel: "#room-chat-drawer", title: "7. Shared Room Chat & Menu", desc: "Chat live with the room in the bottom-right drawer, request private 1-on-1 DMs on user profiles, and open the top-left Menu for Quality settings, Achievements & Guidelines!" }
   ];
 
-  let tutIdx=0,activeHighlightEl=null;
+  let tutIdx = 0, activeHighlight = null;
+  function showTutStep() {
+    if (activeHighlight) { activeHighlight.classList.remove("tutorial-spotlight-ring"); activeHighlight = null; }
+    const step = TUT_STEPS[tutIdx];
+    $("tut-step-tag").textContent = `Step ${tutIdx + 1} of ${TUT_STEPS.length}`;
+    $("tut-title").textContent = step.title;
+    $("tut-desc").textContent = step.desc;
+    $("tut-prev-btn").disabled = tutIdx === 0;
+    $("tut-next-btn").textContent = tutIdx === TUT_STEPS.length - 1 ? "Finish" : "Next";
 
-  function clearTutorialHighlight(){
-    if(activeHighlightEl){
-      activeHighlightEl.classList.remove("tutorial-spotlight-ring");
-      activeHighlightEl=null;
-    }
-  }
-
-  function renderTutorialStep(){
-    clearTutorialHighlight();
-    const step=TUT_STEPS[tutIdx];
-    $("tut-step-tag").textContent=`Step ${tutIdx+1} of ${TUT_STEPS.length}`;
-    $("tut-title").textContent=step.title;
-    $("tut-desc").textContent=step.desc;
-    $("tut-prev-btn").disabled=tutIdx===0;
-    $("tut-next-btn").textContent=tutIdx===TUT_STEPS.length-1?"Finish":"Next";
-
-    const target=document.querySelector(step.sel);
-    if(target){
-      if(target.id==="member-sidebar"&&target.classList.contains("collapsed-away")){
-        target.classList.remove("collapsed-away");
-        document.body.classList.remove("sidebar-hidden");
-      }
-      target.classList.add("tutorial-spotlight-ring");
-      activeHighlightEl=target;
-      target.scrollIntoView({behavior:"smooth",block:"center"});
-    }
-  }
-
-  function endTutorial(){
-    window.TUTORIAL_ACTIVE=false;
-    clearTutorialHighlight();
-    $("tutorial-backdrop").classList.add("hidden");
-    $("tutorial-card").classList.add("hidden");
-    localStorage.setItem("pc_tutorial_seen_v1","1");
-    if(window.QB_SETTINGS?.autoplay==="on"){
-      const au=$("music-player-body")?.querySelector("audio");
-      if(au)au.play().catch(()=>{});
-    }
-  }
-
-  window.startTutorial=function(){
-    window.TUTORIAL_ACTIVE=true;
-    const au=$("music-player-body")?.querySelector("audio");
-    if(au)au.pause();
-    tutIdx=0;
-    $("tutorial-backdrop").classList.remove("hidden");
-    $("tutorial-card").classList.remove("hidden");
-    renderTutorialStep();
-  };
-
-  $("tut-prev-btn").onclick=()=>{if(tutIdx>0){tutIdx--;renderTutorialStep()}};
-  $("tut-next-btn").onclick=()=>{if(tutIdx<TUT_STEPS.length-1){tutIdx++;renderTutorialStep()}else endTutorial()};
-  $("tut-skip-btn").onclick=endTutorial;
-  $("menu-tut-btn")?.addEventListener("click",()=>{
-    $("main-menu-panel").classList.add("hidden");
-    startTutorial();
-  });
-
-  // Hook syncSlamoCard into updateVisuals & auto-launch tutorial once for brand-new visitors
-  const prevUpd=window.updateVisuals;
-  window.updateVisuals=function(){
-    prevUpd();
-    if(typeof syncSlamoCard==="function")syncSlamoCard();
-  };
-
-  if(typeof syncSlamoCard==="function")syncSlamoCard();
-
-  if(!localStorage.getItem("pc_tutorial_seen_v1")){
-    setTimeout(()=>startTutorial(),1200);
-  }
-})();
-</script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (FONT PORTAL, CUTOUT TUTORIAL, REAL QUALITY/TICK ENGINE & SLAMO SQUISH) === -->
-<style>
-/* Portal Font Menu on document.body so it NEVER clips behind red category headers */
-.custom-font-menu.portaled-menu{position:fixed!important;z-index:99999!important;box-shadow:0 12px 32px rgba(0,0,0,.32)!important;border:2px solid #111!important}
-
-/* True Cutout Spotlight for Tutorial (dims everything EXCEPT the highlighted card/button) */
-#tutorial-backdrop{background:transparent!important;pointer-events:none!important}
-.tutorial-spotlight-ring{position:relative!important;z-index:9995!important;box-shadow:0 0 0 4px #ffd426,0 0 0 9999px rgba(0,0,0,.64)!important;border-radius:14px!important;transition:box-shadow .25s ease}
-#room-chat-drawer.tutorial-spotlight-ring{position:fixed!important;z-index:9995!important}
-
-/* Slamo Squish Variants (0.125s snappy shrink + bounce back) */
-.slamo-img{transition:transform .125s cubic-bezier(.34,1.56,.64,1)!important}
-.slamo-img.squish-0{transform:scale(.84,.84)!important}
-.slamo-img.squish-1{transform:scale(1.06,.76)!important}
-.slamo-img.squish-2{transform:scale(.78,1.05)!important}
-.slamo-img.squish-3{transform:scale(.86,.86) rotate(-9deg)!important}
-.slamo-img.squish-4{transform:scale(.86,.86) rotate(9deg)!important}
-</style>
-
-<script>
-(()=>{
-  // --- 1. Fix Font Dropdown Clipping by Portaling #font-picker-menu to document.body ---
-  const fTrigger=$("font-picker-trigger"),fMenu=$("font-picker-menu");
-  if(fTrigger&&fMenu){
-    document.body.appendChild(fMenu);
-    fMenu.classList.add("portaled-menu");
-
-    const positionFontMenu=()=>{
-      const rect=fTrigger.getBoundingClientRect();
-      fMenu.style.width=Math.max(245,rect.width)+"px";
-      fMenu.style.left=Math.max(8,rect.right-Math.max(245,rect.width))+"px";
-      const spaceBelow=window.innerHeight-rect.bottom;
-      if(spaceBelow<270&&rect.top>270){
-        fMenu.style.top="auto";
-        fMenu.style.bottom=(window.innerHeight-rect.top+4)+"px";
-      }else{
-        fMenu.style.bottom="auto";
-        fMenu.style.top=(rect.bottom+4)+"px";
-      }
-    };
-
-    fTrigger.onclick=e=>{
-      e.stopPropagation();
-      const willOpen=fMenu.classList.contains("hidden");
-      if(willOpen){
-        positionFontMenu();
-        fMenu.classList.remove("hidden");
-      }else{
-        fMenu.classList.add("hidden");
-      }
-    };
-
-    document.addEventListener("click",e=>{
-      if(!fMenu.contains(e.target)&&e.target!==fTrigger)fMenu.classList.add("hidden");
-    });
-    window.addEventListener("resize",()=>{if(!fMenu.classList.contains("hidden"))positionFontMenu()});
-  }
-
-  // --- 2. Clean Up Quality Option Labels ("1p" without "(Potato)", ":)" and ":(" without "(On)"/"(Off)") ---
-  const pQualSel=$("qb-pic-qual");
-  if(pQualSel){
-    Array.from(pQualSel.options).forEach(o=>{
-      if(o.value==="1")o.textContent="1p";
-    });
-  }
-  const slamoSel=$("qb-slamo-load");
-  if(slamoSel){
-    Array.from(slamoSel.options).forEach(o=>{
-      if(o.value==="on")o.textContent=":) (Default)";
-      if(o.value==="off")o.textContent=":(";
-    });
-  }
-
-  // --- 3. Real Picture Quality Downscaler (1p -> 4320p) & Real Game Update Interval Throttle ---
-  const lowResCache=new Map();
-  function downscaleImageSrc(src,targetH){
-    if(!src||targetH>=720)return Promise.resolve(src);
-    const key=`${targetH}|${src.slice(0,80)}|${src.length}`;
-    if(lowResCache.has(key))return Promise.resolve(lowResCache.get(key));
-    return new Promise(res=>{
-      const im=new Image();
-      im.crossOrigin="anonymous";
-      im.onload=()=>{
-        const aspect=(im.width||1)/(im.height||1);
-        const h=Math.max(1,targetH);
-        const w=Math.max(1,Math.round(h*aspect));
-        const c=document.createElement("canvas");
-        c.width=w;c.height=h;
-        const ctx=c.getContext("2d");
-        ctx.imageSmoothingEnabled=false;
-        ctx.drawImage(im,0,0,w,h);
-        const out=c.toDataURL("image/png");
-        lowResCache.set(key,out);
-        res(out);
-      };
-      im.onerror=()=>res(src);
-      im.src=src;
-    });
-  }
-
-  async function applyRealPictureQuality(){
-    const q=Number(window.QB_SETTINGS?.picQual)||720;
-    const pixelated=q<720;
-
-    // Gallery photos (never touches #slamo-img-el!)
-    const galImgs=document.querySelectorAll(".gallery-thumb-item img");
-    for(const img of galImgs){
-      if(!img.dataset.origSrc)img.dataset.origSrc=img.src;
-      img.style.imageRendering=pixelated?"pixelated":"auto";
-      img.style.filter="none";
-      const scaled=await downscaleImageSrc(img.dataset.origSrc,q);
-      if(img.src!==scaled)img.src=scaled;
-    }
-
-    // Chat images
-    const chatImgs=document.querySelectorAll(".chat-sent-img");
-    for(const img of chatImgs){
-      if(!img.dataset.origSrc)img.dataset.origSrc=img.src;
-      img.style.imageRendering=pixelated?"pixelated":"auto";
-      const scaled=await downscaleImageSrc(img.dataset.origSrc,q);
-      if(img.src!==scaled)img.src=scaled;
-    }
-
-    // Page Wallpaper
-    const fl=$("fandom-bg-layer");
-    if(fl&&playerProfile?.pbg?.img){
-      fl.style.imageRendering=pixelated?"pixelated":"auto";
-      const scaledWall=await downscaleImageSrc(playerProfile.pbg.img,q);
-      if(window.QB_SETTINGS?.pageBg!=="off"){
-        fl.style.backgroundImage=`url("${scaledWall}")`;
-      }
-    }
-  }
-
-  // Override Game Update Interval for Patterns AND Live Joined Clock
-  let lastAllowedTick=0,simClockNow=Date.now();
-  const baseAnimLoop=window.animLoop;
-  window.animLoop=function(ts){
-    const interval=Math.max(1,Number(window.QB_SETTINGS?.tickMs)||10);
-    if(window.QB_SETTINGS?.bgRender!=="anim_on"){
-      requestAnimationFrame(window.animLoop);
-      return;
-    }
-    if(ts-lastAllowedTick>=interval){
-      lastAllowedTick=ts;
-      simClockNow=Date.now();
-      const pill=$("info-joined-pill");
-      if(pill&&playerProfile){
-        pill.textContent=`Joined: ${formatDuration(simClockNow-(playerProfile.joinedAt||simClockNow))}`;
-      }
-      baseAnimLoop(ts);
-    }else{
-      requestAnimationFrame(window.animLoop);
-    }
-  };
-
-  // Hook quality & render updates
-  const prevUpd=window.updateVisuals;
-  window.updateVisuals=function(){
-    prevUpd();
-    applyRealPictureQuality();
-  };
-  const prevRenderGal=window.renderGallery;
-  window.renderGallery=function(){
-    prevRenderGal();
-    applyRealPictureQuality();
-  };
-  ["qb-pic-qual","qb-tick-ms","qb-autoplay","qb-bg-render","qb-page-bg","qb-slamo-load","qb-prof-limit"].forEach(id=>{
-    $(id)?.addEventListener("change",()=>setTimeout(applyRealPictureQuality,20));
-  });
-
-  // --- 4. Slamo Overhaul: Remove Floating Name, Shuffle Card Title Every 0.10s, 5 Squish Shrink Variants (0.125s) & Reset Counter ---
-  $("slamo-cycling-name")?.remove();
-
-  // Cycle the Slamo Card Header Title through all 27 built-in fonts every 0.10 seconds (100ms)
-  const DEFAULT_FONTS_ONLY=FONTS.slice(0,28);
-  let titleFontIdx=0;
-  setInterval(()=>{
-    const hdrTitle=$("slamo-hdr-title");
-    const card=$("profile-slamo-card");
-    if(!hdrTitle||!card||card.classList.contains("hidden")||document.hidden)return;
-    titleFontIdx=(titleFontIdx+1)%DEFAULT_FONTS_ONLY.length;
-    hdrTitle.style.setProperty("font-family",DEFAULT_FONTS_ONLY[titleFontIdx][2],"important");
-  },100);
-
-  // Replace Slamo click handler with 5 distinct smaller squish variants lasting 0.125s (125ms)
-  const oldTarget=$("slamo-click-target");
-  if(oldTarget){
-    const freshTarget=oldTarget.cloneNode(true);
-    oldTarget.parentNode.replaceChild(freshTarget,oldTarget);
-
-    let squishResetTimer=null,lastVariant=-1;
-    freshTarget.addEventListener("click",()=>{
-      const img=$("slamo-img-el");
-      if(img){
-        img.classList.remove("bouncing","squish-0","squish-1","squish-2","squish-3","squish-4");
-        let v=Math.floor(Math.random()*5);
-        if(v===lastVariant)v=(v+1)%5;
-        lastVariant=v;
-        void img.offsetWidth; // force reflow so rapid clicks re-trigger cleanly
-        img.classList.add(`squish-${v}`);
-        clearTimeout(squishResetTimer);
-        squishResetTimer=setTimeout(()=>{
-          img.classList.remove("squish-0","squish-1","squish-2","squish-3","squish-4");
-        },125);
-      }
-
-      if(db){
-        db.ref("globalSlamo/count").transaction(cur=>(Number(cur)||0)+1);
-      }
-    });
-  }
-
-  // Add "Reset Counter" button inside Slamo Card Customization (clears global counter + removes Milestone 1-10 badges)
-  const slamoSettingsTbody=document.querySelector("#in-sl-txt")?.closest("tbody");
-  if(slamoSettingsTbody&&!$("reset-slamo-counter-btn")){
-    slamoSettingsTbody.insertAdjacentHTML("beforeend",`
-      <tr>
-        <td class="settings-label-cell">Reset Slamo Counter<span class="settings-desc">Resets global counter to 0 &amp; clears Milestone badges</span></td>
-        <td class="settings-action-cell"><button type="button" id="reset-slamo-counter-btn" class="btn btn-danger-outline">Reset Counter</button></td>
-      </tr>
-    `);
-
-    let slRstStep=0,slRstTimer=null;
-    $("reset-slamo-counter-btn").onclick=()=>{
-      if(!verifiedByGoogle)return;
-      clearTimeout(slRstTimer);
-      const btn=$("reset-slamo-counter-btn");
-      if(slRstStep===0){
-        slRstStep=1;
-        btn.textContent="Confirm Reset?";
-        btn.style.background="#fff5f5";
-        slRstTimer=setTimeout(()=>{slRstStep=0;btn.textContent="Reset Counter";btn.style.background=""},4000);
-      }else{
-        slRstStep=0;
-        btn.textContent="Reset Counter";
-        btn.style.background="";
-        if(db)db.ref("globalSlamo/count").set(0);
-
-        // Strip all Cleared Milestone 1..10 badges from your unlocked & equipped badges
-        if(myOwnProfile){
-          myOwnProfile.unlockedBadges=(myOwnProfile.unlockedBadges||[]).filter(id=>!id.startsWith("slamo_m_"));
-          myOwnProfile.equippedBadges=(myOwnProfile.equippedBadges||[]).filter(id=>!id.startsWith("slamo_m_"));
-          if(myOwnProfile.achDates){
-            for(let i=1;i<=10;i++)delete myOwnProfile.achDates[`slamo_m_${i}`];
-          }
-          updateVisuals();
-          saveAll(true);
-        }
-      }
-    };
-  }
-
-  // --- 5. Fix Tutorial Step 7 Text ("bottom-right" chat & "top-left" Menu) + Cutout Highlighting ---
-  const tutNext=$("tut-next-btn"),tutPrev=$("tut-prev-btn"),tutMenuBtn=$("menu-tut-btn");
-  const FIXED_TUT_STEPS=[
-    {sel:"#member-sidebar",title:"1. Live Member Sidebar",desc:"See everyone currently in your room! Click any user to visit their profile, or use the top-left ◀ Profiles button to collapse this bar."},
-    {sel:"#profile-showcase-banner",title:"2. Your Showcase Banner",desc:"Your avatar, online status dot, equipped badges, username, and custom nickname style appear right here."},
-    {sel:"#bio-panel-card",title:"3. Bio & Info Cards",desc:"Share up to 1,000 characters in your Bio, track your live Joined timer, and display your Country & Gender in the Info card."},
-    {sel:"#profile-poll-card",title:"4. Live Polls & Marquee Links",desc:"Launch real-time polls with animated percentage bars, view past poll history, and add scrolling marquee links to your profile."},
-    {sel:"#feed-section",title:"5. Profile Feed",desc:"Visitors can leave messages on your wall based on your posting permissions (Anyone, Trusted, or Only You)."},
-    {sel:"#settings-section",title:"6. Customize Everything",desc:"Change colors, fonts (or import your own .ttf/.woff), animated 60 FPS patterns, music, gallery photos, and page wallpapers."},
-    {sel:"#room-chat-drawer",title:"7. Shared Room Chat & Menu",desc:"Chat live with the room in the bottom-right drawer, request private 1-on-1 DMs on user profiles, and open the top-left Menu ▾ for Quality settings, Achievements & Guidelines!"}
-  ];
-
-  let fTutIdx=0,fHighlight=null;
-  function showFixedTutStep(){
-    if(fHighlight){fHighlight.classList.remove("tutorial-spotlight-ring");fHighlight=null}
-    const step=FIXED_TUT_STEPS[fTutIdx];
-    $("tut-step-tag").textContent=`Step ${fTutIdx+1} of ${FIXED_TUT_STEPS.length}`;
-    $("tut-title").textContent=step.title;
-    $("tut-desc").textContent=step.desc;
-    if(tutPrev)tutPrev.disabled=fTutIdx===0;
-    if(tutNext)tutNext.textContent=fTutIdx===FIXED_TUT_STEPS.length-1?"Finish":"Next";
-
-    const el=document.querySelector(step.sel);
-    if(el){
-      if(el.id==="member-sidebar"&&el.classList.contains("collapsed-away")){
+    const el = document.querySelector(step.sel);
+    if (el) {
+      if (el.id === "member-sidebar" && el.classList.contains("collapsed-away")) {
         el.classList.remove("collapsed-away");
         document.body.classList.remove("sidebar-hidden");
       }
       el.classList.add("tutorial-spotlight-ring");
-      fHighlight=el;
-      if(el.id!=="room-chat-drawer")el.scrollIntoView({behavior:"smooth",block:"center"});
+      activeHighlight = el;
+      if (el.id !== "room-chat-drawer") el.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }
 
-  window.startTutorial=function(){
-    window.TUTORIAL_ACTIVE=true;
-    const au=$("music-player-body")?.querySelector("audio");
-    if(au)au.pause();
-    fTutIdx=0;
+  function closeTutorial() {
+    window.TUTORIAL_ACTIVE = false;
+    if (activeHighlight) { activeHighlight.classList.remove("tutorial-spotlight-ring"); activeHighlight = null; }
+    $("tutorial-backdrop").classList.add("hidden");
+    $("tutorial-card").classList.add("hidden");
+    localStorage.setItem("pc_tutorial_seen_v2", "1");
+    if (window.QB_SETTINGS?.autoplay === "on") {
+      const au = $("music-player-body")?.querySelector("audio");
+      if (au) au.play().catch(() => {});
+    }
+  }
+
+  window.startTutorial = function() {
+    window.TUTORIAL_ACTIVE = true;
+    const au = $("music-player-body")?.querySelector("audio");
+    if (au) au.pause();
+    tutIdx = 0;
     $("tutorial-backdrop").classList.remove("hidden");
     $("tutorial-card").classList.remove("hidden");
-    showFixedTutStep();
+    showTutStep();
   };
 
-  if(tutPrev)tutPrev.onclick=()=>{if(fTutIdx>0){fTutIdx--;showFixedTutStep()}};
-  if(tutNext)tutNext.onclick=()=>{if(fTutIdx<FIXED_TUT_STEPS.length-1){fTutIdx++;showFixedTutStep()}else{$("tut-skip-btn")?.click()}};
-  $("tut-skip-btn")?.addEventListener("click",()=>{
-    if(fHighlight){fHighlight.classList.remove("tutorial-spotlight-ring");fHighlight=null}
-  });
-  if(tutMenuBtn)tutMenuBtn.onclick=()=>{$("main-menu-panel").classList.add("hidden");window.startTutorial()};
-})();
-</script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (SLAMO CLICK FIX, PFP QUALITY, TICK SYNC & UNIQUE USERNAMES) === -->
-<style>
-/* Drive Links Marquee via JS Tick Interval instead of unthrottled CSS */
-.link-marquee-track{animation:none!important;padding-left:0!important;will-change:transform}
-</style>
+  $("tut-prev-btn").onclick = () => { if (tutIdx > 0) { tutIdx--; showTutStep(); } };
+  $("tut-next-btn").onclick = () => { if (tutIdx < TUT_STEPS.length - 1) { tutIdx++; showTutStep(); } else closeTutorial(); };
+  $("tut-skip-btn").onclick = closeTutorial;
+  $("menu-tut-btn")?.addEventListener("click", () => { $("main-menu-panel").classList.add("hidden"); window.startTutorial(); });
 
-<script>
-(()=>{
-  const SLAM_LS_KEY="pc_slamo_backup_v1";
-  let liveSlamoCount=Number(localStorage.getItem(SLAM_LS_KEY)||0)||0;
-  let slamoExplicitResetAllowed=false;
-
-  // --- 1. Fix Slamo Clicking, Never-Reset Persistence & Owner-Only Reset Button ---
-  function computeSlamoMs(count){
-    let lvl=1,prev=0,next=1;
-    while(count>=next){lvl++;prev=next;next*=10}
-    const pct=Math.min(100,Math.max(0,((count-prev)/(next-prev))*100));
-    return{lvl,next,pct};
-  }
-
-  function updateSlamoUI(){
-    const valEl=$("slamo-counter-val"),lblEl=$("slamo-ms-label"),pctEl=$("slamo-ms-pct"),barEl=$("slamo-bar-fill");
-    if(valEl)valEl.textContent=liveSlamoCount.toLocaleString();
-    const ms=computeSlamoMs(liveSlamoCount);
-    if(lblEl)lblEl.textContent=`Milestone ${ms.lvl} (Target: ${ms.next.toLocaleString()})`;
-    if(pctEl)pctEl.textContent=`${ms.pct.toFixed(2)}%`;
-    if(barEl)barEl.style.width=`${ms.pct.toFixed(2)}%`;
-
-    // Hide Reset Counter button unless verified owner
-    const rstRow=$("reset-slamo-counter-btn")?.closest("tr");
-    if(rstRow)rstRow.classList.toggle("hidden",!verifiedByGoogle);
-
-    if(myOwnProfile){
-      for(let m=1;m<=10;m++){
-        if(liveSlamoCount>=Math.pow(10,m-1))unlockAchievement(`slamo_m_${m}`);
-      }
-    }
-  }
-
-  // Direct delegated click handler on #slamo-click-target so it ALWAYS works (for owner AND visitors)
-  let sqTimer=null,lastSq=-1;
-  document.addEventListener("click",e=>{
-    const target=e.target.closest("#slamo-click-target");
-    if(!target)return;
-
-    const img=$("slamo-img-el");
-    if(img){
-      img.classList.remove("bouncing","squish-0","squish-1","squish-2","squish-3","squish-4");
-      let v=Math.floor(Math.random()*5);
-      if(v===lastSq)v=(v+1)%5;
-      lastSq=v;
-      void img.offsetWidth;
-      img.classList.add(`squish-${v}`);
-      clearTimeout(sqTimer);
-      sqTimer=setTimeout(()=>img.classList.remove("squish-0","squish-1","squish-2","squish-3","squish-4"),125);
-    }
-
-    liveSlamoCount++;
-    localStorage.setItem(SLAM_LS_KEY,String(liveSlamoCount));
-    updateSlamoUI();
-
-    if(typeof firebase!=="undefined"&&firebase.apps?.length){
-      firebase.database().ref("globalSlamo/count").transaction(cur=>{
-        const serverNum=Number(cur)||0;
-        return Math.max(serverNum,liveSlamoCount-1)+1;
-      });
-    }
-  },true);
-
-  // Sync Firebase globalSlamo/count (NEVER overwrite with 0 unless Owner explicitly clicked Reset Counter)
-  const attachSlamoSync=setInterval(()=>{
-    if(typeof firebase==="undefined"||!firebase.apps?.length)return;
-    clearInterval(attachSlamoSync);
-    const ref=firebase.database().ref("globalSlamo/count");
-
-    ref.on("value",snap=>{
-      const serverVal=snap.val();
-      if(serverVal===null||serverVal===undefined){
-        if(liveSlamoCount>0)ref.set(liveSlamoCount);
-      }else{
-        const num=Number(serverVal)||0;
-        if(num===0&&liveSlamoCount>0&&!slamoExplicitResetAllowed){
-          ref.set(liveSlamoCount);
-        }else{
-          liveSlamoCount=num;
-          localStorage.setItem(SLAM_LS_KEY,String(liveSlamoCount));
-          updateSlamoUI();
-        }
-      }
-      slamoExplicitResetAllowed=false;
-    });
-  },250);
-
-  // Override Reset Counter button to require Owner verification & unlock explicit reset flag
-  const rstBtn=$("reset-slamo-counter-btn");
-  if(rstBtn){
-    let step=0,t=null;
-    rstBtn.onclick=()=>{
-      if(!verifiedByGoogle)return;
-      clearTimeout(t);
-      if(step===0){
-        step=1;rstBtn.textContent="Confirm Reset?";rstBtn.style.background="#fff5f5";
-        t=setTimeout(()=>{step=0;rstBtn.textContent="Reset Counter";rstBtn.style.background=""},4000);
-      }else{
-        step=0;rstBtn.textContent="Reset Counter";rstBtn.style.background="";
-        slamoExplicitResetAllowed=true;
-        liveSlamoCount=0;
-        localStorage.setItem(SLAM_LS_KEY,"0");
-        updateSlamoUI();
-        if(typeof firebase!=="undefined"&&firebase.apps?.length){
-          firebase.database().ref("globalSlamo/count").set(0);
-        }
-        if(myOwnProfile){
-          myOwnProfile.unlockedBadges=(myOwnProfile.unlockedBadges||[]).filter(id=>!id.startsWith("slamo_m_"));
-          myOwnProfile.equippedBadges=(myOwnProfile.equippedBadges||[]).filter(id=>!id.startsWith("slamo_m_"));
-          if(myOwnProfile.achDates){for(let i=1;i<=10;i++)delete myOwnProfile.achDates[`slamo_m_${i}`]}
-          updateVisuals();saveAll(true);
-        }
-      }
-    };
-  }
-
-  // --- 2. Fix Picture Quality Scaling on ALL PFPs (Banner + Sidebar Avatars) ---
-  const coreRenderAvatar=window.renderAvatar;
-  window.renderAvatar=function(c,img,emoji,shape){
-    if(!c)return;
-    const q=Math.max(1,Math.min(4320,Number(window.QB_SETTINGS?.picQual)||720));
-    const renderDim=q>=720?720:q;
-
-    const tmp=document.createElement("canvas");
-    tmp.width=renderDim;tmp.height=renderDim;
-    const tctx=tmp.getContext("2d");
-    tctx.imageSmoothingEnabled=q>=720;
-    tctx.save();
-    tctx.beginPath();
-    shape==="circle"?tctx.arc(renderDim/2,renderDim/2,renderDim/2,0,Math.PI*2):tctx.roundRect(0,0,renderDim,renderDim,renderDim*.12);
-    tctx.clip();
-
-    if(img){
-      const m=Math.min(img.width,img.height);
-      tctx.drawImage(img,(img.width-m)/2,(img.height-m)/2,m,m,0,0,renderDim,renderDim);
-    }else{
-      tctx.fillStyle="#f2f3f5";
-      tctx.fillRect(0,0,renderDim,renderDim);
-      tctx.font=`${Math.max(1,Math.round(renderDim*.56))}px system-ui,Apple Color Emoji,Segoe UI Emoji,sans-serif`;
-      tctx.textAlign="center";tctx.textBaseline="middle";
-      tctx.fillText(emoji||"🐱",renderDim/2,renderDim/2+renderDim*.04);
-    }
-    tctx.restore();
-
-    c.width=720;c.height=720;
-    const ctx=c.getContext("2d");
-    ctx.clearRect(0,0,720,720);
-    ctx.imageSmoothingEnabled=q>=720;
-    ctx.drawImage(tmp,0,0,720,720);
+  const origOpenProf = window.openProfile;
+  window.openProfile = function() {
+    origOpenProf();
+    const au = $("music-player-body")?.querySelector("audio");
+    if (au && (window.QB_SETTINGS?.autoplay === "off" || window.TUTORIAL_ACTIVE)) au.pause();
+    if (typeof applyDisplayAndQuality === "function") applyDisplayAndQuality();
   };
 
-  // --- 3. Make Game Update Interval Control Joined Clock, Sliding Links & Slamo Title Shuffle ---
-  let lastMasterTick=0,marqueeOffsetPct=100,lastSlamoShuffle=0;
-
-  // Neutralize the unthrottled 1s clock updates by keeping #info-joined-pill synced inside masterTickLoop
-  function masterTickLoop(ts){
-    const interval=Math.max(1,Number(window.QB_SETTINGS?.tickMs)||10);
-
-    if(ts-lastMasterTick>=interval){
-      const dtSec=(ts-lastMasterTick)/1000;
-      lastMasterTick=ts;
-
-      // A) Update Joined Counter strictly on tickMs interval
-      if(playerProfile){
-        const pill=$("info-joined-pill");
-        if(pill)pill.textContent=`Joined: ${formatDuration(Date.now()-(playerProfile.joinedAt||Date.now()))}`;
-      }
-
-      // B) Step Links Card Marquee strictly on tickMs interval
-      const tracks=document.querySelectorAll(".link-marquee-track");
-      if(tracks.length){
-        marqueeOffsetPct-=Math.min(dtSec,2)*22;
-        if(marqueeOffsetPct<-100)marqueeOffsetPct=100;
-        tracks.forEach(tr=>{
-          tr.style.transform=`translate3d(${marqueeOffsetPct.toFixed(1)}%,0,0)`;
-        });
-      }
-
-      // C) Respect tickMs on Slamo Title Font Shuffle if tickMs > 100ms
-      if(interval>100&&ts-lastSlamoShuffle>=interval){
-        lastSlamoShuffle=ts;
-        const hdrTitle=$("slamo-hdr-title");
-        if(hdrTitle&&!$("profile-slamo-card")?.classList.contains("hidden")){
-          const f=FONTS[Math.floor(Math.random()*28)];
-          if(f)hdrTitle.style.setProperty("font-family",f[2],"important");
-        }
-      }
-    }
-    requestAnimationFrame(masterTickLoop);
-  }
-  requestAnimationFrame(masterTickLoop);
-
-  // --- 4. Enforce Unique Usernames Across the Entire Room ---
-  window.isUsernameTaken=function(candidate){
-    const clean=(candidate||"").trim().toLowerCase();
-    if(!clean)return false;
-    if(isHuxName(clean)&&!verifiedByGoogle)return true;
-    let taken=false;
-    roomProfiles.forEach((prof,uid)=>{
-      if(uid!==myUid&&(prof.username||"").trim().toLowerCase()===clean){
-        taken=true;
-      }
-    });
-    return taken;
-  };
-
-  // Block duplicate usernames in Edit Username modal
-  const origSaveName=$("save-name-btn")?.onclick;
-  if($("save-name-btn")){
-    $("save-name-btn").onclick=()=>{
-      if(!playerProfile||viewingUid)return;
-      const u=$("new-username-input").value.trim();
-      if(u&&isUsernameTaken(u)){
-        alert(`The username "${u}" is already taken by another user!`);
-        return;
-      }
-      if(origSaveName)origSaveName();
-    };
-  }
-
-  // Block duplicate usernames in Save Code loader
-  const origApplyCode=$("apply-save-code-btn")?.onclick;
-  if($("apply-save-code-btn")){
-    $("apply-save-code-btn").onclick=()=>{
-      if(viewingUid)return;
-      try{
-        const raw=$("profile-code-box").value.trim().replace(/^PCS2_/,"");
-        const parsed=JSON.parse(atob(raw));
-        if(parsed?.username&&isUsernameTaken(parsed.username)){
-          $("code-status-msg").classList.add("err");
-          $("code-status-msg").textContent=`The username "${parsed.username}" is already taken!`;
-          return;
-        }
-      }catch(e){}
-      if(origApplyCode)origApplyCode();
-    };
-  }
-
-  // Hook updateSlamoUI into updateVisuals
-  const prevUpd=window.updateVisuals;
-  window.updateVisuals=function(){
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function() {
     prevUpd();
-    updateSlamoUI();
+    if (typeof applyDisplayAndQuality === "function") applyDisplayAndQuality();
   };
 
-  updateSlamoUI();
-})();
-</script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (STRICT CASE-SENSITIVE USERNAMES & OWNER CHECK) === -->
-<script>
-(() => {
-  // 1. Strict case-sensitive owner check: ONLY exact "huxagon" (not "Huxagon" or "HUXAGON")
-  window.isHuxName = function (u) {
-    return (u || "").trim() === "huxagon";
-  };
-
-  // 2. Strict case-sensitive duplicate username check: ONLY exact matches are blocked
-  window.isUsernameTaken = function (candidate) {
-    const exact = (candidate || "").trim();
-    if (!exact) return false;
-    if (exact === "huxagon" && !verifiedByGoogle) return true;
-
-    let taken = false;
-    roomProfiles.forEach((prof, uid) => {
-      if (uid !== myUid && (prof.username || "").trim() === exact) {
-        taken = true;
-      }
-    });
-    return taken;
-  };
-
-  // Refresh sidebar, banner crown, and edit permissions immediately
-  if (typeof renderSidebar === "function") renderSidebar();
-  if (typeof updateVisuals === "function") updateVisuals();
-})();
-</script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (SLAMO +1 FIX & MASTER REFRESH RATE SYNC) === -->
-<script>
-(() => {
-  const SLAM_LS_KEY = "pc_slamo_backup_v1";
-
-  // 1. Stop any leftover background intervals (1s Joined clock & 100ms Slamo font timer)
-  const highestId = window.setInterval(() => {}, 999999);
-  for (let i = 1; i <= highestId; i++) {
-    window.clearInterval(i);
-  }
-
-  // Re-attach ONLY the 1s Tutorial/Chat dot & ban checker (without touching Joined clock or Slamo fonts)
-  setInterval(() => {
-    if (typeof DOT_FRAMES !== "undefined" && $("room-typing-bar")) {
-      dotFrameIdx = (dotFrameIdx + 1) % DOT_FRAMES.length;
-      const bar = $("room-typing-bar");
-      if (!activeTypers.length) {
-        bar.classList.add("hidden");
-      } else {
-        bar.classList.remove("hidden");
-        const dots = DOT_FRAMES[dotFrameIdx];
-        bar.textContent = activeTypers.length === 1
-          ? `${activeTypers[0]} is typing${dots}`
-          : `${activeTypers[0]} + ${activeTypers.length - 1} others are typing${dots}`;
-      }
-    }
-    if (typeof checkTimeAndSettingsAchievements === "function") {
-      checkTimeAndSettingsAchievements();
-    }
-  }, 1000);
-
-  // 2. Fix Slamo Double-Increment (+2 -> +1) by replacing #slamo-click-target cleanly
-  const oldSlamoTarget = $("slamo-click-target");
-  if (oldSlamoTarget) {
-    const cleanTarget = oldSlamoTarget.cloneNode(true);
-    oldSlamoTarget.parentNode.replaceChild(cleanTarget, oldSlamoTarget);
-
-    let sqResetTimer = null, lastVariant = -1;
-    cleanTarget.addEventListener("click", (e) => {
-      e.stopImmediatePropagation();
-
-      const img = $("slamo-img-el");
-      if (img) {
-        img.classList.remove("bouncing", "squish-0", "squish-1", "squish-2", "squish-3", "squish-4");
-        let v = Math.floor(Math.random() * 5);
-        if (v === lastVariant) v = (v + 1) % 5;
-        lastVariant = v;
-        void img.offsetWidth;
-        img.classList.add(`squish-${v}`);
-        clearTimeout(sqResetTimer);
-        sqResetTimer = setTimeout(() => {
-          img.classList.remove("squish-0", "squish-1", "squish-2", "squish-3", "squish-4");
-        }, 125);
-      }
-
-      const curLocal = Number(localStorage.getItem(SLAM_LS_KEY) || 0) || 0;
-      const nextVal = curLocal + 1;
-      localStorage.setItem(SLAM_LS_KEY, String(nextVal));
-
-      const valEl = $("slamo-counter-val");
-      if (valEl) valEl.textContent = nextVal.toLocaleString();
-
-      if (typeof firebase !== "undefined" && firebase.apps?.length) {
-        firebase.database().ref("globalSlamo/count").transaction((srv) => {
-          return (Number(srv) || 0) + 1;
-        });
-      }
-    }, true);
-  }
-
-  // 3. Single Unified Master Tick Loop Driven Strictly by Game Update Interval (tickMs)
+  // 7. MASTER UNIFIED GAME UPDATE LOOP (Controls Patterns, Slamo Counter, Slamo Font Shuffle, Chat Messages, Joined Clock, Links Marquee & News Ticker!)
   const DEFAULT_FONTS_ONLY = FONTS.slice(0, 28);
-  let lastTickTs = 0, lastFontStepTs = 0, fontCycleIdx = 0, marqueePos = 100;
+  let lastMasterTs = 0, lastFontTs = 0, fontIdx = 0, linkMarqueeX = 100, newsTickerX = 100, lastRenderedSlamo = -1, lastDotTs = 0;
 
-  function unifiedRefreshLoop(ts) {
+  // Replace core animLoop with our single master loop so nothing runs outside tickMs
+  window.animLoop = function(ts) {
     const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
 
-    if (ts - lastTickTs >= tickMs) {
-      const dtSec = (ts - lastTickTs) / 1000;
-      lastTickTs = ts;
+    if (ts - lastMasterTs >= tickMs) {
+      const dtSec = (ts - lastMasterTs) / 1000;
+      lastMasterTs = ts;
 
-      // A) Update Joined Counter strictly at chosen Game Update Interval
+      // 1) Render pending Global Chat messages strictly on tickMs refresh rate
+      if (chatRenderPending) {
+        chatRenderPending = false;
+        flushChatRender();
+      }
+
+      // 2) Update Slamo Counter & Milestone bar strictly on tickMs refresh rate
+      if (window.LATEST_SLAMO_COUNT !== lastRenderedSlamo && typeof renderSlamoNumbers === "function") {
+        lastRenderedSlamo = window.LATEST_SLAMO_COUNT;
+        renderSlamoNumbers(window.LATEST_SLAMO_COUNT);
+      }
+
+      // 3) Cycle Slamo Card Title font (respects tickMs: max(100ms, tickMs))
+      const slamoTitleStepMs = Math.max(100, tickMs);
+      if (ts - lastFontTs >= slamoTitleStepMs) {
+        lastFontTs = ts;
+        const hdrTitle = $("slamo-hdr-title");
+        if (hdrTitle && !$("profile-slamo-card")?.classList.contains("hidden") && !document.hidden) {
+          fontIdx = (fontIdx + 1) % DEFAULT_FONTS_ONLY.length;
+          hdrTitle.style.setProperty("font-family", DEFAULT_FONTS_ONLY[fontIdx][2], "important");
+        }
+      }
+
+      // 4) Update Joined Timer strictly on tickMs refresh rate
       if (playerProfile) {
         const pill = $("info-joined-pill");
-        if (pill) {
-          pill.textContent = `Joined: ${formatDuration(Date.now() - (playerProfile.joinedAt || Date.now()))}`;
+        if (pill) pill.textContent = `Joined: ${formatDuration(Date.now() - (playerProfile.joinedAt || Date.now()))}`;
+      }
+
+      // 5) Step Links Card Marquee strictly on tickMs refresh rate
+      const linkTracks = document.querySelectorAll(".link-marquee-track");
+      if (linkTracks.length) {
+        linkMarqueeX -= Math.min(dtSec, 10) * 22;
+        if (linkMarqueeX < -100) linkMarqueeX = 100;
+        linkTracks.forEach(tr => tr.style.transform = `translate3d(${linkMarqueeX.toFixed(1)}%, 0, 0)`);
+      }
+
+      // 6) Step News Ticker (Global or User Page) strictly on tickMs refresh rate & News Ticker Speed (50%–200%)
+      const spdMult = (Number(window.QB_SETTINGS?.newsSpeed) || 100) / 100;
+      newsTickerX -= Math.min(dtSec, 10) * 14 * spdMult;
+      if (newsTickerX < -100) newsTickerX = 100;
+      const gTrack = $("global-news-track"), uTrack = $("user-news-track");
+      if (gTrack && !$("global-news-ticker")?.classList.contains("hidden")) {
+        gTrack.style.transform = `translate3d(${newsTickerX.toFixed(1)}vw, 0, 0)`;
+      }
+      if (uTrack && !$("user-news-ticker")?.classList.contains("hidden")) {
+        uTrack.style.transform = `translate3d(${newsTickerX.toFixed(1)}%, 0, 0)`;
+      }
+
+      // 7) Animate Card, Header & Sidebar Patterns (if bgRender === "anim_on")
+      if (window.QB_SETTINGS?.bgRender === "anim_on" && !document.hidden) {
+        if (playerProfile && !$("profile-view").classList.contains("hidden")) {
+          for (let i = 0; i < GPU_ANIM_TARGETS.length; i++) {
+            const t = GPU_ANIM_TARGETS[i], el = t.el(), c = t.cfg();
+            if (!el || !c) continue;
+            const pat = t.hdr ? (c.hpat || "none") : (c.pat || "none");
+            const on = t.hdr ? Boolean(c.hanim) : Boolean(c.anim);
+            const ang = t.hdr ? (c.hang ?? c.ang ?? 45) : (c.ang ?? 45);
+            const spd = t.hdr ? (c.hspd ?? c.spd ?? 35) : (c.spd ?? 35);
+            if (on && pat !== "none") {
+              const r = ang * Math.PI / 180, w = t.tile * 2;
+              t.x = (t.x + Math.cos(r) * spd * dtSec) % w;
+              t.y = (t.y + Math.sin(r) * spd * dtSec) % w;
+              el.style.transform = `translate3d(${t.x.toFixed(2)}px, ${t.y.toFixed(2)}px, 0)`;
+            } else if (el.style.transform !== "translate3d(0px, 0px, 0px)") {
+              el.style.transform = "translate3d(0px, 0px, 0px)";
+            }
+          }
+        }
+        for (let i = 0; i < sidebarAnimStates.length; i++) {
+          const s = sidebarAnimStates[i];
+          if (s.on && s.layer) {
+            const r = s.ang * Math.PI / 180, w = s.tile * 2;
+            s.x = (s.x + Math.cos(r) * s.spd * dtSec) % w;
+            s.y = (s.y + Math.sin(r) * s.spd * dtSec) % w;
+            s.layer.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0)`;
+          }
         }
       }
 
-      // B) Step Links Card Marquee strictly at chosen Game Update Interval
-      const tracks = document.querySelectorAll(".link-marquee-track");
-      if (tracks.length) {
-        marqueePos -= Math.min(dtSec, 10) * 22;
-        if (marqueePos < -100) marqueePos = 100;
-        tracks.forEach((tr) => {
-          tr.style.transform = `translate3d(${marqueePos.toFixed(1)}%, 0, 0)`;
-        });
-      }
-
-      // C) Cycle Slamo Card Header Font (respects Game Update Interval: max(100ms, tickMs))
-      const fontInterval = Math.max(100, tickMs);
-      if (ts - lastFontStepTs >= fontInterval) {
-        lastFontStepTs = ts;
-        const hdrTitle = $("slamo-hdr-title");
-        const card = $("profile-slamo-card");
-        if (hdrTitle && card && !card.classList.contains("hidden") && !document.hidden) {
-          fontCycleIdx = (fontCycleIdx + 1) % DEFAULT_FONTS_ONLY.length;
-          hdrTitle.style.setProperty("font-family", DEFAULT_FONTS_ONLY[fontCycleIdx][2], "important");
+      // 8) Typing Dots, Ban Timer & Achievements Check
+      if (ts - lastDotTs >= 1000) {
+        lastDotTs = ts;
+        dotFrameIdx = (dotFrameIdx + 1) % 4;
+        const bar = $("room-typing-bar");
+        if (bar) {
+          if (!activeTypers.length) bar.classList.add("hidden");
+          else {
+            bar.classList.remove("hidden");
+            const dots = ["", ".", "..", "..."][dotFrameIdx];
+            bar.textContent = activeTypers.length === 1 ? `${activeTypers[0]} is typing${dots}` : `${activeTypers[0]} + ${activeTypers.length - 1} others are typing${dots}`;
+          }
         }
+        const inp = $("room-chat-input"), sendB = $("room-chat-send");
+        if (inp && sendB) {
+          const remMs = (warnState.banUntil || 0) - Date.now();
+          if (remMs > 0) {
+            inp.disabled = true; sendB.disabled = true;
+            inp.placeholder = `Chat banned (${Math.floor(remMs / 60000)}m ${Math.floor((remMs % 60000) / 1000)}s remaining)`;
+          } else if (inp.disabled) {
+            inp.disabled = false; sendB.disabled = false;
+            inp.placeholder = "Chat with the room...";
+          }
+        }
+        if (typeof checkTimeAndSettingsAchievements === "function") checkTimeAndSettingsAchievements();
       }
     }
 
-    requestAnimationFrame(unifiedRefreshLoop);
+    requestAnimationFrame(window.animLoop);
+  };
+
+  if (typeof applyDisplayAndQuality === "function") applyDisplayAndQuality();
+  flushChatRender();
+  if (!localStorage.getItem("pc_tutorial_seen_v2")) setTimeout(() => startTutorial(), 1100);
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (RANDOM NEWS TICKER CYCLER) === -->
+<script>
+(() => {
+  let prevGlobalText = "";
+
+  // Watch the ticker tracks and swap in a new random message whenever they reset to the right edge
+  setInterval(() => {
+    const gTrack = $("global-news-track");
+    const uTrack = $("user-news-track");
+    const activeTrack = !$("global-news-ticker")?.classList.contains("hidden") ? gTrack : uTrack;
+    if (!activeTrack || typeof window.pickRandomTickerMessage !== "function") return;
+
+    const match = (activeTrack.style.transform || "").match(/translate3d\(([-\d.]+)/);
+    const xPos = match ? parseFloat(match[1]) : 100;
+
+    if (xPos > 92 && activeTrack.dataset.swapped !== "1") {
+      activeTrack.dataset.swapped = "1";
+      let nextMsg = window.pickRandomTickerMessage();
+      if (NEWS_TICKER_MESSAGES.length > 1 && nextMsg === prevGlobalText) {
+        nextMsg = window.pickRandomTickerMessage();
+      }
+      prevGlobalText = nextMsg;
+      if (gTrack) gTrack.textContent = nextMsg;
+      if (uTrack) uTrack.textContent = nextMsg;
+    } else if (xPos <= 92) {
+      activeTrack.dataset.swapped = "0";
+    }
+  }, 80);
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (OWNER NEWS TICKER MANAGER + BOTTOM SIDEBAR CONTROLS) === -->
+<style>
+/* Bottom Sidebar Controls Bar (Menu + Collapse Profiles) */
+#sidebar-bottom-bar{padding:10px 12px;border-top:1px solid #e3e5e8;background:#fff;display:flex;align-items:center;gap:8px;flex-shrink:0}
+#sidebar-bottom-bar .menu-dropdown-wrap{flex:1}
+#sidebar-bottom-bar #main-menu-trigger{width:100%;justify-content:center}
+#sidebar-bottom-bar .menu-dropdown-panel{top:auto!important;bottom:calc(100% + 6px)!important;left:0!important}
+
+/* Floating Bottom-Left "Profiles >" Pill When Sidebar Is Minimized */
+#restore-sidebar-fab{position:fixed;bottom:14px;left:14px;z-index:360;display:inline-flex;align-items:center;gap:6px;padding:8px 13px;border-radius:10px;border:2px solid #111;background:#fff;color:#111;font-size:.85rem;font-weight:800;box-shadow:3px 3px 0 #111;cursor:pointer}
+#restore-sidebar-fab:hover{background:#f4f4f4}
+
+/* Owner News Ticker Manager Modal Rows */
+.nt-msg-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;background:#fafafa;width:100%;font-size:.84rem;text-align:left}
+</style>
+
+<!-- Floating Bottom-Left Restore Button (Shown Only When Sidebar Is Collapsed) -->
+<button type="button" id="restore-sidebar-fab" class="hidden">
+  <span>Profiles</span>
+  <canvas id="restore-sb-chev" width="14" height="14"></canvas>
+</button>
+
+<!-- Owner-Only News Ticker Messages Modal -->
+<div id="owner-nt-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:460px">
+    <h3>Owner: News Ticker Messages</h3>
+    <div style="display:flex;gap:6px;width:100%">
+      <input id="in-new-nt-msg" type="text" placeholder="Type a new ticker message..." maxlength="180" style="flex:1;padding:8px 10px;border:1px solid #d4d4d4;border-radius:8px;font-size:.86rem">
+      <button type="button" id="add-nt-msg-btn" class="btn btn-primary">Add</button>
+    </div>
+    <div class="name-input-group">
+      <input id="in-search-nt-msg" type="text" placeholder="Search ticker messages...">
+    </div>
+    <div id="owner-nt-list" style="width:100%;max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+    <div class="modal-actions">
+      <button type="button" id="close-owner-nt-btn" class="btn btn-primary">Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // --- 1. Move Menu & Profiles Toggle to Bottom of Sidebar + Floating "Profiles >" Bottom-Left Tab ---
+  const sidebar = $("member-sidebar");
+  const menuWrap = document.querySelector(".menu-dropdown-wrap");
+  const toggleSideBtn = $("toggle-sidebar-btn");
+  const restoreFab = $("restore-sidebar-fab");
+
+  if (typeof drawVectorIcon === "function") {
+    drawVectorIcon($("restore-sb-chev"), "chev_right", "#111", 14);
   }
 
-  requestAnimationFrame(unifiedRefreshLoop);
+  if (sidebar && menuWrap && toggleSideBtn) {
+    const bottomBar = document.createElement("div");
+    bottomBar.id = "sidebar-bottom-bar";
+
+    // Change collapse button label to "< Profiles"
+    toggleSideBtn.innerHTML = `<canvas class="cv-icon" width="14" height="14" style="margin-right:4px"></canvas><span>Profiles</span>`;
+    if (typeof drawVectorIcon === "function") {
+      drawVectorIcon(toggleSideBtn.querySelector("canvas"), "chev_left", "#111", 14);
+    }
+
+    bottomBar.appendChild(menuWrap);
+    bottomBar.appendChild(toggleSideBtn);
+    sidebar.appendChild(bottomBar);
+
+    // Clean up empty top-left wrapper if nothing else is inside it
+    const oldLeftWrap = document.querySelector(".top-left-controls");
+    if (oldLeftWrap && oldLeftWrap.children.length <= 1) {
+      const bBtn = $("back-btn");
+      if (bBtn && oldLeftWrap.parentElement) {
+        oldLeftWrap.parentElement.insertBefore(bBtn, oldLeftWrap);
+      }
+      oldLeftWrap.remove();
+    }
+
+    const setSidebarCollapsed = (collapsed) => {
+      sidebar.classList.toggle("collapsed-away", collapsed);
+      document.body.classList.toggle("sidebar-hidden", collapsed);
+      restoreFab?.classList.toggle("hidden", !collapsed);
+    };
+
+    toggleSideBtn.onclick = () => setSidebarCollapsed(true);
+    if (restoreFab) restoreFab.onclick = () => setSidebarCollapsed(false);
+  }
+
+  // --- 2. Owner-Only News Ticker Messages Setting (with Search, Add & Delete + Firebase Sync) ---
+  const DEFAULT_NT_LIST = Array.isArray(window.NEWS_TICKER_MESSAGES) && window.NEWS_TICKER_MESSAGES.length
+    ? [...window.NEWS_TICKER_MESSAGES]
+    : [
+        "Welcome to Profile Customizer!",
+        "Click Slamo on huxagon's profile to level up the global milestones!",
+        "Import custom .ttf or .woff fonts in Border, Font & Text Colors!",
+        "Launch live polls and add scrolling links on your profile!",
+        "Remember to follow the Community Guidelines in Shared Room Chat!"
+      ];
+
+  window.LIVE_NT_MESSAGES = [...DEFAULT_NT_LIST];
+
+  window.pickRandomTickerMessage = function () {
+    const list = window.LIVE_NT_MESSAGES;
+    if (!list || !list.length) return "";
+    return list[Math.floor(Math.random() * list.length)];
+  };
+
+  // Add Owner-Only "News Ticker Messages" row inside News Ticker Customization
+  const ntTbody = document.querySelector("#in-nt-txt")?.closest("tbody");
+  if (ntTbody && !$("owner-nt-manage-row")) {
+    ntTbody.insertAdjacentHTML("beforeend", `
+      <tr id="owner-nt-manage-row" class="hidden">
+        <td class="settings-label-cell">News Ticker Messages (Owner)<span class="settings-desc">Add, search, or delete global ticker messages</span></td>
+        <td class="settings-action-cell"><button type="button" id="open-owner-nt-btn" class="btn btn-primary">Manage Messages</button></td>
+      </tr>
+    `);
+  }
+
+  // Also add an Owner-only shortcut inside the bottom-left Menu
+  const menuPanel = $("main-menu-panel");
+  if (menuPanel && !$("menu-owner-nt-btn")) {
+    const mBtn = document.createElement("button");
+    mBtn.type = "button";
+    mBtn.id = "menu-owner-nt-btn";
+    mBtn.className = "menu-item-btn hidden";
+    mBtn.innerHTML = `<span class="menu-item-left"><canvas width="15" height="15"></canvas><span>Ticker Messages</span></span>`;
+    if (typeof drawVectorIcon === "function") {
+      drawVectorIcon(mBtn.querySelector("canvas"), "scroll", "#111", 15);
+    }
+    menuPanel.appendChild(mBtn);
+    mBtn.onclick = () => {
+      menuPanel.classList.add("hidden");
+      openOwnerNtModal();
+    };
+  }
+
+  function syncOwnerNtVisibility() {
+    const isOwner = Boolean(verifiedByGoogle);
+    $("owner-nt-manage-row")?.classList.toggle("hidden", !isOwner);
+    $("menu-owner-nt-btn")?.classList.toggle("hidden", !isOwner);
+  }
+  setInterval(syncOwnerNtVisibility, 500);
+
+  function saveTickerMessagesToCloud() {
+    if (!verifiedByGoogle || !db) return;
+    db.ref("globalNewsTicker/messages").set(window.LIVE_NT_MESSAGES);
+  }
+
+  function renderOwnerNtList() {
+    const listEl = $("owner-nt-list");
+    if (!listEl) return;
+    const q = ($("in-search-nt-msg")?.value || "").trim().toLowerCase();
+    listEl.innerHTML = "";
+
+    const indexed = window.LIVE_NT_MESSAGES.map((text, idx) => ({ text, idx }))
+      .filter(item => !q || item.text.toLowerCase().includes(q));
+
+    if (!indexed.length) {
+      listEl.innerHTML = `<div class="bio-panel-empty" style="text-align:center;padding:12px">No matching ticker messages.</div>`;
+      return;
+    }
+
+    indexed.forEach(({ text, idx }) => {
+      const row = document.createElement("div");
+      row.className = "nt-msg-row";
+      row.innerHTML = `<span style="word-break:break-word;flex:1">${esc(text)}</span><button type="button" class="btn mini-reset-btn" style="color:#c53030;flex-shrink:0" title="Delete message">✕</button>`;
+      row.querySelector("button").onclick = () => {
+        if (!verifiedByGoogle) return;
+        window.LIVE_NT_MESSAGES.splice(idx, 1);
+        saveTickerMessagesToCloud();
+        renderOwnerNtList();
+        const nextMsg = window.pickRandomTickerMessage();
+        if ($("global-news-track")) $("global-news-track").textContent = nextMsg;
+        if ($("user-news-track")) $("user-news-track").textContent = nextMsg;
+      };
+      listEl.appendChild(row);
+    });
+  }
+
+  function openOwnerNtModal() {
+    if (!verifiedByGoogle) return;
+    $("in-new-nt-msg").value = "";
+    $("in-search-nt-msg").value = "";
+    renderOwnerNtList();
+    $("owner-nt-modal").classList.remove("hidden");
+    $("in-new-nt-msg").focus();
+  }
+
+  $("open-owner-nt-btn")?.addEventListener("click", openOwnerNtModal);
+  $("close-owner-nt-btn").onclick = () => $("owner-nt-modal").classList.add("hidden");
+  $("in-search-nt-msg").oninput = renderOwnerNtList;
+
+  $("add-nt-msg-btn").onclick = () => {
+    if (!verifiedByGoogle) return;
+    const val = $("in-new-nt-msg").value.trim();
+    if (!val) return;
+    window.LIVE_NT_MESSAGES.unshift(val);
+    $("in-new-nt-msg").value = "";
+    saveTickerMessagesToCloud();
+    renderOwnerNtList();
+    if ($("global-news-track")) $("global-news-track").textContent = val;
+    if ($("user-news-track")) $("user-news-track").textContent = val;
+  };
+  $("in-new-nt-msg").onkeydown = e => { if (e.key === "Enter") $("add-nt-msg-btn").click(); };
+
+  // Listen to globalNewsTicker/messages in Firebase so everyone gets live updates
+  const waitNtDb = setInterval(() => {
+    if (!db) return;
+    clearInterval(waitNtDb);
+    const ntRef = db.ref("globalNewsTicker/messages");
+    ntRef.on("value", snap => {
+      const val = snap.val();
+      if (Array.isArray(val)) {
+        window.LIVE_NT_MESSAGES = val.filter(x => typeof x === "string" && x.trim());
+      } else if (val && typeof val === "object") {
+        window.LIVE_NT_MESSAGES = Object.values(val).filter(x => typeof x === "string" && x.trim());
+      } else if (verifiedByGoogle && window.LIVE_NT_MESSAGES.length) {
+        ntRef.set(window.LIVE_NT_MESSAGES);
+      }
+
+      if (!$("owner-nt-modal").classList.contains("hidden")) {
+        renderOwnerNtList();
+      }
+      const curText = $("global-news-track")?.textContent || "";
+      if (!curText || !window.LIVE_NT_MESSAGES.includes(curText)) {
+        const fresh = window.pickRandomTickerMessage();
+        if ($("global-news-track")) $("global-news-track").textContent = fresh;
+        if ($("user-news-track")) $("user-news-track").textContent = fresh;
+      }
+    });
+  }, 300);
 })();
 </script>
