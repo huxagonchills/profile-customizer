@@ -3828,3 +3828,67 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   }, 300);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (EMPTY DEFAULT TICKER + CRASH FALLBACK MESSAGE) === -->
+<script>
+(() => {
+  const NT_FALLBACK_MSG = "If you see this, it means the news ticker messages have crashed and huxagon will now have to painstakingly write them all out again.";
+  const NT_LS_KEY = "pc_saved_nt_messages_v1";
+
+  // 1. Start with NO default messages unless saved in localStorage or Firebase
+  window.LIVE_NT_MESSAGES = [];
+  try {
+    const cached = JSON.parse(localStorage.getItem(NT_LS_KEY) || "null");
+    if (Array.isArray(cached) && cached.length > 0) {
+      window.LIVE_NT_MESSAGES = cached.filter((x) => typeof x === "string" && x.trim());
+    }
+  } catch (e) {}
+
+  // 2. Always return your exact fallback message when there are 0 messages
+  window.pickRandomTickerMessage = function () {
+    const list = Array.isArray(window.LIVE_NT_MESSAGES)
+      ? window.LIVE_NT_MESSAGES.filter((x) => typeof x === "string" && x.trim())
+      : [];
+    if (list.length === 0) return NT_FALLBACK_MSG;
+    return list[Math.floor(Math.random() * list.length)];
+  };
+
+  // Update the live ticker tracks right away
+  const initialDisplay = window.pickRandomTickerMessage();
+  if ($("global-news-track")) $("global-news-track").textContent = initialDisplay;
+  if ($("user-news-track")) $("user-news-track").textContent = initialDisplay;
+
+  // 3. Ensure Firebase sync never injects old defaults when the database list is empty
+  const waitEmptySync = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(waitEmptySync);
+
+    const ref = firebase.database().ref("globalNewsTicker/messages");
+    ref.on("value", (snap) => {
+      const val = snap.val();
+      let cloudList = [];
+      if (Array.isArray(val)) {
+        cloudList = val.filter((x) => typeof x === "string" && x.trim());
+      } else if (val && typeof val === "object") {
+        cloudList = Object.values(val).filter((x) => typeof x === "string" && x.trim());
+      }
+
+      window.LIVE_NT_MESSAGES = cloudList;
+      try {
+        localStorage.setItem(NT_LS_KEY, JSON.stringify(cloudList));
+      } catch (e) {}
+
+      if (cloudList.length === 0) {
+        if ($("global-news-track")) $("global-news-track").textContent = NT_FALLBACK_MSG;
+        if ($("user-news-track")) $("user-news-track").textContent = NT_FALLBACK_MSG;
+      } else {
+        const cur = $("global-news-track")?.textContent || "";
+        if (!cur || cur === NT_FALLBACK_MSG || !cloudList.includes(cur)) {
+          const fresh = window.pickRandomTickerMessage();
+          if ($("global-news-track")) $("global-news-track").textContent = fresh;
+          if ($("user-news-track")) $("user-news-track").textContent = fresh;
+        }
+      }
+    });
+  }, 300);
+})();
+</script>
