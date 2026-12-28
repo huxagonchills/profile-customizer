@@ -3660,3 +3660,114 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   }, 300);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX < PROFILES ARROW, CLEAN MENU BTN & PIXEL-ACCURATE RANDOM TICKER) === -->
+<script>
+(() => {
+  // 1. Fix "< Profiles" Left Arrow Canvas & Strip Extra Icons from "Menu" Button
+  const toggleSideBtn = $("toggle-sidebar-btn");
+  if (toggleSideBtn) {
+    toggleSideBtn.innerHTML = `<canvas id="sb-left-chev" class="cv-icon" width="14" height="14" style="margin-right:4px"></canvas><span>Profiles</span>`;
+    const c = $("sb-left-chev");
+    if (c) {
+      const x = c.getContext("2d");
+      x.clearRect(0, 0, 14, 14);
+      x.strokeStyle = "#111";
+      x.lineWidth = 1.8;
+      x.lineCap = "round";
+      x.lineJoin = "round";
+      x.beginPath();
+      x.moveTo(9.5, 3);
+      x.lineTo(4.5, 7);
+      x.lineTo(9.5, 11);
+      x.stroke();
+    }
+  }
+
+  const menuTrigger = $("main-menu-trigger");
+  if (menuTrigger) {
+    menuTrigger.textContent = "Menu";
+  }
+
+  // 2. Pixel-Accurate News Ticker Engine (Same Speed in Both Modes, Spawns Off Right Edge, Picks Random Every Loop)
+  let tickerPxX = null;
+  let lastCurrentMsg = "";
+
+  function pickNextRandomMsg() {
+    const list = Array.isArray(window.LIVE_NT_MESSAGES) && window.LIVE_NT_MESSAGES.length
+      ? window.LIVE_NT_MESSAGES
+      : ["Welcome to Profile Customizer!"];
+    if (list.length === 1) {
+      lastCurrentMsg = list[0];
+      return list[0];
+    }
+    let candidate = list[Math.floor(Math.random() * list.length)];
+    let guard = 0;
+    while (candidate === lastCurrentMsg && guard < 8) {
+      candidate = list[Math.floor(Math.random() * list.length)];
+      guard++;
+    }
+    lastCurrentMsg = candidate;
+    return candidate;
+  }
+
+  // Set initial random message
+  const initMsg = pickNextRandomMsg();
+  if ($("global-news-track")) $("global-news-track").textContent = initMsg;
+  if ($("user-news-track")) $("user-news-track").textContent = initMsg;
+
+  // Wrap window.animLoop so ticker uses exact pixel coordinates synced to Game Update Interval (tickMs)
+  const prevAnimLoop = window.animLoop;
+  let lastTickerFrameTs = 0;
+
+  window.animLoop = function (ts) {
+    const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
+
+    if (ts - lastTickerFrameTs >= tickMs) {
+      const dtSec = Math.min((ts - lastTickerFrameTs) / 1000, 10);
+      lastTickerFrameTs = ts;
+
+      const mode = window.QB_SETTINGS?.newsMode || "user_pages";
+      const container = mode === "global"
+        ? $("global-news-ticker")
+        : (mode === "user_pages" ? $("user-news-ticker") : null);
+      const track = mode === "global"
+        ? $("global-news-track")
+        : (mode === "user_pages" ? $("user-news-track") : null);
+
+      if (container && track && !container.classList.contains("hidden")) {
+        const cWidth = container.offsetWidth || 600;
+        const tWidth = track.offsetWidth || 200;
+
+        if (tickerPxX === null) {
+          tickerPxX = cWidth;
+        }
+
+        const speedMult = (Number(window.QB_SETTINGS?.newsSpeed) || 100) / 100;
+        const basePxPerSec = 95; // Uniform smooth speed across both Global and User-Page tickers
+        tickerPxX -= basePxPerSec * speedMult * dtSec;
+
+        if (tickerPxX < -tWidth) {
+          const nextMsg = pickNextRandomMsg();
+          if ($("global-news-track")) $("global-news-track").textContent = nextMsg;
+          if ($("user-news-track")) $("user-news-track").textContent = nextMsg;
+          tickerPxX = cWidth; // Respawn cleanly off the right edge
+        }
+
+        track.style.transform = `translate3d(${tickerPxX.toFixed(1)}px, 0, 0)`;
+      } else {
+        tickerPxX = null;
+      }
+    }
+
+    // Call original animLoop for cards, patterns, Slamo, Joined timer, etc., while keeping old ticker math from fighting
+    prevAnimLoop(ts);
+
+    // Re-apply pixel transform immediately after prevAnimLoop so old %/vw math never overrides it
+    const mode = window.QB_SETTINGS?.newsMode || "user_pages";
+    const track = mode === "global" ? $("global-news-track") : $("user-news-track");
+    if (track && tickerPxX !== null) {
+      track.style.transform = `translate3d(${tickerPxX.toFixed(1)}px, 0, 0)`;
+    }
+  };
+})();
+</script>
