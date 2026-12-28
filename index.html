@@ -5074,3 +5074,40 @@ body.tutorial-running #member-sidebar.tutorial-spotlight-ring {
   };
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (DIRECT PERCENTAGE MILESTONE BAR FIX) === -->
+<script>
+(() => {
+  window.renderSlamoNumbers = function (val) {
+    const count = Math.max(0, Number(val) || 0);
+    const valEl = $("slamo-counter-val");
+    if (valEl) valEl.textContent = count.toLocaleString();
+
+    let lvl = 1, next = 1;
+    while (count >= next) {
+      lvl++;
+      next *= 10;
+    }
+
+    const pct = Math.min(100, Math.max(0, (count / next) * 100));
+    const lblEl = $("slamo-ms-label");
+    const pctEl = $("slamo-ms-pct");
+    const barEl = $("slamo-bar-fill");
+
+    if (lblEl) lblEl.textContent = `Milestone ${lvl} (Target: ${next.toLocaleString()})`;
+    if (pctEl) pctEl.textContent = `${pct.toFixed(2)}%`;
+    if (barEl) barEl.style.width = `${pct.toFixed(2)}%`;
+
+    if (myOwnProfile && typeof unlockAchievement === "function") {
+      for (let m = 1; m <= 10; m++) {
+        if (count >= Math.pow(10, m - 1)) {
+          unlockAchievement(`slamo_m_${m}`);
+        }
+      }
+    }
+  };
+
+  if (typeof window.LATEST_SLAMO_COUNT === "number") {
+    window.renderSlamoNumbers(window.LATEST_SLAMO_COUNT);
+  }
+})();
+</script>
