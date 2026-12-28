@@ -2178,11 +2178,7 @@ details[open]>summary .cv-chev{transform:rotate(90deg)}
   // =========================================================================
   // EDIT YOUR NEWS TICKER TEXT RIGHT HERE:
   const NEWS_TICKER_MESSAGES = [
-  "Welcome to Profile Customizer!",
-  "Click Slamo on huxagon's profile to level up the global milestones!",
-  "Import custom .ttf or .woff fonts in Border, Font & Text Colors!",
-  "Launch live polls and add scrolling links on your profile!",
-  "Remember to follow the Community Guidelines in Shared Room Chat!"
+  "If you see this, it means the news ticker messages have crashed and huxagon will now have to painstakingly write them all out again."
 ];
 
 window.pickRandomTickerMessage = function () {
@@ -3769,5 +3765,66 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
       track.style.transform = `translate3d(${tickerPxX.toFixed(1)}px, 0, 0)`;
     }
   };
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PERMANENT NEWS TICKER SAVE) === -->
+<script>
+(() => {
+  const NT_LS_KEY = "pc_saved_nt_messages_v1";
+
+  // 1. Immediately load your saved ticker messages from localStorage on startup
+  try {
+    const cached = JSON.parse(localStorage.getItem(NT_LS_KEY) || "null");
+    if (Array.isArray(cached) && cached.length > 0) {
+      window.LIVE_NT_MESSAGES = cached;
+    }
+  } catch (e) {}
+
+  function persistTickerForever() {
+    try {
+      localStorage.setItem(NT_LS_KEY, JSON.stringify(window.LIVE_NT_MESSAGES));
+    } catch (e) {}
+    if (verifiedByGoogle && typeof firebase !== "undefined" && firebase.apps?.length) {
+      firebase.database().ref("globalNewsTicker/messages").set(window.LIVE_NT_MESSAGES);
+    }
+  }
+
+  // 2. Hook into Add & Delete buttons inside Owner News Ticker Manager
+  $("add-nt-msg-btn")?.addEventListener("click", () => {
+    setTimeout(persistTickerForever, 10);
+  });
+
+  $("owner-nt-list")?.addEventListener("click", (e) => {
+    if (e.target.closest("button")) {
+      setTimeout(persistTickerForever, 10);
+    }
+  });
+
+  // 3. Sync with Firebase without ever wiping your custom list
+  const waitSync = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(waitSync);
+
+    const ref = firebase.database().ref("globalNewsTicker/messages");
+    ref.on("value", (snap) => {
+      const val = snap.val();
+      let cloudList = [];
+      if (Array.isArray(val)) {
+        cloudList = val.filter((x) => typeof x === "string" && x.trim());
+      } else if (val && typeof val === "object") {
+        cloudList = Object.values(val).filter((x) => typeof x === "string" && x.trim());
+      }
+
+      if (cloudList.length > 0) {
+        window.LIVE_NT_MESSAGES = cloudList;
+        try {
+          localStorage.setItem(NT_LS_KEY, JSON.stringify(cloudList));
+        } catch (e) {}
+      } else if (verifiedByGoogle && window.LIVE_NT_MESSAGES.length > 0) {
+        // If cloud is empty, push our local list up instead of wiping it
+        ref.set(window.LIVE_NT_MESSAGES);
+      }
+    });
+  }, 300);
 })();
 </script>
