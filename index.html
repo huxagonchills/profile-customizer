@@ -4585,3 +4585,128 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   display: inline-block !important;
 }
 </style>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (INSTANT ACCOUNT BAN LOCKOUT FIX) === -->
+<script>
+(() => {
+  const BAN_LS_KEY = "pc_account_ban_until_v1";
+  let liveBanUntil = Number(localStorage.getItem(BAN_LS_KEY) || 0) || 0;
+  let liveBanReason = "Your account is temporarily restricted from accessing this site.";
+
+  function fmtBanClock(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  // Redraw crisp white lock icon so it is guaranteed visible
+  const lockCv = $("ban-lock-canvas");
+  if (lockCv) {
+    const x = lockCv.getContext("2d");
+    x.clearRect(0, 0, 96, 96);
+    x.strokeStyle = "#ffffff";
+    x.lineWidth = 6;
+    x.lineCap = "round";
+    x.lineJoin = "round";
+    x.beginPath();
+    x.roundRect(22, 42, 52, 40, 8);
+    x.stroke();
+    x.beginPath();
+    x.arc(48, 38, 17, Math.PI, 0);
+    x.stroke();
+    x.fillStyle = "#ffffff";
+    x.beginPath();
+    x.arc(48, 58, 4.5, 0, Math.PI * 2);
+    x.fill();
+    x.beginPath();
+    x.moveTo(48, 61);
+    x.lineTo(48, 70);
+    x.stroke();
+  }
+
+  // Write ban to BOTH `accountBans/{uid}` and `rooms/{room}/profiles/{uid}` so it triggers instantaneously
+  const confirmBanBtn = $("confirm-owner-ban-btn");
+  if (confirmBanBtn) {
+    confirmBanBtn.onclick = () => {
+      if (!verifiedByGoogle || !viewingUid || !db || !playerProfile) return;
+      const durationMs = Number($("in-ban-duration")?.value) || 300000;
+      const reason = ($("in-ban-reason")?.value || "").trim() || "Your account has been temporarily restricted from accessing this site.";
+      const banUntil = Date.now() + durationMs;
+
+      db.ref(`accountBans/${viewingUid}`).set({
+        banUntil,
+        reason,
+        username: playerProfile.username,
+        issuedAt: Date.now()
+      }).catch(() => {});
+
+      db.ref(`rooms/${roomName}/profiles/${viewingUid}/bannedUntil`).set(banUntil).catch(() => {});
+      db.ref(`rooms/${roomName}/profiles/${viewingUid}/banReason`).set(reason).catch(() => {});
+
+      $("owner-ban-modal")?.classList.add("hidden");
+    };
+  }
+
+  // Listen to both paths in Firebase for real-time instant ban enforcement
+  const attachBanListeners = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length || !myUid) return;
+    clearInterval(attachBanListeners);
+    const fdb = firebase.database();
+
+    const applyBanData = (until, reason) => {
+      const ts = Number(until) || 0;
+      if (ts > Date.now()) {
+        liveBanUntil = ts;
+        if (reason) liveBanReason = reason;
+        localStorage.setItem(BAN_LS_KEY, String(ts));
+      } else {
+        liveBanUntil = 0;
+        localStorage.removeItem(BAN_LS_KEY);
+      }
+    };
+
+    fdb.ref(`accountBans/${myUid}`).on("value", (snap) => {
+      const val = snap.val();
+      applyBanData(val?.banUntil, val?.reason);
+    });
+
+    fdb.ref(`rooms/${roomName}/profiles/${myUid}`).on("value", (snap) => {
+      const prof = snap.val();
+      if (prof && prof.bannedUntil !== undefined) {
+        applyBanData(prof.bannedUntil, prof.banReason);
+      }
+    });
+  }, 200);
+
+  // Unkillable requestAnimationFrame loop that locks the screen pitch-black the instant liveBanUntil > Date.now()
+  function enforceBanOverlayLoop() {
+    const screen = $("account-ban-screen");
+    if (screen) {
+      const rem = liveBanUntil - Date.now();
+      if (rem > 0 && !verifiedByGoogle) {
+        screen.classList.remove("hidden");
+        screen.style.display = "flex";
+        const tEl = $("account-ban-timer");
+        const sEl = $("account-ban-sub");
+        if (tEl) tEl.textContent = fmtBanClock(rem);
+        if (sEl) sEl.textContent = liveBanReason;
+
+        const au = $("music-player-body")?.querySelector("audio");
+        if (au && !au.paused) au.pause();
+      } else {
+        if (liveBanUntil > 0 && rem <= 0) {
+          liveBanUntil = 0;
+          localStorage.removeItem(BAN_LS_KEY);
+        }
+        screen.classList.add("hidden");
+        screen.style.display = "none";
+      }
+    }
+    requestAnimationFrame(enforceBanOverlayLoop);
+  }
+  requestAnimationFrame(enforceBanOverlayLoop);
+})();
+</script>
