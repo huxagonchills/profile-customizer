@@ -4710,3 +4710,157 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   requestAnimationFrame(enforceBanOverlayLoop);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (BULLETPROOF INSTANT BAN & GLOBAL BROADCAST) === -->
+<script>
+(() => {
+  const BAN_LS_KEY = "pc_account_ban_until_v1";
+  let liveBanUntil = Number(localStorage.getItem(BAN_LS_KEY) || 0) || 0;
+  let liveBanReason = "Your account is temporarily restricted from accessing this site.";
+
+  function fmtBanTimer(ms) {
+    const totalSec = Math.max(0, Math.ceil(ms / 1000));
+    const d = Math.floor(totalSec / 86400);
+    const h = Math.floor((totalSec % 86400) / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    const pad = (n) => String(n).padStart(2, "0");
+    return d > 0 ? `${d}d ${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(h)}:${pad(m)}:${pad(s)}`;
+  }
+
+  // 1. Wire "Ban Account" button to write to BOTH `rooms/{room}/bans/{uid}` AND `accountBans/{uid}`
+  const banBtn = $("confirm-owner-ban-btn");
+  if (banBtn) {
+    banBtn.onclick = () => {
+      if (!verifiedByGoogle || !viewingUid || !playerProfile) return;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      const durationMs = Number($("in-ban-duration")?.value) || 300000;
+      const reason = ($("in-ban-reason")?.value || "").trim() || "Your account has been temporarily restricted from accessing this site.";
+      const banUntil = Date.now() + durationMs;
+
+      const payload = {
+        banUntil,
+        reason,
+        username: playerProfile.username,
+        issuedAt: Date.now()
+      };
+
+      fdb.ref(`rooms/${activeRoom}/bans/${viewingUid}`).set(payload);
+      fdb.ref(`accountBans/${viewingUid}`).set(payload).catch(() => {});
+      $("owner-ban-modal")?.classList.add("hidden");
+    };
+  }
+
+  // 2. Wire "Broadcast" button to write to BOTH `rooms/{room}/broadcast` AND `globalBroadcast`
+  const sendBcBtn = $("send-broadcast-btn");
+  if (sendBcBtn) {
+    sendBcBtn.onclick = () => {
+      if (!verifiedByGoogle) return;
+      const msg = ($("in-global-broadcast")?.value || "").trim();
+      if (!msg) return;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const payload = {
+        text: msg,
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+        ts: Date.now()
+      };
+
+      fdb.ref(`rooms/${activeRoom}/broadcast`).set(payload);
+      fdb.ref("globalBroadcast").set(payload).catch(() => {});
+      $("owner-broadcast-modal")?.classList.add("hidden");
+    };
+  }
+
+  // 3. Global Broadcast Overlay Trigger (Dims screen heavily + white center text for 5 seconds)
+  let handledBcIds = new Set();
+  let bcFadeOutT = null, bcHideT = null;
+
+  function triggerGlobalBroadcast(b) {
+    if (!b || !b.text || !b.id || handledBcIds.has(b.id)) return;
+    // Only show broadcasts sent within the last 15 seconds so old messages don't replay on page refresh
+    if (Date.now() - (Number(b.ts) || 0) > 15000) {
+      handledBcIds.add(b.id);
+      return;
+    }
+    handledBcIds.add(b.id);
+
+    const ov = $("global-broadcast-overlay");
+    const tx = $("global-broadcast-text");
+    if (!ov || !tx) return;
+
+    clearTimeout(bcFadeOutT);
+    clearTimeout(bcHideT);
+    tx.textContent = b.text;
+    ov.classList.remove("hidden");
+    ov.style.display = "flex";
+    requestAnimationFrame(() => ov.classList.add("active"));
+
+    bcFadeOutT = setTimeout(() => {
+      ov.classList.remove("active");
+      bcHideT = setTimeout(() => {
+        ov.classList.add("hidden");
+        ov.style.display = "none";
+      }, 500);
+    }, 5000);
+  }
+
+  // 4. Attach Firebase Listeners via Unkillable requestAnimationFrame Waiter
+  let listenersAttached = false;
+  function hookRealtimeModeration() {
+    if (!listenersAttached && typeof firebase !== "undefined" && firebase.apps?.length && myUid) {
+      listenersAttached = true;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const handleBanSnap = (snap) => {
+        const val = snap.val();
+        const until = Number(val?.banUntil) || 0;
+        if (until > Date.now()) {
+          liveBanUntil = until;
+          if (val?.reason) liveBanReason = val.reason;
+          localStorage.setItem(BAN_LS_KEY, String(until));
+        } else if (val === null || until <= Date.now()) {
+          liveBanUntil = 0;
+          localStorage.removeItem(BAN_LS_KEY);
+        }
+      };
+
+      fdb.ref(`rooms/${activeRoom}/bans/${myUid}`).on("value", handleBanSnap);
+      fdb.ref(`accountBans/${myUid}`).on("value", handleBanSnap);
+
+      fdb.ref(`rooms/${activeRoom}/broadcast`).on("value", (snap) => triggerGlobalBroadcast(snap.val()));
+      fdb.ref("globalBroadcast").on("value", (snap) => triggerGlobalBroadcast(snap.val()));
+    }
+
+    // Enforce Pitch-Black Lockout Screen Every Frame
+    const screen = $("account-ban-screen");
+    if (screen) {
+      const rem = liveBanUntil - Date.now();
+      if (rem > 0 && !verifiedByGoogle) {
+        screen.classList.remove("hidden");
+        screen.style.display = "flex";
+        const tEl = $("account-ban-timer");
+        const sEl = $("account-ban-sub");
+        if (tEl) tEl.textContent = fmtBanTimer(rem);
+        if (sEl) sEl.textContent = liveBanReason;
+
+        const au = $("music-player-body")?.querySelector("audio");
+        if (au && !au.paused) au.pause();
+      } else {
+        if (liveBanUntil > 0 && rem <= 0) {
+          liveBanUntil = 0;
+          localStorage.removeItem(BAN_LS_KEY);
+        }
+        screen.classList.add("hidden");
+        screen.style.display = "none";
+      }
+    }
+
+    requestAnimationFrame(hookRealtimeModeration);
+  }
+
+  requestAnimationFrame(hookRealtimeModeration);
+})();
+</script>
