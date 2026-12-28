@@ -3932,3 +3932,95 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   cursor: default !important;
 }
 </style>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PIXEL-ACCURATE LINKS MARQUEE LOOP) === -->
+<script>
+(() => {
+  const linkOffsets = new WeakMap();
+  const prevAnimLoop = window.animLoop;
+  let lastLinksTs = 0;
+
+  window.animLoop = function (ts) {
+    prevAnimLoop(ts);
+
+    const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
+    if (ts - lastLinksTs >= tickMs) {
+      const dtSec = Math.min((ts - lastLinksTs) / 1000, 10);
+      lastLinksTs = ts;
+
+      document.querySelectorAll(".link-marquee-btn").forEach((btn) => {
+        const track = btn.querySelector(".link-marquee-track");
+        if (!track) return;
+
+        const boxW = btn.offsetWidth || 240;
+        const txtW = track.offsetWidth || 120;
+        let x = linkOffsets.has(btn) ? linkOffsets.get(btn) : boxW;
+
+        // Pause when hovered, otherwise move at 65px/sec synced to Game Update Interval
+        if (!btn.matches(":hover")) {
+          x -= 65 * dtSec;
+        }
+
+        // Only respawn off the right edge AFTER the entire link text has exited the left edge
+        if (x < -txtW) {
+          x = boxW;
+        }
+
+        linkOffsets.set(btn, x);
+        track.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0)`;
+      });
+    }
+  };
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (DYNAMIC "THERE ARE CURRENTLY [MSGS] MESSAGES." TICKER) === -->
+<script>
+(() => {
+  const NT_FALLBACK_MSG = "If you see this, it means the news ticker messages have crashed and huxagon will now have to painstakingly write them all out again.";
+
+  function getWrittenMessages() {
+    return Array.isArray(window.LIVE_NT_MESSAGES)
+      ? window.LIVE_NT_MESSAGES.filter((x) => typeof x === "string" && x.trim())
+      : [];
+  }
+
+  function buildDynamicCountMessage(count) {
+    return `There are currently ${count} ${count === 1 ? "message" : "messages"}.`;
+  }
+
+  // Override pickRandomTickerMessage to include the live dynamic count message in the random pool
+  // (When 0 written messages exist, randomly alternates between the crash fallback and "There are currently 0 messages.")
+  window.pickRandomTickerMessage = function () {
+    const written = getWrittenMessages();
+    const countMsg = buildDynamicCountMessage(written.length);
+    const pool = written.length === 0
+      ? [NT_FALLBACK_MSG, countMsg]
+      : [...written, countMsg];
+    return pool[Math.floor(Math.random() * pool.length)];
+  };
+
+  // Allow both the crash fallback AND "There are currently X messages." through the textContent guard
+  const nodeTextDesc = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+  ["global-news-track", "user-news-track"].forEach((id) => {
+    const el = $(id);
+    if (!el || !nodeTextDesc) return;
+
+    Object.defineProperty(el, "textContent", {
+      configurable: true,
+      get() {
+        return nodeTextDesc.get.call(this);
+      },
+      set(val) {
+        const written = getWrittenMessages();
+        const isDynamicCount = typeof val === "string" && /^There are currently \d+ messages?\.$/.test(val);
+        const finalMsg = (written.length === 0 && !isDynamicCount) ? NT_FALLBACK_MSG : val;
+        nodeTextDesc.set.call(this, finalMsg);
+      }
+    });
+  });
+
+  // Immediately refresh the currently displayed ticker text so it starts cleanly
+  const firstPick = window.pickRandomTickerMessage();
+  if ($("global-news-track")) $("global-news-track").textContent = firstPick;
+  if ($("user-news-track")) $("user-news-track").textContent = firstPick;
+})();
+</script>
