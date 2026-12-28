@@ -4970,3 +4970,107 @@ body.tutorial-running #member-sidebar.tutorial-spotlight-ring {
   requestAnimationFrame(banAndTutorialFrame);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SLAMO RESET FIX + VISITOR PROFILE SONG SYNC) === -->
+<script>
+(() => {
+  // --- 1. Fix Owner "Reset Counter" Button for Slamo ---
+  window.SLAMO_RESET_IN_PROGRESS = false;
+
+  const oldRst = $("reset-slamo-counter-btn");
+  if (oldRst) {
+    const cleanRst = oldRst.cloneNode(true);
+    oldRst.parentNode.replaceChild(cleanRst, oldRst);
+
+    let step = 0, t = null;
+    cleanRst.onclick = async () => {
+      if (!verifiedByGoogle) return;
+      clearTimeout(t);
+
+      if (step === 0) {
+        step = 1;
+        cleanRst.textContent = "Confirm Reset?";
+        cleanRst.style.background = "#fff5f5";
+        t = setTimeout(() => {
+          step = 0;
+          cleanRst.textContent = "Reset Counter";
+          cleanRst.style.background = "";
+        }, 4000);
+        return;
+      }
+
+      step = 0;
+      cleanRst.textContent = "Reset Counter";
+      cleanRst.style.background = "";
+      window.SLAMO_RESET_IN_PROGRESS = true;
+
+      // Clear local backups and reset UI immediately
+      window.LATEST_SLAMO_COUNT = 0;
+      localStorage.setItem("pc_slamo_count_v2", "0");
+      localStorage.setItem("pc_slamo_backup_v1", "0");
+      if (typeof renderSlamoNumbers === "function") renderSlamoNumbers(0);
+
+      // Push 0 to Firebase Realtime Database
+      if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        try {
+          await firebase.database().ref("globalSlamo/count").set(0);
+        } catch (err) {
+          alert("Firebase rejected reset—make sure YOUR_GMAIL@gmail.com is set in Firebase Realtime Database Rules.");
+        }
+      }
+
+      // Strip Cleared Milestone 1..10 badges from your profile
+      if (myOwnProfile) {
+        myOwnProfile.unlockedBadges = (myOwnProfile.unlockedBadges || []).filter((id) => !id.startsWith("slamo_m_"));
+        myOwnProfile.equippedBadges = (myOwnProfile.equippedBadges || []).filter((id) => !id.startsWith("slamo_m_"));
+        if (myOwnProfile.achDates) {
+          for (let i = 1; i <= 10; i++) delete myOwnProfile.achDates[`slamo_m_${i}`];
+        }
+        updateVisuals();
+        saveAll(true);
+      }
+
+      setTimeout(() => {
+        window.SLAMO_RESET_IN_PROGRESS = false;
+      }, 1500);
+    };
+  }
+
+  // --- 2. Fix Profile Songs Not Loading When Viewing Other Users ---
+  // Allow larger audio files (up to ~9.5MB base64) to sync to Firebase instead of cutting off at 1.4MB
+  window.pushMyProfileToCloud = function () {
+    if (!db || !myOwnProfile) return;
+    if (isHuxName(myOwnProfile.username) && !verifiedByGoogle) return;
+    const songObj = myOwnProfile.mus?.song;
+    const safeSong = songObj && songObj.src && songObj.src.length < 13500000 ? songObj : null;
+
+    const payload = {
+      ...myOwnProfile,
+      uid: myUid,
+      mus: { ...myOwnProfile.mus, song: safeSong },
+      gal: { ...myOwnProfile.gal, photos: (myOwnProfile.gal?.photos || []).slice(0, 25) }
+    };
+    db.ref(`rooms/${roomName}/profiles/${myUid}`).set(payload).catch(() => {});
+  };
+
+  // Re-upload your own profile once Firebase is ready so your song is stored in the cloud
+  const syncMySongOnce = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length || !myOwnProfile) return;
+    clearInterval(syncMySongOnce);
+    window.pushMyProfileToCloud();
+  }, 500);
+
+  // Force music player to re-render fresh whenever switching to any user's profile
+  const prevOpenProf = window.openProfile;
+  window.openProfile = function () {
+    lastMusicKey = "";
+    prevOpenProf();
+    if (typeof renderMusic === "function") {
+      renderMusic();
+      const au = $("music-player-body")?.querySelector("audio");
+      if (au && (window.QB_SETTINGS?.autoplay || "on") === "on" && !window.TUTORIAL_ACTIVE) {
+        au.play().catch(() => {});
+      }
+    }
+  };
+})();
+</script>
