@@ -7154,3 +7154,203 @@ body.has-global-ticker #pbg-pattern-wrap {
   if (playerProfile) repaintAllUnified();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (MASTER THEME CONTROLS DROPDOWN FOR EVERYONE) === -->
+<script>
+(() => {
+  const setSec = $("settings-section");
+  const firstCat = setSec?.querySelector(":scope > details.settings-category");
+  if (!setSec || !firstCat || $("master-theme-cat")) return;
+
+  const masterCat = document.createElement("details");
+  masterCat.id = "master-theme-cat";
+  masterCat.className = "settings-category";
+  masterCat.innerHTML = `
+    <summary>Master Theme Controls (Edit All Cards)<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+    <div class="sub-category-wrap">
+      <details class="sub-category">
+        <summary>All Colors &amp; Borders<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+        <table class="settings-table"><tbody>
+          <tr><td class="settings-label-cell">Every Card Background<span class="settings-desc">Sets fill color for all cards, banner &amp; ticker</span></td><td class="settings-action-cell"><input id="mst-card-bg" class="color-swatch-input" type="color" value="#ffffff"></td></tr>
+          <tr><td class="settings-label-cell">Every Header Background<span class="settings-desc">Sets header bar color for all cards</span></td><td class="settings-action-cell"><input id="mst-hdr-bg" class="color-swatch-input" type="color" value="#fafafa"></td></tr>
+          <tr><td class="settings-label-cell">Every Header Text Color<span class="settings-desc">Sets header title color for all cards</span></td><td class="settings-action-cell"><input id="mst-hdr-col" class="color-swatch-input" type="color" value="#111111"></td></tr>
+          <tr><td class="settings-label-cell">Every Body Text &amp; Accent<span class="settings-desc">Sets text, poll bars &amp; link text across all cards</span></td><td class="settings-action-cell"><input id="mst-txt-col" class="color-swatch-input" type="color" value="#111111"></td></tr>
+          <tr><td class="settings-label-cell">Every Border &amp; Shadow<span class="settings-desc">Sets outline &amp; drop shadow across all cards</span></td><td class="settings-action-cell"><input id="mst-brd-col" class="color-swatch-input" type="color" value="#111111"></td></tr>
+        </tbody></table>
+      </details>
+
+      <details class="sub-category">
+        <summary>Every Card Body Pattern &amp; Animation<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+        <table class="settings-table"><tbody>
+          <tr><td class="settings-label-cell">Every Body Pattern<span class="settings-desc">Overlay texture on all cards &amp; banner</span></td><td class="settings-action-cell"><select id="mst-body-pat" class="pattern-select"><option value="">-- Keep Individual --</option><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+          <tr><td class="settings-label-cell">Every Body Pattern Color<span class="settings-desc">Pattern tint color across all cards</span></td><td class="settings-action-cell"><input id="mst-body-patcol" class="color-swatch-input" type="color" value="#808080"></td></tr>
+          <tr><td class="settings-label-cell">Animate Every Body Pattern<span class="settings-desc">Toggle sliding animation on all card bodies</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="mst-banim-off" class="toggle-pill-btn">All Off</button><button type="button" id="mst-banim-on" class="toggle-pill-btn">All On</button></div></td></tr>
+          <tr><td class="settings-label-cell">Every Body Angle<span class="settings-desc">Slide direction for all card bodies (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="mst-body-ang" type="range" min="0" max="360" value="45"><span id="lbl-mst-body-ang" class="slider-value-tag">45°</span></div></td></tr>
+          <tr><td class="settings-label-cell">Every Body Speed<span class="settings-desc">Slide speed for all card bodies</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="mst-body-spd" type="range" min="5" max="150" value="35"><span id="lbl-mst-body-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        </tbody></table>
+      </details>
+
+      <details class="sub-category">
+        <summary>Every Header Pattern &amp; Animation<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+        <table class="settings-table"><tbody>
+          <tr><td class="settings-label-cell">Every Header Pattern<span class="settings-desc">Overlay texture on all card headers</span></td><td class="settings-action-cell"><select id="mst-hdr-pat" class="pattern-select"><option value="">-- Keep Individual --</option><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+          <tr><td class="settings-label-cell">Every Header Pattern Color<span class="settings-desc">Pattern tint color across all headers</span></td><td class="settings-action-cell"><input id="mst-hdr-patcol" class="color-swatch-input" type="color" value="#808080"></td></tr>
+          <tr><td class="settings-label-cell">Animate Every Header Pattern<span class="settings-desc">Toggle sliding animation on all card headers</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="mst-hanim-off" class="toggle-pill-btn">All Off</button><button type="button" id="mst-hanim-on" class="toggle-pill-btn">All On</button></div></td></tr>
+          <tr><td class="settings-label-cell">Every Header Angle<span class="settings-desc">Slide direction for all headers (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="mst-hdr-ang" type="range" min="0" max="360" value="45"><span id="lbl-mst-hdr-ang" class="slider-value-tag">45°</span></div></td></tr>
+          <tr><td class="settings-label-cell">Every Header Speed<span class="settings-desc">Slide speed for all headers</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="mst-hdr-spd" type="range" min="5" max="150" value="35"><span id="lbl-mst-hdr-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+        </tbody></table>
+      </details>
+    </div>
+  `;
+
+  if (typeof drawVectorIcon === "function") {
+    masterCat.querySelectorAll(".cv-chev").forEach((cv) => drawVectorIcon(cv, "chev_right", "#111", 14));
+  }
+  masterCat.addEventListener("toggle", () => {
+    if (!masterCat.open) masterCat.querySelectorAll("details.sub-category").forEach((s) => (s.open = false));
+  });
+
+  setSec.insertBefore(masterCat, firstCat);
+
+  const ALL_CARDS = ["bio", "info", "mus", "gal", "fd", "poll", "links"];
+  function mutateAllTargets(fn, shouldSave = false) {
+    if (!playerProfile || viewingUid) return;
+    const nt = typeof getNewsTickerStyle === "function" ? getNewsTickerStyle() : (playerProfile.newsTicker = playerProfile.newsTicker || {});
+    playerProfile.slamo = playerProfile.slamo || {};
+    fn(playerProfile, ALL_CARDS, nt, playerProfile.slamo);
+    updateVisuals();
+    if (shouldSave) saveAll(true);
+  }
+
+  // Colors & Borders
+  $("mst-card-bg").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    p.bn.bg = v; p.set.bg = v; nt.bg = v; sl.bg = v;
+    cards.forEach((k) => { if (p[k]) p[k].bg = v; });
+  });
+  $("mst-card-bg").onchange = () => saveAll(true);
+
+  $("mst-hdr-bg").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    p.set.catBg = v; sl.hbg = v;
+    cards.forEach((k) => { if (p[k]) p[k].hbg = v; });
+  });
+  $("mst-hdr-bg").onchange = () => saveAll(true);
+
+  $("mst-hdr-col").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    p.set.lbl = v; sl.hcol = v;
+    cards.forEach((k) => { if (p[k]) p[k].hcol = v; });
+  });
+  $("mst-hdr-col").onchange = () => saveAll(true);
+
+  $("mst-txt-col").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    p.bn.ncol = v; nt.txt = v; sl.txt = v; sl.barCol = v;
+    p.bio.tcol = v; p.info.tcol = v; p.mus.txt = v;
+    p.fd.ptxt = v; p.poll.promptCol = v; p.poll.optCol = v; p.poll.barCol = v;
+    p.links.btnTxt = v;
+  });
+  $("mst-txt-col").onchange = () => saveAll(true);
+
+  $("mst-brd-col").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    p.bn.brd = v; p.set.brd = v; nt.brd = v; sl.brd = v;
+    cards.forEach((k) => { if (p[k]) p[k].brd = v; });
+  });
+  $("mst-brd-col").onchange = () => saveAll(true);
+
+  // Every Card Body Pattern & Animation
+  $("mst-body-pat").onchange = (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    mutateAllTargets((p, cards, nt, sl) => {
+      p.bn.pat = v; p.set.pat = v; nt.pat = v; sl.pat = v;
+      cards.forEach((k) => { if (p[k]) p[k].pat = v; });
+    }, true);
+  };
+
+  $("mst-body-patcol").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    p.bn.patCol = v; p.set.patCol = v; nt.patCol = v; sl.patCol = v;
+    cards.forEach((k) => { if (p[k]) p[k].patCol = v; });
+  });
+  $("mst-body-patcol").onchange = () => saveAll(true);
+
+  $("mst-banim-off").onclick = () => mutateAllTargets((p, cards, nt, sl) => {
+    p.bn.anim = false; p.set.anim = false; nt.anim = false; sl.anim = false;
+    cards.forEach((k) => { if (p[k]) p[k].anim = false; });
+  }, true);
+
+  $("mst-banim-on").onclick = () => mutateAllTargets((p, cards, nt, sl) => {
+    p.bn.anim = true; p.set.anim = true; nt.anim = true; sl.anim = true;
+    cards.forEach((k) => { if (p[k]) p[k].anim = true; });
+  }, true);
+
+  $("mst-body-ang").oninput = (e) => {
+    const v = +e.target.value;
+    $("lbl-mst-body-ang").textContent = `${v}°`;
+    mutateAllTargets((p, cards, nt, sl) => {
+      p.bn.ang = v; p.set.ang = v; nt.ang = v; sl.ang = v;
+      cards.forEach((k) => { if (p[k]) p[k].ang = v; });
+    });
+    saveAll();
+  };
+
+  $("mst-body-spd").oninput = (e) => {
+    const v = +e.target.value;
+    $("lbl-mst-body-spd").textContent = `${v} px/s`;
+    mutateAllTargets((p, cards, nt, sl) => {
+      p.bn.spd = v; p.set.spd = v; nt.spd = v; sl.spd = v;
+      cards.forEach((k) => { if (p[k]) p[k].spd = v; });
+    });
+    saveAll();
+  };
+
+  // Every Header Pattern & Animation
+  $("mst-hdr-pat").onchange = (e) => {
+    const v = e.target.value;
+    if (!v) return;
+    mutateAllTargets((p, cards, nt, sl) => {
+      sl.hpat = v;
+      cards.forEach((k) => { if (p[k]) p[k].hpat = v; });
+    }, true);
+  };
+
+  $("mst-hdr-patcol").oninput = (e) => mutateAllTargets((p, cards, nt, sl) => {
+    const v = e.target.value;
+    sl.hpatCol = v;
+    cards.forEach((k) => { if (p[k]) p[k].hpatCol = v; });
+  });
+  $("mst-hdr-patcol").onchange = () => saveAll(true);
+
+  $("mst-hanim-off").onclick = () => mutateAllTargets((p, cards, nt, sl) => {
+    sl.hanim = false;
+    cards.forEach((k) => { if (p[k]) p[k].hanim = false; });
+  }, true);
+
+  $("mst-hanim-on").onclick = () => mutateAllTargets((p, cards, nt, sl) => {
+    sl.hanim = true;
+    cards.forEach((k) => { if (p[k]) p[k].hanim = true; });
+  }, true);
+
+  $("mst-hdr-ang").oninput = (e) => {
+    const v = +e.target.value;
+    $("lbl-mst-hdr-ang").textContent = `${v}°`;
+    mutateAllTargets((p, cards, nt, sl) => {
+      sl.hang = v;
+      cards.forEach((k) => { if (p[k]) p[k].hang = v; });
+    });
+    saveAll();
+  };
+
+  $("mst-hdr-spd").oninput = (e) => {
+    const v = +e.target.value;
+    $("lbl-mst-hdr-spd").textContent = `${v} px/s`;
+    mutateAllTargets((p, cards, nt, sl) => {
+      sl.hspd = v;
+      cards.forEach((k) => { if (p[k]) p[k].hspd = v; });
+    });
+    saveAll();
+  };
+})();
+</script>
