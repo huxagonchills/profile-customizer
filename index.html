@@ -8993,3 +8993,237 @@ body.has-global-ticker #pbg-pattern-wrap {
   if (playerProfile) window.updateVisuals();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (RESTORE CHAT/LIKES + SKETCHBOOK BRUSH/FILL/ERASER DROPDOWN) === -->
+<script>
+(() => {
+  // 1. Restore Live Chat, Likes & Room Sync in "global-lobby"
+  if (typeof connectFirebaseRoom === "function" && typeof firebase !== "undefined" && firebase.apps?.length) {
+    connectFirebaseRoom("global-lobby");
+  }
+
+  // Ensure chat & like buttons always target the active Firebase room cleanly
+  const chatSendBtn = $("room-chat-send");
+  if (chatSendBtn) {
+    const prevClick = chatSendBtn.onclick;
+    chatSendBtn.onclick = () => {
+      if (typeof prevClick === "function") prevClick();
+      if (typeof flushChatRender === "function") flushChatRender();
+    };
+  }
+
+  const likeBtn = $("mp-like-btn");
+  if (likeBtn && typeof firebase !== "undefined" && firebase.apps?.length) {
+    likeBtn.onclick = () => {
+      if (!viewingUid || !myUid || viewingUid === myUid) return;
+      const fdb = firebase.database();
+      const targetLikeRef = fdb.ref(`rooms/global-lobby/likes/${viewingUid}/${myUid}`);
+      targetLikeRef.once("value", (snap) => {
+        if (snap.exists()) {
+          targetLikeRef.remove();
+        } else {
+          targetLikeRef.set(true);
+        }
+      });
+    };
+  }
+
+  // Re-attach live listener for profile likes count so hearts update immediately
+  let likesHooked = false;
+  function ensureLikesAndChatAlive() {
+    if (!likesHooked && typeof firebase !== "undefined" && firebase.apps?.length) {
+      likesHooked = true;
+      const fdb = firebase.database();
+      fdb.ref("rooms/global-lobby/likes").on("value", (snap) => {
+        window.allRoomLikes = snap.val() || {};
+        const activeUid = viewingUid || myUid;
+        const count = Object.keys(window.allRoomLikes[activeUid] || {}).length;
+        const cntEl = $("mp-like-count");
+        if (cntEl) cntEl.textContent = String(count);
+        const btnEl = $("mp-like-btn");
+        if (btnEl && viewingUid) {
+          const liked = Boolean(window.allRoomLikes[viewingUid]?.[myUid]);
+          btnEl.classList.toggle("liked", liked);
+        }
+      });
+    }
+    requestAnimationFrame(ensureLikesAndChatAlive);
+  }
+  requestAnimationFrame(ensureLikesAndChatAlive);
+
+  // 2. Replace Sketchbook Eraser Button with Brush Mode Dropdown (Brush / Fill / Eraser)
+  const GRID_N = 24;
+  let brushMode = "brush"; // "brush" | "fill" | "eraser"
+
+  const oldEraserBtn = $("sb-eraser-btn");
+  if (oldEraserBtn && !$("in-sketch-tool")) {
+    const toolSelect = document.createElement("select");
+    toolSelect.id = "in-sketch-tool";
+    toolSelect.className = "pattern-select";
+    toolSelect.style.cssText = "padding:4px 8px;font-size:.8rem;font-weight:800";
+    toolSelect.innerHTML = `
+      <option value="brush" selected>Brush</option>
+      <option value="fill">Fill</option>
+      <option value="eraser">Eraser</option>
+    `;
+    oldEraserBtn.replaceWith(toolSelect);
+
+    toolSelect.onchange = () => {
+      brushMode = toolSelect.value;
+    };
+
+    // Selecting a new color automatically switches back to Brush if currently on Eraser
+    $("in-sketch-color")?.addEventListener("input", () => {
+      if (brushMode === "eraser") {
+        brushMode = "brush";
+        toolSelect.value = "brush";
+      }
+    });
+  }
+
+  // BFS Flood-Fill Algorithm for 24x24 Pixel Canvas
+  function floodFillPixels(page, startRow, startCol, replacementCol) {
+    page.pixels = page.pixels || {};
+    const startKey = `${startRow}_${startCol}`;
+    const targetCol = page.pixels[startKey] || "";
+    const newCol = replacementCol || "";
+
+    if (targetCol === newCol) return false;
+
+    const queue = [[startRow, startCol]];
+    const visited = new Set([startKey]);
+
+    while (queue.length > 0) {
+      const [r, c] = queue.shift();
+      const k = `${r}_${c}`;
+      if (newCol) page.pixels[k] = newCol;
+      else delete page.pixels[k];
+
+      const neighbors = [
+        [r - 1, c],
+        [r + 1, c],
+        [r, c - 1],
+        [r, c + 1]
+      ];
+      for (const [nr, nc] of neighbors) {
+        if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N) continue;
+        const nk = `${nr}_${nc}`;
+        if (visited.has(nk)) continue;
+        const neighborCol = page.pixels[nk] || "";
+        if (neighborCol === targetCol) {
+          visited.add(nk);
+          queue.push([nr, nc]);
+        }
+      }
+    }
+    return true;
+  }
+
+  function redrawSketchCanvas(page) {
+    const cv = $("sketch-pixel-canvas");
+    if (!cv) return;
+    const ctx = cv.getContext("2d");
+    const cell = cv.width / GRID_N;
+
+    for (let r = 0; r < GRID_N; r++) {
+      for (let c = 0; c < GRID_N; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#f3f4f6";
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+
+    const pixels = page?.pixels || {};
+    Object.entries(pixels).forEach(([key, col]) => {
+      if (!col) return;
+      const [rStr, cStr] = key.split("_");
+      const r = Number(rStr), c = Number(cStr);
+      if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) {
+        ctx.fillStyle = col;
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    });
+  }
+
+  // Replace canvas pointer handlers so Brush, Fill & Eraser work seamlessly
+  const oldCv = $("sketch-pixel-canvas");
+  if (oldCv) {
+    const freshCv = oldCv.cloneNode(true);
+    oldCv.parentNode.replaceChild(freshCv, oldCv);
+
+    let dragging = false;
+
+    const getActivePage = () => {
+      if (!playerProfile?.sketchbook?.pages) return null;
+      const label = $("sb-page-indicator")?.textContent || "";
+      const match = label.match(/Page (\d+)/);
+      const idx = match ? Math.max(0, Number(match[1]) - 1) : 0;
+      return playerProfile.sketchbook.pages[idx] || null;
+    };
+
+    const persistSketch = () => {
+      if (!playerProfile) return;
+      if (!viewingUid) {
+        if (typeof saveAll === "function") saveAll(true);
+      } else if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        firebase.database().ref(`rooms/global-lobby/profiles/${viewingUid}/sketchbook/pages`).set(playerProfile.sketchbook.pages);
+      }
+    };
+
+    const applyToolAt = (e, isInitialDown) => {
+      const page = getActivePage();
+      if (!page || page.authorUid !== myUid) return;
+
+      const rect = freshCv.getBoundingClientRect();
+      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+      const col = Math.floor(((clientX - rect.left) / rect.width) * GRID_N);
+      const row = Math.floor(((clientY - rect.top) / rect.height) * GRID_N);
+      if (row < 0 || row >= GRID_N || col < 0 || col >= GRID_N) return;
+
+      const chosenCol = $("in-sketch-color")?.value || "#111111";
+      const mode = $("in-sketch-tool")?.value || brushMode;
+
+      if (mode === "fill") {
+        if (!isInitialDown) return; // Flood-fill once per click
+        if (floodFillPixels(page, row, col, chosenCol)) {
+          redrawSketchCanvas(page);
+          persistSketch();
+        }
+        return;
+      }
+
+      page.pixels = page.pixels || {};
+      const key = `${row}_${col}`;
+      if (mode === "eraser") {
+        if (!page.pixels[key]) return;
+        delete page.pixels[key];
+      } else {
+        if (page.pixels[key] === chosenCol) return;
+        page.pixels[key] = chosenCol;
+      }
+
+      if (myOwnProfile) {
+        page.authorName = myOwnProfile.username;
+        page.authorFont = myOwnProfile.bn?.font || "default";
+        page.authorColor = myOwnProfile.bn?.ncol || "#111111";
+      }
+      redrawSketchCanvas(page);
+    };
+
+    freshCv.addEventListener("pointerdown", (e) => {
+      dragging = true;
+      applyToolAt(e, true);
+    });
+    freshCv.addEventListener("pointermove", (e) => {
+      if (dragging && ($("in-sketch-tool")?.value || brushMode) !== "fill") {
+        applyToolAt(e, false);
+      }
+    });
+    window.addEventListener("pointerup", () => {
+      if (dragging) {
+        dragging = false;
+        persistSketch();
+      }
+    });
+  }
+})();
+</script>
