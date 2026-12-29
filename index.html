@@ -5905,3 +5905,85 @@ body.tut-chat-focus #room-chat-drawer {
   requestAnimationFrame(pollUnbanAndUnwarnHook);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SINGLE-CARD TUTORIAL SPOTLIGHT + AUTO-RELOAD ON UNBAN) === -->
+<style>
+/* Neutralize ancestor stacking contexts during tutorial so ONLY .tutorial-spotlight-ring sits above #tutorial-backdrop */
+body.tutorial-running #app-shell,
+body.tutorial-running #member-sidebar,
+body.tutorial-running #main-stage,
+body.tutorial-running .stage-container,
+body.tutorial-running .profile-two-col,
+body.tutorial-running .profile-col {
+  z-index: auto !important;
+  overflow: visible !important;
+  transform: none !important;
+}
+
+#tutorial-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(0, 0, 0, 0.74) !important;
+  z-index: 9990 !important;
+  pointer-events: auto !important;
+}
+
+.tutorial-spotlight-ring {
+  position: relative !important;
+  z-index: 9995 !important;
+  box-shadow: 0 0 0 4px #ffd426, 0 12px 36px rgba(0, 0, 0, 0.65) !important;
+  border-radius: 14px !important;
+}
+
+#room-chat-drawer.tutorial-spotlight-ring {
+  position: fixed !important;
+  z-index: 9995 !important;
+}
+
+#tutorial-card {
+  z-index: 9999 !important;
+}
+</style>
+
+<script>
+(() => {
+  // 1. Remove old conflicting tutorial classes so only `tutorial-running` applies cleanly
+  const cleanTutClasses = () => {
+    document.body.classList.remove("tut-sidebar-focus", "tut-stage-focus", "tut-chat-focus");
+    const tutCard = $("tutorial-card");
+    const backdrop = $("tutorial-backdrop");
+    const isOpen = tutCard && !tutCard.classList.contains("hidden");
+    document.body.classList.toggle("tutorial-running", Boolean(isOpen));
+    if (backdrop) backdrop.classList.toggle("hidden", !isOpen);
+  };
+
+  ["tut-next-btn", "tut-prev-btn", "tut-skip-btn", "menu-tut-btn"].forEach((id) => {
+    $(id)?.addEventListener("click", () => setTimeout(cleanTutClasses, 20));
+  });
+  setInterval(cleanTutClasses, 150);
+
+  // 2. Auto-refresh the unbanned user's screen (`location.reload()`) the instant Owner clicks Unban
+  let unbanReloadHooked = false;
+  function attachAutoReloadOnUnban() {
+    if (!unbanReloadHooked && typeof firebase !== "undefined" && firebase.apps?.length && myUid) {
+      unbanReloadHooked = true;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const handleUnbanReload = (snap) => {
+        const val = snap.val();
+        if (val && (val.unbanned === true || Number(val.banUntil) === 0)) {
+          localStorage.removeItem("pc_account_ban_until_v1");
+          localStorage.removeItem("pc_account_ban_until_v2");
+          localStorage.removeItem("pc_account_ban_reason_v2");
+          location.reload();
+        }
+      };
+
+      fdb.ref(`rooms/${activeRoom}/bans/${myUid}`).on("value", handleUnbanReload);
+      fdb.ref(`accountBans/${myUid}`).on("value", handleUnbanReload);
+    }
+    requestAnimationFrame(attachAutoReloadOnUnban);
+  }
+  requestAnimationFrame(attachAutoReloadOnUnban);
+})();
+</script>
