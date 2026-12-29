@@ -5720,3 +5720,188 @@ body.tutorial-running #member-sidebar.tutorial-spotlight-ring {
   requestAnimationFrame(syncDirAndAdminLoop);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (TRUE TUTORIAL DIMMER + INSTANT UNBAN & UNWARN) === -->
+<style>
+/* True full-screen dark dimmer so #member-sidebar is 100% dimmed on Steps 2-7 */
+#tutorial-backdrop {
+  position: fixed !important;
+  inset: 0 !important;
+  background: rgba(0, 0, 0, 0.72) !important;
+  z-index: 9990 !important;
+  pointer-events: auto !important;
+}
+
+/* Remove the broken 9999px box-shadow hack and use clean z-index elevation instead */
+.tutorial-spotlight-ring {
+  box-shadow: 0 0 0 4px #ffd426, 0 10px 30px rgba(0, 0, 0, 0.55) !important;
+  border-radius: 14px !important;
+}
+
+/* When tutorial is on Steps 2-7, lift #main-stage above #tutorial-backdrop while keeping #member-sidebar underneath */
+body.tut-stage-focus #member-sidebar {
+  z-index: 1 !important;
+}
+body.tut-stage-focus #main-stage {
+  position: relative !important;
+  z-index: 9992 !important;
+  overflow: visible !important;
+}
+body.tut-sidebar-focus #member-sidebar {
+  position: relative !important;
+  z-index: 9995 !important;
+}
+body.tut-sidebar-focus #main-stage {
+  z-index: 1 !important;
+}
+body.tut-chat-focus #member-sidebar,
+body.tut-chat-focus #main-stage {
+  z-index: 1 !important;
+}
+body.tut-chat-focus #room-chat-drawer {
+  position: fixed !important;
+  z-index: 9995 !important;
+}
+</style>
+
+<script>
+(() => {
+  // --- 1. Bulletproof Tutorial Spotlight Controller (Zero Sidebar Bleed on Steps 2-7) ---
+  function syncTutorialFocusLayers() {
+    const tutCard = $("tutorial-card");
+    const backdrop = $("tutorial-backdrop");
+    const isOpen = tutCard && !tutCard.classList.contains("hidden");
+
+    document.body.classList.remove("tut-sidebar-focus", "tut-stage-focus", "tut-chat-focus");
+    if (!isOpen) {
+      if (backdrop) backdrop.classList.add("hidden");
+      return;
+    }
+
+    if (backdrop) backdrop.classList.remove("hidden");
+    const lit = document.querySelector(".tutorial-spotlight-ring");
+    if (!lit) return;
+
+    if (lit.id === "member-sidebar") {
+      document.body.classList.add("tut-sidebar-focus");
+    } else if (lit.id === "room-chat-drawer") {
+      document.body.classList.add("tut-chat-focus");
+    } else {
+      document.body.classList.add("tut-stage-focus");
+    }
+  }
+
+  ["tut-next-btn", "tut-prev-btn", "tut-skip-btn", "menu-tut-btn"].forEach((id) => {
+    $(id)?.addEventListener("click", () => setTimeout(syncTutorialFocusLayers, 15));
+  });
+
+  const tutObserver = new MutationObserver(syncTutorialFocusLayers);
+  if ($("tutorial-card")) {
+    tutObserver.observe($("tutorial-card"), { attributes: true, attributeFilter: ["class"] });
+  }
+  syncTutorialFocusLayers();
+
+  // --- 2. Instant Working Unban & Clear All Warnings ---
+  const BAN_KEYS = ["pc_account_ban_until_v1", "pc_account_ban_until_v2"];
+  const BAN_REASON_KEYS = ["pc_account_ban_reason_v2"];
+
+  function forceClearLocalBan() {
+    BAN_KEYS.forEach((k) => localStorage.removeItem(k));
+    BAN_REASON_KEYS.forEach((k) => localStorage.removeItem(k));
+    const screen = $("account-ban-screen");
+    if (screen) {
+      screen.classList.add("hidden");
+      screen.style.display = "none";
+    }
+  }
+
+  function forceClearLocalWarnings() {
+    localStorage.setItem("pc_user_warnings_v2", JSON.stringify({ count: 0, banUntil: 0 }));
+    localStorage.setItem("pc_user_warnings_v1", JSON.stringify({ count: 0, banUntil: 0 }));
+    const warnModal = $("warning-modal");
+    if (warnModal) warnModal.classList.add("hidden");
+    const inp = $("room-chat-input"), sendB = $("room-chat-send");
+    if (inp && sendB) {
+      inp.disabled = false;
+      sendB.disabled = false;
+      inp.placeholder = "Chat with the room...";
+    }
+  }
+
+  // Override Unban buttons inside Owner Bans Manager to broadcast an explicit unban signal (`banUntil: 0`)
+  const bansListEl = $("owner-bans-list");
+  if (bansListEl) {
+    bansListEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("button");
+      if (!btn || btn.textContent.trim() !== "Unban" || !verifiedByGoogle) return;
+      const row = btn.closest(".ban-mgr-row");
+      const targetName = row?.querySelector("strong")?.textContent?.trim();
+      if (!targetName || typeof firebase === "undefined" || !firebase.apps?.length) return;
+
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      // Find matching UID in roomProfiles or room bans and explicitly set banUntil: 0 before removing
+      fdb.ref(`rooms/${activeRoom}/bans`).once("value", (snap) => {
+        const allBans = snap.val() || {};
+        Object.entries(allBans).forEach(([uid, data]) => {
+          if ((data?.username || uid) === targetName) {
+            fdb.ref(`rooms/${activeRoom}/bans/${uid}`).set({ banUntil: 0, unbanned: true, ts: Date.now() });
+            fdb.ref(`accountBans/${uid}`).set({ banUntil: 0, unbanned: true, ts: Date.now() }).catch(() => {});
+            setTimeout(() => {
+              fdb.ref(`rooms/${activeRoom}/bans/${uid}`).remove();
+              fdb.ref(`accountBans/${uid}`).remove().catch(() => {});
+            }, 1200);
+          }
+        });
+      });
+    }, true);
+  }
+
+  // Override "Clear All Warnings" so every connected user also resets their local warning/spam ban count
+  const clearWarnBtn = $("clear-all-warnings-btn");
+  if (clearWarnBtn) {
+    clearWarnBtn.onclick = () => {
+      if (!verifiedByGoogle || typeof firebase === "undefined" || !firebase.apps?.length) return;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      fdb.ref(`rooms/${activeRoom}/warnings`).remove();
+      fdb.ref(`rooms/${activeRoom}/clearWarningsAt`).set(Date.now());
+      clearWarnBtn.textContent = "All Warnings Cleared!";
+      setTimeout(() => { clearWarnBtn.textContent = "Clear All Warnings"; }, 2000);
+    };
+  }
+
+  // Listen on client side for explicit unban (`banUntil === 0` or `unbanned === true`) & `clearWarningsAt`
+  let lastClearWarnTs = Number(localStorage.getItem("pc_last_clear_warn_ts") || 0) || 0;
+  let unbanHooked = false;
+
+  function pollUnbanAndUnwarnHook() {
+    if (!unbanHooked && typeof firebase !== "undefined" && firebase.apps?.length && myUid) {
+      unbanHooked = true;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const checkUnban = (snap) => {
+        const val = snap.val();
+        if (val && (val.unbanned === true || Number(val.banUntil) === 0)) {
+          forceClearLocalBan();
+        }
+      };
+
+      fdb.ref(`rooms/${activeRoom}/bans/${myUid}`).on("value", checkUnban);
+      fdb.ref(`accountBans/${myUid}`).on("value", checkUnban);
+
+      fdb.ref(`rooms/${activeRoom}/clearWarningsAt`).on("value", (snap) => {
+        const ts = Number(snap.val()) || 0;
+        if (ts > lastClearWarnTs) {
+          lastClearWarnTs = ts;
+          localStorage.setItem("pc_last_clear_warn_ts", String(ts));
+          forceClearLocalWarnings();
+        }
+      });
+    }
+    requestAnimationFrame(pollUnbanAndUnwarnHook);
+  }
+  requestAnimationFrame(pollUnbanAndUnwarnHook);
+})();
+</script>
