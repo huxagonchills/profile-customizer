@@ -6810,7 +6810,7 @@ body.has-global-ticker #pbg-pattern-wrap {
 
     if (pat === "dots") {
       const size = Math.max(sc, 16);
-      el.style.backgroundImage = `radial-gradient(${dotCol} 3.6px, transparent 3.8px)`;
+      el.style.backgroundImage = `radial-gradient(${dotCol} 2.2px, transparent 2.2px)`;
       el.style.backgroundSize = `${size}px ${size}px`;
       return size;
     }
@@ -6963,5 +6963,194 @@ body.has-global-ticker #pbg-pattern-wrap {
       alert("Could not delete preset: " + (err.message || err));
     }
   };
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (UNIFIED ZERO-TELEPORT PATTERN & ANIMATION ENGINE) === -->
+<script>
+(() => {
+  function hexToRgbaClean(hex, alpha) {
+    if (!hex || hex[0] !== "#" || hex.length < 7) return `rgba(128,128,128,${alpha})`;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // 1. Single Canonical Pattern Painter (returns exact seamless wrap period)
+  window.paintPattern = function (el, pat, sc = 18, colHex = "#808080") {
+    if (!el) return sc;
+    const lineCol = hexToRgbaClean(colHex, 0.58);
+    const dotCol = hexToRgbaClean(colHex, 0.80);
+    el.style.backgroundPosition = "0 0";
+
+    if (pat === "dots") {
+      const size = Math.max(sc, 16);
+      el.style.backgroundImage = `radial-gradient(${dotCol} 3.4px, transparent 3.6px)`;
+      el.style.backgroundSize = `${size}px ${size}px`;
+      return size;
+    }
+    if (pat === "grid") {
+      const size = Math.max(sc, 18);
+      el.style.backgroundImage = `linear-gradient(to right, ${lineCol} 2.2px, transparent 2.2px), linear-gradient(to bottom, ${lineCol} 2.2px, transparent 2.2px)`;
+      el.style.backgroundSize = `${size}px ${size}px`;
+      return size;
+    }
+    if (pat === "stripes") {
+      const size = Math.max(sc, 18);
+      const period = size * Math.SQRT1_2;
+      const half = (period * 0.5).toFixed(3);
+      const full = period.toFixed(3);
+      el.style.backgroundImage = `repeating-linear-gradient(-45deg, ${lineCol} 0px, ${lineCol} ${half}px, transparent ${half}px, transparent ${full}px)`;
+      el.style.backgroundSize = `${size}px ${size}px`;
+      return size;
+    }
+    if (pat === "checker") {
+      const cs = Math.round(Math.max(sc, 16) * 1.5);
+      const hc = cs / 2;
+      el.style.backgroundImage = `linear-gradient(45deg, ${lineCol} 25%, transparent 25%), linear-gradient(-45deg, ${lineCol} 25%, transparent 25%), linear-gradient(45deg, transparent 75%, ${lineCol} 75%), linear-gradient(-45deg, transparent 75%, ${lineCol} 75%)`;
+      el.style.backgroundSize = `${cs}px ${cs}px`;
+      el.style.backgroundPosition = `0 0, 0 ${hc}px, ${hc}px -${hc}px, -${hc}px 0`;
+      return cs;
+    }
+
+    el.style.backgroundImage = "none";
+    el.style.backgroundSize = "auto";
+    return sc;
+  };
+
+  // 2. Single Canonical Registry of Every Animated Layer on the Page
+  const LAYER_SPECS = [
+    { id: "banner-pattern-layer", getCfg: () => playerProfile?.bn, isHdr: false, baseSize: 18 },
+    { id: "set-pattern-layer", getCfg: () => playerProfile?.set, isHdr: false, baseSize: 18 },
+    { id: "bio-pattern-layer", getCfg: () => playerProfile?.bio, isHdr: false, baseSize: 18 },
+    { id: "bhdr-pattern-layer", getCfg: () => playerProfile?.bio, isHdr: true, baseSize: 14 },
+    { id: "info-pattern-layer", getCfg: () => playerProfile?.info, isHdr: false, baseSize: 18 },
+    { id: "ihdr-pattern-layer", getCfg: () => playerProfile?.info, isHdr: true, baseSize: 14 },
+    { id: "mus-pattern-layer", getCfg: () => playerProfile?.mus, isHdr: false, baseSize: 18 },
+    { id: "mhdr-pattern-layer", getCfg: () => playerProfile?.mus, isHdr: true, baseSize: 14 },
+    { id: "gal-pattern-layer", getCfg: () => playerProfile?.gal, isHdr: false, baseSize: 18 },
+    { id: "ghdr-pattern-layer", getCfg: () => playerProfile?.gal, isHdr: true, baseSize: 14 },
+    { id: "fd-pattern-layer", getCfg: () => playerProfile?.fd, isHdr: false, baseSize: 18 },
+    { id: "fhdr-pattern-layer", getCfg: () => playerProfile?.fd, isHdr: true, baseSize: 14 },
+    { id: "poll-pattern-layer", getCfg: () => playerProfile?.poll, isHdr: false, baseSize: 18 },
+    { id: "phdr-pattern-layer", getCfg: () => playerProfile?.poll, isHdr: true, baseSize: 14 },
+    { id: "links-pattern-layer", getCfg: () => playerProfile?.links, isHdr: false, baseSize: 18 },
+    { id: "lhdr-pattern-layer", getCfg: () => playerProfile?.links, isHdr: true, baseSize: 14 },
+    { id: "nt-pattern-layer", getCfg: () => playerProfile?.newsTicker, isHdr: false, baseSize: 16 },
+    { id: "slamo-pattern-layer", getCfg: () => playerProfile?.slamo, isHdr: false, baseSize: 18 },
+    { id: "shdr-pattern-layer", getCfg: () => playerProfile?.slamo, isHdr: true, baseSize: 14 },
+    { id: "pbg-pattern-layer", getCfg: () => (playerProfile?.pbg && !playerProfile.pbg.img ? playerProfile.pbg : null), isHdr: false, baseSize: 26 }
+  ];
+
+  // Clear old GPU_ANIM_TARGETS so earlier stacked loops never fight with this controller
+  if (Array.isArray(window.GPU_ANIM_TARGETS)) {
+    window.GPU_ANIM_TARGETS.length = 0;
+  }
+
+  const coords = new Map();
+  const tileSizes = new Map();
+
+  function repaintAllUnified() {
+    if (!playerProfile) return;
+    LAYER_SPECS.forEach((spec) => {
+      const el = $(spec.id);
+      const cfg = spec.getCfg();
+      if (!el) return;
+      if (!cfg) {
+        el.style.backgroundImage = "none";
+        tileSizes.set(spec.id, spec.baseSize);
+        return;
+      }
+      const pat = spec.isHdr ? (cfg.hpat || "none") : (cfg.pat || "none");
+      const col = spec.isHdr ? (cfg.hpatCol || "#808080") : (cfg.patCol || "#808080");
+      const exactTile = window.paintPattern(el, pat, spec.baseSize, col);
+      tileSizes.set(spec.id, exactTile);
+
+      // Ensure inset is large enough (-96px) so even 2x checker tiles never show an edge
+      el.style.inset = "-96px";
+    });
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    prevUpd();
+    repaintAllUnified();
+  };
+
+  // 3. Single Seamless Animation Stepper Synced to Game Update Interval (tickMs)
+  let lastUnifiedPatTs = 0;
+  const prevAnimLoop = window.animLoop;
+
+  window.animLoop = function (ts) {
+    // Prevent sidebarAnimStates from double-stepping inside earlier wrappers
+    const savedSidebarStates = Array.isArray(window.sidebarAnimStates) ? [...window.sidebarAnimStates] : [];
+    if (Array.isArray(window.sidebarAnimStates)) window.sidebarAnimStates.length = 0;
+
+    prevAnimLoop(ts);
+
+    if (Array.isArray(window.sidebarAnimStates)) {
+      window.sidebarAnimStates.push(...savedSidebarStates);
+    }
+
+    const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
+    if (ts - lastUnifiedPatTs >= tickMs) {
+      const dtSec = Math.min((ts - lastUnifiedPatTs) / 1000, 0.25);
+      lastUnifiedPatTs = ts;
+
+      const animEnabled = (window.QB_SETTINGS?.bgRender || "anim_on") === "anim_on" && !document.hidden;
+      const isViewing = !$("profile-view")?.classList.contains("hidden");
+
+      if (isViewing && playerProfile) {
+        LAYER_SPECS.forEach((spec) => {
+          const el = $(spec.id);
+          const cfg = spec.getCfg();
+          if (!el || !cfg) return;
+
+          const pat = spec.isHdr ? (cfg.hpat || "none") : (cfg.pat || "none");
+          const on = spec.isHdr ? Boolean(cfg.hanim) : Boolean(cfg.anim);
+          const ang = spec.isHdr ? (cfg.hang ?? 45) : (cfg.ang ?? 45);
+          const spd = spec.isHdr ? (cfg.hspd ?? 35) : (cfg.spd ?? 35);
+
+          if (animEnabled && on && pat !== "none") {
+            const tile = tileSizes.get(spec.id) || spec.baseSize;
+            const period = tile * 2;
+            const pos = coords.get(spec.id) || { x: 0, y: 0 };
+            const rad = (ang * Math.PI) / 180;
+
+            // Positive modulo wrap guarantees zero teleporting in all 360 degrees
+            pos.x = (((pos.x + Math.cos(rad) * spd * dtSec) % period) + period) % period;
+            pos.y = (((pos.y + Math.sin(rad) * spd * dtSec) % period) + period) % period;
+            coords.set(spec.id, pos);
+
+            el.style.transform = `translate3d(${pos.x.toFixed(2)}px, ${pos.y.toFixed(2)}px, 0)`;
+          } else {
+            coords.set(spec.id, { x: 0, y: 0 });
+            if (el.style.transform !== "translate3d(0px, 0px, 0px)") {
+              el.style.transform = "translate3d(0px, 0px, 0px)";
+            }
+          }
+        });
+      }
+
+      // Smoothly step Sidebar Profile Row patterns using the exact same positive-modulo math
+      savedSidebarStates.forEach((s) => {
+        if (!s.layer) return;
+        if (animEnabled && s.on) {
+          const period = (s.tile || 16) * 2;
+          const rad = ((s.ang ?? 45) * Math.PI) / 180;
+          const spd = s.spd ?? 35;
+          s.x = (((s.x + Math.cos(rad) * spd * dtSec) % period) + period) % period;
+          s.y = (((s.y + Math.sin(rad) * spd * dtSec) % period) + period) % period;
+          s.layer.style.transform = `translate3d(${s.x.toFixed(2)}px, ${s.y.toFixed(2)}px, 0)`;
+        } else {
+          s.x = 0;
+          s.y = 0;
+          s.layer.style.transform = "translate3d(0px, 0px, 0px)";
+        }
+      });
+    }
+  };
+
+  if (playerProfile) repaintAllUnified();
 })();
 </script>
