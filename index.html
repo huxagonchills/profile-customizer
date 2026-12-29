@@ -6789,3 +6789,105 @@ body.has-global-ticker #pbg-pattern-wrap {
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (THICKER, VIBRANT PATTERNS + USER PAGE COLOR SYNC) === -->
+<script>
+(() => {
+  function hexToRgbaBold(hex, alpha) {
+    if (!hex || hex[0] !== "#" || hex.length < 7) return `rgba(128,128,128,${alpha})`;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // Thicker strokes/dots and higher color opacity so custom pattern colors pop clearly
+  window.paintPattern = function (el, pat, sc = 18, colHex = "#808080") {
+    if (!el) return sc;
+    const lineCol = hexToRgbaBold(colHex, 0.62);
+    const dotCol = hexToRgbaBold(colHex, 0.82);
+    el.style.backgroundPosition = "0 0";
+
+    if (pat === "dots") {
+      const size = Math.max(sc, 16);
+      el.style.backgroundImage = `radial-gradient(${dotCol} 3.6px, transparent 3.8px)`;
+      el.style.backgroundSize = `${size}px ${size}px`;
+      return size;
+    }
+    if (pat === "grid") {
+      const size = Math.max(sc, 18);
+      el.style.backgroundImage = `linear-gradient(to right, ${lineCol} 2.5px, transparent 2.5px), linear-gradient(to bottom, ${lineCol} 2.5px, transparent 2.5px)`;
+      el.style.backgroundSize = `${size}px ${size}px`;
+      return size;
+    }
+    if (pat === "stripes") {
+      const size = Math.max(sc, 18);
+      const stripeW = (size * 0.42).toFixed(2);
+      const stepW = (size * 0.84).toFixed(2);
+      el.style.backgroundImage = `repeating-linear-gradient(-45deg, ${lineCol} 0, ${lineCol} ${stripeW}px, transparent ${stripeW}px, transparent ${stepW}px)`;
+      el.style.backgroundSize = `${size}px ${size}px`;
+      return size;
+    }
+    if (pat === "checker") {
+      const cs = Math.round(Math.max(sc, 16) * 1.5);
+      const hc = cs / 2;
+      el.style.backgroundImage = `linear-gradient(45deg, ${lineCol} 25%, transparent 25%), linear-gradient(-45deg, ${lineCol} 25%, transparent 25%), linear-gradient(45deg, transparent 75%, ${lineCol} 75%), linear-gradient(-45deg, transparent 75%, ${lineCol} 75%)`;
+      el.style.backgroundSize = `${cs}px ${cs}px`;
+      el.style.backgroundPosition = `0 0, 0 ${hc}px, ${hc}px -${hc}px, -${hc}px 0`;
+      return cs;
+    }
+    el.style.backgroundImage = "none";
+    el.style.backgroundSize = "auto";
+    return sc;
+  };
+
+  // Repaint every active profile card, header, and Page Background (including when viewing other user pages)
+  function applyAllBoldPatternColors() {
+    if (!playerProfile) return;
+
+    const targets = [
+      ["banner-pattern-layer", playerProfile.bn, false, 18],
+      ["set-pattern-layer", playerProfile.set, false, 18],
+      ["bio-pattern-layer", playerProfile.bio, false, 18],
+      ["bhdr-pattern-layer", playerProfile.bio, true, 14],
+      ["info-pattern-layer", playerProfile.info, false, 18],
+      ["ihdr-pattern-layer", playerProfile.info, true, 14],
+      ["mus-pattern-layer", playerProfile.mus, false, 18],
+      ["mhdr-pattern-layer", playerProfile.mus, true, 14],
+      ["gal-pattern-layer", playerProfile.gal, false, 18],
+      ["ghdr-pattern-layer", playerProfile.gal, true, 14],
+      ["fd-pattern-layer", playerProfile.fd, false, 18],
+      ["fhdr-pattern-layer", playerProfile.fd, true, 14],
+      ["poll-pattern-layer", playerProfile.poll, false, 18],
+      ["phdr-pattern-layer", playerProfile.poll, true, 14],
+      ["links-pattern-layer", playerProfile.links, false, 18],
+      ["lhdr-pattern-layer", playerProfile.links, true, 14],
+      ["nt-pattern-layer", playerProfile.newsTicker, false, 15],
+      ["slamo-pattern-layer", playerProfile.slamo, false, 18],
+      ["shdr-pattern-layer", playerProfile.slamo, true, 14]
+    ];
+
+    targets.forEach(([id, cfg, isHdr, sz]) => {
+      const el = $(id);
+      if (!el || !cfg) return;
+      const pat = isHdr ? (cfg.hpat || "none") : (cfg.pat || "none");
+      const col = isHdr ? (cfg.hpatCol || "#808080") : (cfg.patCol || "#808080");
+      window.paintPattern(el, pat, sz, col);
+    });
+
+    // Apply bold Page Background pattern & color on both own profile and visited user pages
+    const pbgLayer = $("pbg-pattern-layer");
+    const pg = playerProfile.pbg;
+    if (pbgLayer && pg && !pg.img && pg.pat && pg.pat !== "none") {
+      window.paintPattern(pbgLayer, pg.pat, 26, pg.patCol || "#808080");
+    }
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    prevUpd();
+    applyAllBoldPatternColors();
+  };
+
+  if (playerProfile) applyAllBoldPatternColors();
+})();
+</script>
