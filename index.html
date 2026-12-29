@@ -5111,3 +5111,612 @@ body.tutorial-running #member-sidebar.tutorial-spotlight-ring {
   }
 })();
 </script>
+<!-- === FEATURE EXPANSION PART 1 OF 3: STYLES, LEADERBOARD UI, BANS MANAGER & ROOMS DIRECTORY === -->
+<style>
+/* Top 5 Slamo Squishers Leaderboard (Below Counter & Milestone Bar) */
+.slamo-lb-box{border-top:1.5px dashed rgba(128,128,128,.35);padding-top:10px;margin-top:2px;display:flex;flex-direction:column;gap:5px}
+.slamo-lb-hdr{font-size:.74rem;font-weight:900;text-transform:uppercase;letter-spacing:.06em;opacity:.8;display:flex;justify-content:space-between;align-items:center}
+.slamo-lb-list{list-style:none;display:flex;flex-direction:column;gap:4px}
+.slamo-lb-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 8px;border-radius:7px;background:rgba(128,128,128,.1);font-size:.8rem;font-weight:700}
+.slamo-lb-rank{font-weight:900;min-width:22px}
+.slamo-lb-name{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.slamo-lb-clicks{font-variant-numeric:tabular-nums;font-weight:800}
+
+/* 1-Click Theme Presets Bar inside Customize Profile */
+.theme-presets-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:10px 12px;margin-bottom:12px;border-radius:11px;border:1.5px solid #e0e0e0;background:var(--set-cat-bg,#fafafa)}
+.theme-presets-lbl{font-size:.8rem;font-weight:800;color:var(--set-lbl,#111)}
+#in-theme-preset{flex:1;min-width:170px}
+
+/* Active Rooms Directory Dropdown in Sidebar */
+.rooms-dir-wrap{position:relative;width:100%}
+.rooms-dir-panel{position:absolute;left:0;right:0;top:calc(100% + 4px);background:#fff;border:2px solid #111;border-radius:10px;box-shadow:3px 3px 0 #111;padding:6px;z-index:400;max-height:190px;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.room-dir-item{width:100%;text-align:left;background:#fafafa;border:1px solid #e0e0e0;border-radius:7px;padding:6px 9px;font-size:.8rem;font-weight:700;color:#111;cursor:pointer;display:flex;align-items:center;justify-content:space-between}
+.room-dir-item:hover{background:#111;color:#fff;border-color:#111}
+.room-dir-pill{font-size:.7rem;font-weight:800;padding:1px 6px;border-radius:999px;background:#e8f8ee;color:#1a7f37}
+
+/* Owner Active Bans & Warnings Modal Rows */
+.ban-mgr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #e0e0e0;border-radius:8px;background:#fafafa;width:100%;font-size:.83rem}
+</style>
+
+<!-- Owner Active Bans & Warnings Manager Modal -->
+<div id="owner-bans-mgr-modal" class="modal-backdrop hidden">
+  <div class="modal-box" style="max-width:460px">
+    <h3>Owner: Active Bans &amp; Warnings</h3>
+    <div id="owner-bans-list" style="width:100%;max-height:240px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+    <div class="modal-actions">
+      <button type="button" id="clear-all-warnings-btn" class="btn btn-danger-outline">Clear All Warnings</button>
+      <button type="button" id="close-bans-mgr-btn" class="btn btn-primary">Done</button>
+    </div>
+  </div>
+</div>
+<!-- === FEATURE EXPANSION PART 2 OF 3: TOP 5 SLAMO LEADERBOARD & WEB AUDIO SQUISH SFX === -->
+<script>
+(() => {
+  // 1. Add "Slamo Sound Effects" Setting inside Menu -> Settings (Quality)
+  if (window.QB_SETTINGS && window.QB_SETTINGS.slamoSfx === undefined) {
+    window.QB_SETTINGS.slamoSfx = "on";
+  }
+
+  const qbList = document.querySelector("#qb-modal .qb-scroll-list");
+  if (qbList && !$("qb-slamo-sfx")) {
+    qbList.insertAdjacentHTML("beforeend", `
+      <div class="qb-row">
+        <span>Slamo Sound Effects</span>
+        <select id="qb-slamo-sfx" class="pattern-select">
+          <option value="on" selected>On (Default)</option>
+          <option value="off">Muted</option>
+        </select>
+      </div>
+    `);
+    $("qb-slamo-sfx").value = window.QB_SETTINGS?.slamoSfx || "on";
+    $("qb-slamo-sfx").onchange = () => {
+      window.QB_SETTINGS.slamoSfx = $("qb-slamo-sfx").value;
+      localStorage.setItem("pc_qb_settings_v2", JSON.stringify(window.QB_SETTINGS));
+    };
+  }
+
+  // 2. Web Audio API Synthesized Squishy Pop Sound (Pitch-Randomized, Zero External Audio Files)
+  let sharedAudioCtx = null;
+  function playSlamoSquishSound() {
+    if ((window.QB_SETTINGS?.slamoSfx || "on") === "off") return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!sharedAudioCtx) sharedAudioCtx = new AC();
+      if (sharedAudioCtx.state === "suspended") sharedAudioCtx.resume();
+
+      const now = sharedAudioCtx.currentTime;
+      const osc = sharedAudioCtx.createOscillator();
+      const gain = sharedAudioCtx.createGain();
+
+      // Randomize pitch slightly on every click for lively squishy feedback
+      const pitchMult = 0.85 + Math.random() * 0.42;
+      const startFreq = 260 * pitchMult;
+      const peakFreq = 540 * pitchMult;
+      const endFreq = 190 * pitchMult;
+
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(startFreq, now);
+      osc.frequency.exponentialRampToValueAtTime(peakFreq, now + 0.045);
+      osc.frequency.exponentialRampToValueAtTime(endFreq, now + 0.125);
+
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.16, now + 0.015);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.13);
+
+      osc.connect(gain);
+      gain.connect(sharedAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.135);
+    } catch (e) {}
+  }
+
+  // 3. Inject Top 5 Slamo Squishers Leaderboard Below Counter & Milestone Bar
+  const slamoBody = document.querySelector("#profile-slamo-card .slamo-panel-body");
+  if (slamoBody && !$("slamo-lb-box")) {
+    slamoBody.insertAdjacentHTML("beforeend", `
+      <div class="slamo-lb-box" id="slamo-lb-box">
+        <div class="slamo-lb-hdr" id="slamo-lb-hdr">
+          <span>Top 5 Slamo Squishers</span>
+          <span id="slamo-my-clicks-tag">Your clicks: 0</span>
+        </div>
+        <ul class="slamo-lb-list" id="slamo-lb-list">
+          <li class="slamo-lb-row"><span class="slamo-lb-name" style="opacity:.7">No clicks recorded yet!</span></li>
+        </ul>
+      </div>
+    `);
+  }
+
+  const MY_CLICKS_KEY = "pc_my_slamo_clicks_v1";
+  let myPersonalClicks = Number(localStorage.getItem(MY_CLICKS_KEY) || 0) || 0;
+  let globalLeaderboardMap = {};
+
+  function renderSlamoLeaderboard() {
+    const listEl = $("slamo-lb-list");
+    const myTag = $("slamo-my-clicks-tag");
+    const hdrEl = $("slamo-lb-hdr");
+    if (!listEl) return;
+
+    const txtCol = playerProfile?.slamo?.txt || "#111111";
+    if (hdrEl) hdrEl.style.color = txtCol;
+    if (myTag) myTag.textContent = `Your clicks: ${myPersonalClicks.toLocaleString()}`;
+
+    const entries = Object.entries(globalLeaderboardMap)
+      .map(([uid, val]) => {
+        const liveProf = uid === myUid ? myOwnProfile : roomProfiles.get(uid);
+        return {
+          uid,
+          name: liveProf?.username || val?.name || "Unknown",
+          clicks: Number(val?.clicks) || 0
+        };
+      })
+      .filter((item) => item.clicks > 0)
+      .sort((a, b) => b.clicks - a.clicks)
+      .slice(0, 5);
+
+    listEl.innerHTML = "";
+    if (!entries.length) {
+      listEl.innerHTML = `<li class="slamo-lb-row" style="color:${esc(txtCol)}"><span class="slamo-lb-name" style="opacity:.7">No clicks recorded yet!</span></li>`;
+      return;
+    }
+
+    entries.forEach((ent, idx) => {
+      const li = document.createElement("li");
+      li.className = "slamo-lb-row";
+      li.style.color = txtCol;
+      li.innerHTML = `
+        <span class="slamo-lb-rank">#${idx + 1}</span>
+        <span class="slamo-lb-name">${esc(ent.name)}</span>
+        <span class="slamo-lb-clicks">${ent.clicks.toLocaleString()}</span>
+      `;
+      listEl.appendChild(li);
+    });
+  }
+
+  // Trigger sound effect + increment personal & leaderboard clicks on Slamo click
+  $("slamo-click-target")?.addEventListener("click", () => {
+    playSlamoSquishSound();
+
+    myPersonalClicks++;
+    localStorage.setItem(MY_CLICKS_KEY, String(myPersonalClicks));
+    if (myOwnProfile) myOwnProfile.slamoClicks = myPersonalClicks;
+
+    if (myUid && myOwnProfile) {
+      globalLeaderboardMap[myUid] = { name: myOwnProfile.username, clicks: myPersonalClicks };
+      renderSlamoLeaderboard();
+
+      if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        firebase.database().ref(`globalSlamo/leaderboard/${myUid}`).transaction((cur) => {
+          const prev = Number(cur?.clicks) || 0;
+          return {
+            name: myOwnProfile.username,
+            clicks: Math.max(prev, myPersonalClicks - 1) + 1
+          };
+        });
+      }
+    }
+  });
+
+  // Sync Global Slamo Leaderboard from Firebase
+  const waitLbSync = setInterval(() => {
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+    clearInterval(waitLbSync);
+    const lbRef = firebase.database().ref("globalSlamo/leaderboard");
+    lbRef.on("value", (snap) => {
+      globalLeaderboardMap = snap.val() || {};
+      if (myUid && globalLeaderboardMap[myUid]) {
+        const srvClicks = Number(globalLeaderboardMap[myUid].clicks) || 0;
+        if (srvClicks > myPersonalClicks) {
+          myPersonalClicks = srvClicks;
+          localStorage.setItem(MY_CLICKS_KEY, String(myPersonalClicks));
+        }
+      } else if (snap.val() === null && window.SLAMO_RESET_IN_PROGRESS) {
+        myPersonalClicks = 0;
+        localStorage.setItem(MY_CLICKS_KEY, "0");
+      }
+      renderSlamoLeaderboard();
+    });
+  }, 300);
+
+  // Also clear globalSlamo/leaderboard when Owner clicks "Reset Counter"
+  $("reset-slamo-counter-btn")?.addEventListener("click", () => {
+    setTimeout(() => {
+      if (window.SLAMO_RESET_IN_PROGRESS && typeof firebase !== "undefined" && firebase.apps?.length) {
+        myPersonalClicks = 0;
+        localStorage.setItem(MY_CLICKS_KEY, "0");
+        globalLeaderboardMap = {};
+        firebase.database().ref("globalSlamo/leaderboard").remove();
+        renderSlamoLeaderboard();
+      }
+    }, 30);
+  });
+
+  const prevSyncSlamo = window.syncSlamoCard;
+  window.syncSlamoCard = function () {
+    if (typeof prevSyncSlamo === "function") prevSyncSlamo();
+    renderSlamoLeaderboard();
+  };
+})();
+</script>
+<!-- === FEATURE EXPANSION PART 3 OF 3 (VISUAL-ONLY GLOBAL PRESETS, BANS MANAGER & ROOMS DIRECTORY) === -->
+<script>
+(() => {
+  let globalPresetsMap = {};
+
+  // Capture ONLY visual colors, patterns, animations, fonts & frame shapes (zero personal data, media, posts, links, or Slamo)
+  function extractVisualTheme(prof) {
+    const p = prof || {};
+    return {
+      bn: {
+        bg: p.bn?.bg || "#ffffff",
+        pat: p.bn?.pat || "none",
+        anim: Boolean(p.bn?.anim),
+        ang: p.bn?.ang ?? 45,
+        spd: p.bn?.spd ?? 35,
+        brd: p.bn?.brd || "#111111",
+        ncol: p.bn?.ncol || "#111111",
+        nkcol: p.bn?.nkcol || "#555555",
+        font: p.bn?.font || "default"
+      },
+      set: {
+        bg: p.set?.bg || "#ffffff",
+        catBg: p.set?.catBg || "#fafafa",
+        subBg: p.set?.subBg || "#f7f8fa",
+        pat: p.set?.pat || "none",
+        anim: Boolean(p.set?.anim),
+        ang: p.set?.ang ?? 45,
+        spd: p.set?.spd ?? 35,
+        brd: p.set?.brd || "#e0e0e0",
+        lbl: p.set?.lbl || "#111111"
+      },
+      bio: {
+        hbg: p.bio?.hbg || "#fafafa", hcol: p.bio?.hcol || "#111111", hpat: p.bio?.hpat || "none", hanim: Boolean(p.bio?.hanim),
+        bg: p.bio?.bg || "#ffffff", pat: p.bio?.pat || "none", anim: Boolean(p.bio?.anim), ang: p.bio?.ang ?? 45, spd: p.bio?.spd ?? 35,
+        brd: p.bio?.brd || "#111111", tcol: p.bio?.tcol || "#111111"
+      },
+      info: {
+        hbg: p.info?.hbg || "#fafafa", hcol: p.info?.hcol || "#111111", hpat: p.info?.hpat || "none", hanim: Boolean(p.info?.hanim),
+        bg: p.info?.bg || "#ffffff", pat: p.info?.pat || "none", anim: Boolean(p.info?.anim), ang: p.info?.ang ?? 45, spd: p.info?.spd ?? 35,
+        brd: p.info?.brd || "#111111", tcol: p.info?.tcol || "#111111"
+      },
+      mus: {
+        hbg: p.mus?.hbg || "#fafafa", hcol: p.mus?.hcol || "#111111", hpat: p.mus?.hpat || "none", hanim: Boolean(p.mus?.hanim),
+        bg: p.mus?.bg || "#ffffff", pat: p.mus?.pat || "none", anim: Boolean(p.mus?.anim), ang: p.mus?.ang ?? 45, spd: p.mus?.spd ?? 35,
+        brd: p.mus?.brd || "#111111", txt: p.mus?.txt || "#333333"
+      },
+      gal: {
+        hbg: p.gal?.hbg || "#fafafa", hcol: p.gal?.hcol || "#111111", hpat: p.gal?.hpat || "none", hanim: Boolean(p.gal?.hanim),
+        bg: p.gal?.bg || "#ffffff", pat: p.gal?.pat || "none", anim: Boolean(p.gal?.anim), ang: p.gal?.ang ?? 45, spd: p.gal?.spd ?? 35,
+        brd: p.gal?.brd || "#111111", shape: p.gal?.shape || "rounded"
+      },
+      fd: {
+        hbg: p.fd?.hbg || "#fafafa", hcol: p.fd?.hcol || "#111111", hpat: p.fd?.hpat || "none", hanim: Boolean(p.fd?.hanim),
+        bg: p.fd?.bg || "#ffffff", pat: p.fd?.pat || "none", anim: Boolean(p.fd?.anim), ang: p.fd?.ang ?? 45, spd: p.fd?.spd ?? 35,
+        brd: p.fd?.brd || "#111111", pbg: p.fd?.pbg || "#fafafa", pbrd: p.fd?.pbrd || "#e5e5e5",
+        ptxt: p.fd?.ptxt || "#111111", says: p.fd?.says || "#555555", shape: p.fd?.shape || "rounded"
+      },
+      poll: {
+        hbg: p.poll?.hbg || "#fafafa", hcol: p.poll?.hcol || "#111111", hpat: p.poll?.hpat || "none", hanim: Boolean(p.poll?.hanim),
+        bg: p.poll?.bg || "#ffffff", pat: p.poll?.pat || "none", anim: Boolean(p.poll?.anim), ang: p.poll?.ang ?? 45, spd: p.poll?.spd ?? 35,
+        brd: p.poll?.brd || "#111111", promptCol: p.poll?.promptCol || "#111111", optCol: p.poll?.optCol || "#111111", barCol: p.poll?.barCol || "#111111"
+      },
+      links: {
+        hbg: p.links?.hbg || "#fafafa", hcol: p.links?.hcol || "#111111", hpat: p.links?.hpat || "none", hanim: Boolean(p.links?.hanim),
+        bg: p.links?.bg || "#ffffff", pat: p.links?.pat || "none", anim: Boolean(p.links?.anim), ang: p.links?.ang ?? 45, spd: p.links?.spd ?? 35,
+        brd: p.links?.brd || "#111111", btnBg: p.links?.btnBg || "#ffffff", btnTxt: p.links?.btnTxt || "#111111"
+      },
+      newsTicker: {
+        bg: p.newsTicker?.bg || "#ffffff",
+        pat: p.newsTicker?.pat || "none",
+        anim: Boolean(p.newsTicker?.anim),
+        ang: p.newsTicker?.ang ?? 45,
+        spd: p.newsTicker?.spd ?? 35,
+        brd: p.newsTicker?.brd || "#111111",
+        txt: p.newsTicker?.txt || "#111111"
+      },
+      pbg: {
+        col: p.pbg?.col || "#f6f7f9",
+        mode: p.pbg?.mode || "fullscreen"
+      }
+    };
+  }
+
+  function applyGlobalPreset(key) {
+    const preset = globalPresetsMap[key];
+    if (!preset?.theme || !playerProfile || viewingUid) return;
+    const t = preset.theme;
+
+    // Strictly preserve the user's own song, gallery photos, feed posts, posting permissions, wallpaper image, links, bio, info, username & nickname
+    const keepSong = playerProfile.mus?.song || null;
+    const keepPhotos = Array.isArray(playerProfile.gal?.photos) ? [...playerProfile.gal.photos] : [];
+    const keepPosts = Array.isArray(playerProfile.fd?.posts) ? [...playerProfile.fd.posts] : [];
+    const keepPerm = playerProfile.fd?.perm || "anyone";
+    const keepWallImg = playerProfile.pbg?.img || "";
+
+    playerProfile.bn = { ...playerProfile.bn, ...t.bn };
+    playerProfile.set = { ...playerProfile.set, ...t.set };
+    ["bio", "info", "mus", "gal", "fd", "poll", "links"].forEach((sec) => {
+      if (t[sec] && playerProfile[sec]) {
+        playerProfile[sec] = { ...playerProfile[sec], ...t[sec] };
+      }
+    });
+
+    // Re-attach preserved user data
+    playerProfile.mus.song = keepSong;
+    playerProfile.gal.photos = keepPhotos;
+    playerProfile.fd.posts = keepPosts;
+    playerProfile.fd.perm = keepPerm;
+
+    if (t.newsTicker) {
+      playerProfile.newsTicker = { ...(playerProfile.newsTicker || {}), ...t.newsTicker };
+    }
+    if (t.pbg) {
+      playerProfile.pbg = {
+        col: t.pbg.col || playerProfile.pbg.col,
+        img: keepWallImg,
+        mode: t.pbg.mode || playerProfile.pbg.mode
+      };
+    }
+
+    // Ensure Slamo card stays strictly restricted to "huxagon"
+    if (!isHuxName(playerProfile.username)) {
+      delete playerProfile.slamo;
+    }
+
+    updateVisuals();
+    saveAll(true);
+  }
+
+  function renderGlobalPresetsDropdown() {
+    const sel = $("in-theme-preset");
+    if (!sel) return;
+    const prevVal = sel.value;
+    sel.innerHTML = `<option value="">Choose a global preset...</option>`;
+
+    const entries = Object.entries(globalPresetsMap)
+      .filter(([, val]) => val && val.name && val.theme)
+      .sort((a, b) => (b[1].createdAt || 0) - (a[1].createdAt || 0));
+
+    entries.forEach(([key, val]) => {
+      const opt = document.createElement("option");
+      opt.value = key;
+      opt.textContent = val.name;
+      sel.appendChild(opt);
+    });
+
+    if (prevVal && globalPresetsMap[prevVal]) sel.value = prevVal;
+    $("del-global-preset-btn")?.classList.toggle("hidden", !verifiedByGoogle || !sel.value);
+  }
+
+  // Inject Global Theme Presets Bar + Owner "Save Current Design as Global Preset" Controls
+  const setSec = $("settings-section");
+  const firstCat = setSec?.querySelector(":scope > details.settings-category");
+  if (setSec && firstCat && !$("in-theme-preset")) {
+    const presetBar = document.createElement("div");
+    presetBar.className = "theme-presets-bar";
+    presetBar.style.flexDirection = "column";
+    presetBar.style.alignItems = "stretch";
+    presetBar.innerHTML = `
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <span class="theme-presets-lbl">Global Theme Presets:</span>
+        <select id="in-theme-preset" class="pattern-select">
+          <option value="">Choose a global preset...</option>
+        </select>
+        <button type="button" id="apply-theme-preset-btn" class="btn btn-primary mini-reset-btn">Apply</button>
+        <button type="button" id="del-global-preset-btn" class="btn btn-danger-outline mini-reset-btn hidden">Delete</button>
+      </div>
+      <div id="owner-preset-creator-row" class="hidden" style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:6px;border-top:1px dashed rgba(128,128,128,.35)">
+        <input id="in-new-preset-name" type="text" placeholder="New global preset name..." maxlength="32" style="flex:1;min-width:160px;padding:6px 10px;border:1px solid #d4d4d4;border-radius:8px;font-size:.82rem;background:#fff;color:#111">
+        <button type="button" id="save-global-preset-btn" class="btn btn-primary mini-reset-btn">Save My Profile as Global Preset</button>
+      </div>
+    `;
+    setSec.insertBefore(presetBar, firstCat);
+
+    $("in-theme-preset").onchange = () => {
+      $("del-global-preset-btn")?.classList.toggle("hidden", !verifiedByGoogle || !$("in-theme-preset").value);
+    };
+
+    $("apply-theme-preset-btn").onclick = () => {
+      const val = $("in-theme-preset").value;
+      if (val) applyGlobalPreset(val);
+    };
+
+    $("del-global-preset-btn").onclick = () => {
+      const key = $("in-theme-preset").value;
+      if (!verifiedByGoogle || !key || typeof firebase === "undefined" || !firebase.apps?.length) return;
+      firebase.database().ref(`globalThemePresets/${key}`).remove();
+    };
+
+    $("save-global-preset-btn").onclick = () => {
+      if (!verifiedByGoogle || !myOwnProfile || typeof firebase === "undefined" || !firebase.apps?.length) return;
+      const name = $("in-new-preset-name").value.trim();
+      if (!name) {
+        alert("Please enter a name for your global preset!");
+        return;
+      }
+      const key = `preset_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const themeData = extractVisualTheme(myOwnProfile);
+      firebase.database().ref(`globalThemePresets/${key}`).set({
+        name,
+        theme: themeData,
+        createdAt: Date.now()
+      });
+      $("in-new-preset-name").value = "";
+      const btn = $("save-global-preset-btn");
+      btn.textContent = "Published Globally!";
+      setTimeout(() => { btn.textContent = "Save My Profile as Global Preset"; }, 2000);
+    };
+  }
+
+  // --- 2. Owner Active Bans & Warnings Manager Modal ---
+  const menuPanel = $("main-menu-panel");
+  if (menuPanel && !$("menu-bans-mgr-btn")) {
+    const bmBtn = document.createElement("button");
+    bmBtn.type = "button";
+    bmBtn.id = "menu-bans-mgr-btn";
+    bmBtn.className = "menu-item-btn hidden";
+    bmBtn.innerHTML = `<span class="menu-item-left"><canvas width="15" height="15"></canvas><span>Active Bans &amp; Warns</span></span>`;
+    if (typeof drawVectorIcon === "function") {
+      drawVectorIcon(bmBtn.querySelector("canvas"), "lock", "#111", 15);
+    }
+    menuPanel.appendChild(bmBtn);
+
+    bmBtn.onclick = () => {
+      menuPanel.classList.add("hidden");
+      openBansManagerModal();
+    };
+  }
+
+  let activeBansCache = {};
+  function renderBansManagerList() {
+    const listEl = $("owner-bans-list");
+    if (!listEl) return;
+    listEl.innerHTML = "";
+    const now = Date.now();
+    const entries = Object.entries(activeBansCache).filter(([, b]) => b && Number(b.banUntil) > now);
+
+    if (!entries.length) {
+      listEl.innerHTML = `<div class="bio-panel-empty" style="text-align:center;padding:14px">No users are currently banned.</div>`;
+      return;
+    }
+
+    entries.forEach(([uid, b]) => {
+      const remSec = Math.max(0, Math.ceil((Number(b.banUntil) - now) / 1000));
+      const mins = Math.floor(remSec / 60), secs = remSec % 60;
+      const row = document.createElement("div");
+      row.className = "ban-mgr-row";
+      row.innerHTML = `
+        <div style="min-width:0;flex:1;text-align:left">
+          <strong>${esc(b.username || uid)}</strong>
+          <div style="font-size:.75rem;color:#666">Time left: ${mins}m ${secs}s &bull; ${esc(b.reason || "")}</div>
+        </div>
+        <button type="button" class="btn mini-reset-btn" style="color:#16a34a">Unban</button>
+      `;
+      row.querySelector("button").onclick = () => {
+        if (!verifiedByGoogle || typeof firebase === "undefined" || !firebase.apps?.length) return;
+        const fdb = firebase.database();
+        const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+        fdb.ref(`rooms/${activeRoom}/bans/${uid}`).remove();
+        fdb.ref(`accountBans/${uid}`).remove().catch(() => {});
+        delete activeBansCache[uid];
+        renderBansManagerList();
+      };
+      listEl.appendChild(row);
+    });
+  }
+
+  function openBansManagerModal() {
+    if (!verifiedByGoogle) return;
+    renderBansManagerList();
+    $("owner-bans-mgr-modal").classList.remove("hidden");
+  }
+
+  $("close-bans-mgr-btn").onclick = () => $("owner-bans-mgr-modal").classList.add("hidden");
+  $("clear-all-warnings-btn").onclick = () => {
+    if (!verifiedByGoogle || typeof firebase === "undefined" || !firebase.apps?.length) return;
+    const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+    firebase.database().ref(`rooms/${activeRoom}/warnings`).remove();
+    const btn = $("clear-all-warnings-btn");
+    btn.textContent = "Warnings Cleared!";
+    setTimeout(() => { btn.textContent = "Clear All Warnings"; }, 2000);
+  };
+
+  // --- 3. Active Rooms Directory Dropdown in Sidebar ---
+  const mpRoomBar = document.querySelector(".mp-room-bar");
+  if (mpRoomBar && !$("rooms-dir-toggle-btn")) {
+    const dirWrap = document.createElement("div");
+    dirWrap.className = "rooms-dir-wrap";
+    dirWrap.innerHTML = `
+      <button type="button" id="rooms-dir-toggle-btn" class="btn mini-reset-btn" style="width:100%;display:flex;align-items:center;justify-content:space-between">
+        <span>Active Rooms Directory</span>
+        <canvas id="rooms-dir-chev" width="13" height="13"></canvas>
+      </button>
+      <div id="rooms-dir-panel" class="rooms-dir-panel hidden">
+        <div class="bio-panel-empty" style="text-align:center;font-size:.78rem">Scanning active rooms...</div>
+      </div>
+    `;
+    mpRoomBar.appendChild(dirWrap);
+    if (typeof drawVectorIcon === "function") {
+      drawVectorIcon($("rooms-dir-chev"), "chev_down", "#111", 13);
+    }
+
+    $("rooms-dir-toggle-btn").onclick = (e) => {
+      e.stopPropagation();
+      $("rooms-dir-panel").classList.toggle("hidden");
+    };
+    document.addEventListener("click", (e) => {
+      if (!dirWrap.contains(e.target)) $("rooms-dir-panel").classList.add("hidden");
+    });
+  }
+
+  // --- 4. Real-Time Firebase Sync for Global Presets, Active Rooms & Bans ---
+  let dirHooked = false;
+  let lastBanClockTick = 0;
+
+  function syncDirAndAdminLoop(ts) {
+    if (!dirHooked && typeof firebase !== "undefined" && firebase.apps?.length) {
+      dirHooked = true;
+      const fdb = firebase.database();
+
+      fdb.ref("globalThemePresets").on("value", (snap) => {
+        globalPresetsMap = snap.val() || {};
+        renderGlobalPresetsDropdown();
+      });
+
+      fdb.ref("rooms").on("value", (snap) => {
+        const roomsObj = snap.val() || {};
+        const panel = $("rooms-dir-panel");
+        if (!panel) return;
+        panel.innerHTML = "";
+
+        const roomEntries = Object.entries(roomsObj).map(([rName, rData]) => {
+          const profs = rData?.profiles ? Object.values(rData.profiles) : [];
+          const onlineCnt = profs.filter((p) => p && p.presence !== "invisible").length;
+          return { rName, total: profs.length, online: onlineCnt };
+        }).sort((a, b) => b.online - a.online || b.total - a.total);
+
+        if (!roomEntries.length) {
+          panel.innerHTML = `<div class="bio-panel-empty" style="text-align:center;font-size:.78rem">No active rooms found.</div>`;
+          return;
+        }
+
+        roomEntries.forEach(({ rName, total, online }) => {
+          const item = document.createElement("button");
+          item.type = "button";
+          item.className = "room-dir-item";
+          item.innerHTML = `<span>${esc(rName)}</span><span class="room-dir-pill">${online} online / ${total}</span>`;
+          item.onclick = () => {
+            $("rooms-dir-panel").classList.add("hidden");
+            $("mp-room-input").value = rName;
+            if (typeof connectFirebaseRoom === "function") connectFirebaseRoom(rName);
+          };
+          panel.appendChild(item);
+        });
+      });
+
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      fdb.ref(`rooms/${activeRoom}/bans`).on("value", (snap) => {
+        activeBansCache = snap.val() || {};
+        if (!$("owner-bans-mgr-modal")?.classList.contains("hidden")) renderBansManagerList();
+      });
+    }
+
+    if (ts - lastBanClockTick >= 1000) {
+      lastBanClockTick = ts;
+      if (!$("owner-bans-mgr-modal")?.classList.contains("hidden")) renderBansManagerList();
+    }
+
+    const isOwner = Boolean(verifiedByGoogle);
+    $("menu-bans-mgr-btn")?.classList.toggle("hidden", !isOwner);
+    const creatorRow = $("owner-preset-creator-row");
+    if (creatorRow) {
+      creatorRow.classList.toggle("hidden", !isOwner);
+      creatorRow.style.display = isOwner ? "flex" : "none";
+    }
+    $("del-global-preset-btn")?.classList.toggle("hidden", !isOwner || !$("in-theme-preset")?.value);
+
+    requestAnimationFrame(syncDirAndAdminLoop);
+  }
+  requestAnimationFrame(syncDirAndAdminLoop);
+})();
+</script>
