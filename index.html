@@ -6925,3 +6925,43 @@ body.has-global-ticker #pbg-pattern-wrap {
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (OWNER DELETE GLOBAL PRESET FIX) === -->
+<script>
+(() => {
+  const sel = $("in-theme-preset");
+  const delBtn = $("del-global-preset-btn");
+  if (!sel || !delBtn) return;
+
+  // Keep Delete button visible whenever Owner has a preset selected
+  function syncDelPresetBtn() {
+    const show = Boolean(verifiedByGoogle && sel.value);
+    delBtn.classList.toggle("hidden", !show);
+    delBtn.style.display = show ? "inline-flex" : "none";
+  }
+
+  sel.addEventListener("change", syncDelPresetBtn);
+  setInterval(syncDelPresetBtn, 300);
+
+  // Clean click handler to permanently delete the selected preset from Firebase
+  const cleanDelBtn = delBtn.cloneNode(true);
+  delBtn.parentNode.replaceChild(cleanDelBtn, delBtn);
+
+  cleanDelBtn.onclick = async () => {
+    const key = sel.value;
+    if (!verifiedByGoogle || !key) return;
+    if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+
+    const presetTitle = sel.options[sel.selectedIndex]?.textContent || "this preset";
+    if (!confirm(`Delete global preset "${presetTitle}" for everyone?`)) return;
+
+    try {
+      await firebase.database().ref(`globalThemePresets/${key}`).remove();
+      sel.value = "";
+      cleanDelBtn.classList.add("hidden");
+      cleanDelBtn.style.display = "none";
+    } catch (err) {
+      alert("Could not delete preset: " + (err.message || err));
+    }
+  };
+})();
+</script>
