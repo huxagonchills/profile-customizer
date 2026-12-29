@@ -22,7 +22,6 @@
 @font-face{font-family:'F_NotoSans';src:url('NotoSans-Regular.ttf')}
 @font-face{font-family:'F_Nunito';src:url('Nunito-VariableFont_wght.ttf')}
 @font-face{font-family:'F_Orbitron';src:url('Orbitron-VariableFont_wght.ttf')}
-@font-face{font-family:'F_OSPixel';src:url('OSPixelSans.ttf')}
 @font-face{font-family:'F_Overpass';src:url('Overpass-VariableFont_wght.ttf')}
 @font-face{font-family:'F_PatrickHand';src:url('PatrickHand-Regular.ttf')}
 @font-face{font-family:'F_Marker';src:url('PermanentMarker-Regular.ttf')}
@@ -6621,5 +6620,102 @@ body.has-global-ticker #pbg-pattern-wrap {
   };
 
   syncPagePatternVisuals();
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX PATTERN COLOR OVERRIDE ON ALL CARDS & PAGE BG) === -->
+<script>
+(() => {
+  function hexToRgbaSafe(hex, alpha) {
+    if (!hex || hex[0] !== "#" || hex.length < 7) return `rgba(128,128,128,${alpha})`;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  // Ensure paintPattern always respects the passed color
+  window.paintPattern = function (el, pat, sc = 16, colHex = "#808080") {
+    if (!el) return sc;
+    const a = hexToRgbaSafe(colHex, 0.28);
+    const b = hexToRgbaSafe(colHex, 0.42);
+    el.style.backgroundPosition = "0 0";
+
+    if (pat === "dots") {
+      el.style.backgroundImage = `radial-gradient(${b} 2.4px, transparent 2.4px)`;
+      el.style.backgroundSize = `${sc}px ${sc}px`;
+      return sc;
+    }
+    if (pat === "grid") {
+      el.style.backgroundImage = `linear-gradient(to right, ${a} 1.5px, transparent 1.5px), linear-gradient(to bottom, ${a} 1.5px, transparent 1.5px)`;
+      el.style.backgroundSize = `${sc}px ${sc}px`;
+      return sc;
+    }
+    if (pat === "stripes") {
+      const h = (sc * 0.3535).toFixed(2);
+      const f = (sc * 0.7071).toFixed(2);
+      el.style.backgroundImage = `repeating-linear-gradient(-45deg, ${a} 0, ${a} ${h}px, transparent ${h}px, transparent ${f}px)`;
+      el.style.backgroundSize = `${sc}px ${sc}px`;
+      return sc;
+    }
+    if (pat === "checker") {
+      const cs = Math.round(sc * 1.5);
+      const hc = cs / 2;
+      el.style.backgroundImage = `linear-gradient(45deg, ${a} 25%, transparent 25%), linear-gradient(-45deg, ${a} 25%, transparent 25%), linear-gradient(45deg, transparent 75%, ${a} 75%), linear-gradient(-45deg, transparent 75%, ${a} 75%)`;
+      el.style.backgroundSize = `${cs}px ${cs}px`;
+      el.style.backgroundPosition = `0 0, 0 ${hc}px, ${hc}px -${hc}px, -${hc}px 0`;
+      return cs;
+    }
+    el.style.backgroundImage = "none";
+    el.style.backgroundSize = "auto";
+    return sc;
+  };
+
+  // Force-apply custom pattern colors across EVERY layer after updateVisuals() runs
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    prevUpd();
+    if (!playerProfile) return;
+
+    const pairs = [
+      ["banner-pattern-layer", playerProfile.bn, false, 16],
+      ["set-pattern-layer", playerProfile.set, false, 16],
+      ["bio-pattern-layer", playerProfile.bio, false, 16],
+      ["bhdr-pattern-layer", playerProfile.bio, true, 12],
+      ["info-pattern-layer", playerProfile.info, false, 16],
+      ["ihdr-pattern-layer", playerProfile.info, true, 12],
+      ["mus-pattern-layer", playerProfile.mus, false, 16],
+      ["mhdr-pattern-layer", playerProfile.mus, true, 12],
+      ["gal-pattern-layer", playerProfile.gal, false, 16],
+      ["ghdr-pattern-layer", playerProfile.gal, true, 12],
+      ["fd-pattern-layer", playerProfile.fd, false, 16],
+      ["fhdr-pattern-layer", playerProfile.fd, true, 12],
+      ["poll-pattern-layer", playerProfile.poll, false, 16],
+      ["phdr-pattern-layer", playerProfile.poll, true, 12],
+      ["links-pattern-layer", playerProfile.links, false, 16],
+      ["lhdr-pattern-layer", playerProfile.links, true, 12],
+      ["nt-pattern-layer", playerProfile.newsTicker, false, 14],
+      ["slamo-pattern-layer", playerProfile.slamo, false, 16],
+      ["shdr-pattern-layer", playerProfile.slamo, true, 12]
+    ];
+
+    pairs.forEach(([id, cfg, isHdr, size]) => {
+      const el = $(id);
+      if (!el || !cfg) return;
+      const pat = isHdr ? (cfg.hpat || "none") : (cfg.pat || "none");
+      const col = isHdr ? (cfg.hpatCol || "#808080") : (cfg.patCol || "#808080");
+      window.paintPattern(el, pat, size, col);
+    });
+
+    // Also force-apply Page Background Pattern & Color when no picture is active
+    const pbgLayer = $("pbg-pattern-layer");
+    const pg = playerProfile.pbg;
+    if (pbgLayer && pg && !pg.img && pg.pat && pg.pat !== "none") {
+      window.paintPattern(pbgLayer, pg.pat, 24, pg.patCol || "#808080");
+    }
+  };
+
+  if (typeof window.updateVisuals === "function" && playerProfile) {
+    window.updateVisuals();
+  }
 })();
 </script>
