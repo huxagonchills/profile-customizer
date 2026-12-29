@@ -6719,3 +6719,73 @@ body.has-global-ticker #pbg-pattern-wrap {
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (INCLUDE NICKNAME STYLE & PATTERN COLORS IN GLOBAL PRESETS) === -->
+<script>
+(() => {
+  const savePresetBtn = $("save-global-preset-btn");
+  if (savePresetBtn) {
+    savePresetBtn.onclick = () => {
+      if (!verifiedByGoogle || !myOwnProfile || typeof firebase === "undefined" || !firebase.apps?.length) return;
+      const name = $("in-new-preset-name")?.value.trim();
+      if (!name) {
+        alert("Please enter a name for your global preset!");
+        return;
+      }
+      const key = `preset_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const p = myOwnProfile;
+      const themeData = {
+        nickFmt: p.nickFmt || "aka",
+        bn: { ...p.bn },
+        set: { ...p.set },
+        bio: { ...p.bio },
+        info: { ...p.info },
+        mus: { ...p.mus, song: null },
+        gal: { ...p.gal, photos: [] },
+        fd: { ...p.fd, posts: [], perm: "anyone" },
+        poll: { ...p.poll },
+        links: { ...p.links },
+        newsTicker: { ...(p.newsTicker || {}) },
+        pbg: { col: p.pbg?.col || "#f6f7f9", mode: p.pbg?.mode || "fullscreen", pat: p.pbg?.pat || "none", patCol: p.pbg?.patCol || "#808080", anim: Boolean(p.pbg?.anim), ang: p.pbg?.ang ?? 45, spd: p.pbg?.spd ?? 35 }
+      };
+
+      firebase.database().ref(`globalThemePresets/${key}`).set({
+        name,
+        theme: themeData,
+        createdAt: Date.now()
+      });
+      $("in-new-preset-name").value = "";
+      savePresetBtn.textContent = "Published Globally!";
+      setTimeout(() => { savePresetBtn.textContent = "Save My Profile as Global Preset"; }, 2000);
+    };
+  }
+
+  // Also apply `nickFmt` and `pbg` pattern properties when a user clicks Apply on a preset
+  const applyPresetBtn = $("apply-theme-preset-btn");
+  if (applyPresetBtn) {
+    const prevClick = applyPresetBtn.onclick;
+    applyPresetBtn.onclick = () => {
+      const key = $("in-theme-preset")?.value;
+      if (prevClick) prevClick();
+      if (!key || !playerProfile || viewingUid || typeof firebase === "undefined" || !firebase.apps?.length) return;
+
+      firebase.database().ref(`globalThemePresets/${key}/theme`).once("value", (snap) => {
+        const t = snap.val();
+        if (!t) return;
+        if (t.nickFmt) playerProfile.nickFmt = t.nickFmt;
+        if (t.pbg) {
+          playerProfile.pbg = {
+            ...playerProfile.pbg,
+            pat: t.pbg.pat || "none",
+            patCol: t.pbg.patCol || "#808080",
+            anim: Boolean(t.pbg.anim),
+            ang: t.pbg.ang ?? 45,
+            spd: t.pbg.spd ?? 35
+          };
+        }
+        updateVisuals();
+        saveAll(true);
+      });
+    };
+  }
+})();
+</script>
