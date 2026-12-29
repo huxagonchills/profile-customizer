@@ -5987,3 +5987,639 @@ body.tutorial-running .profile-col {
   requestAnimationFrame(attachAutoReloadOnUnban);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PATTERN COLORS, HEADER SPEED/ANGLE & FULL DATA RESET) === -->
+<script>
+(() => {
+  // --- 1. Upgrade paintPattern() to Support Custom Pattern Colors ---
+  function hexToRgba(hex, alpha) {
+    if (!hex || hex[0] !== "#" || hex.length < 7) return `rgba(128,128,128,${alpha})`;
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+  }
+
+  window.paintPattern = function (el, pat, sc = 16, colHex = "#808080") {
+    if (!el) return sc;
+    const a = hexToRgba(colHex, 0.24);
+    const b = hexToRgba(colHex, 0.36);
+    el.style.backgroundPosition = "0 0";
+
+    if (pat === "dots") {
+      el.style.backgroundImage = `radial-gradient(${b} 2.2px, transparent 2.2px)`;
+      el.style.backgroundSize = `${sc}px ${sc}px`;
+      return sc;
+    }
+    if (pat === "grid") {
+      el.style.backgroundImage = `linear-gradient(to right, ${a} 1px, transparent 1px), linear-gradient(to bottom, ${a} 1px, transparent 1px)`;
+      el.style.backgroundSize = `${sc}px ${sc}px`;
+      return sc;
+    }
+    if (pat === "stripes") {
+      const h = (sc * 0.3535).toFixed(2);
+      const f = (sc * 0.7071).toFixed(2);
+      el.style.backgroundImage = `repeating-linear-gradient(-45deg, ${a} 0, ${a} ${h}px, transparent ${h}px, transparent ${f}px)`;
+      el.style.backgroundSize = `${sc}px ${sc}px`;
+      return sc;
+    }
+    if (pat === "checker") {
+      const cs = Math.round(sc * 1.5);
+      const hc = cs / 2;
+      el.style.backgroundImage = `linear-gradient(45deg, ${a} 25%, transparent 25%), linear-gradient(-45deg, ${a} 25%, transparent 25%), linear-gradient(45deg, transparent 75%, ${a} 75%), linear-gradient(-45deg, transparent 75%, ${a} 75%)`;
+      el.style.backgroundSize = `${cs}px ${cs}px`;
+      el.style.backgroundPosition = `0 0, 0 ${hc}px, ${hc}px -${hc}px, -${hc}px 0`;
+      return cs;
+    }
+    el.style.backgroundImage = "none";
+    el.style.backgroundSize = "auto";
+    return sc;
+  };
+
+  // --- 2. Inject Pattern Color Pickers + Header Animation Angle & Speed Sliders into Settings ---
+  const BODY_SECTIONS = [
+    { key: "bn", patSelId: "in-bn-pat", prop: "patCol", def: "#808080", label: "Banner Pattern Color" },
+    { key: "set", patSelId: "in-set-pat", prop: "patCol", def: "#808080", label: "Settings Pattern Color" },
+    { key: "bio", patSelId: "in-bio-pat", prop: "patCol", def: "#808080", label: "Bio Pattern Color" },
+    { key: "info", patSelId: "in-info-pat", prop: "patCol", def: "#808080", label: "Info Pattern Color" },
+    { key: "mus", patSelId: "in-mus-pat", prop: "patCol", def: "#808080", label: "Player Pattern Color" },
+    { key: "gal", patSelId: "in-gal-pat", prop: "patCol", def: "#808080", label: "Gallery Pattern Color" },
+    { key: "fd", patSelId: "in-fd-pat", prop: "patCol", def: "#808080", label: "Feed Pattern Color" },
+    { key: "poll", patSelId: "in-poll-pat", prop: "patCol", def: "#808080", label: "Poll Pattern Color" },
+    { key: "links", patSelId: "in-links-pat", prop: "patCol", def: "#808080", label: "Links Pattern Color" },
+    { key: "newsTicker", patSelId: "in-nt-pat", prop: "patCol", def: "#808080", label: "Ticker Pattern Color" },
+    { key: "slamo", patSelId: "in-sl-pat", prop: "patCol", def: "#808080", label: "Slamo Pattern Color" }
+  ];
+
+  const HEADER_SECTIONS = [
+    { key: "bio", hpatSelId: "in-bio-hpat", hanimOnId: "bio-hanim-on" },
+    { key: "info", hpatSelId: "in-info-hpat", hanimOnId: "info-hanim-on" },
+    { key: "mus", hpatSelId: "in-mus-hpat", hanimOnId: "mus-hanim-on" },
+    { key: "gal", hpatSelId: "in-gal-hpat", hanimOnId: "gal-hanim-on" },
+    { key: "fd", hpatSelId: "in-fd-hpat", hanimOnId: "fd-hanim-on" },
+    { key: "poll", hpatSelId: "in-poll-hpat", hanimOnId: "poll-hanim-on" },
+    { key: "links", hpatSelId: "in-links-hpat", hanimOnId: "links-hanim-on" },
+    { key: "slamo", hpatSelId: "in-sl-hpat", hanimOnId: "sl-hanim-on" }
+  ];
+
+  function getSecObj(key) {
+    if (!playerProfile) return null;
+    if (key === "newsTicker") return getNewsTickerStyle();
+    if (key === "slamo") {
+      playerProfile.slamo = playerProfile.slamo || {};
+      return playerProfile.slamo;
+    }
+    return playerProfile[key];
+  }
+
+  // Inject Pattern Color row right below every body Pattern <select>
+  BODY_SECTIONS.forEach(({ key, patSelId, prop, def, label }) => {
+    const selRow = $(patSelId)?.closest("tr");
+    if (!selRow || $(`in-${key}-patcol`)) return;
+
+    const inputId = `in-${key}-patcol`;
+    selRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">${label}<span class="settings-desc">Overlay pattern tint color</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap">
+            <input id="${inputId}" class="color-swatch-input" type="color" value="${def}">
+            <button type="button" class="btn mini-reset-btn" id="rst-${key}-patcol">Reset</button>
+          </div>
+        </td>
+      </tr>
+    `);
+
+    $(inputId).oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      const obj = getSecObj(key);
+      if (obj) obj[prop] = e.target.value;
+      updateVisuals();
+    };
+    $(inputId).onchange = () => saveAll(true);
+
+    $(`rst-${key}-patcol`).onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      const obj = getSecObj(key);
+      if (obj) obj[prop] = def;
+      updateVisuals();
+      saveAll(true);
+    };
+  });
+
+  // Inject Header Pattern Color + Header Animation Angle & Speed sliders into every Card Header sub-category
+  HEADER_SECTIONS.forEach(({ key, hpatSelId, hanimOnId }) => {
+    const hpatRow = $(hpatSelId)?.closest("tr");
+    const hanimRow = $(hanimOnId)?.closest("tr");
+    if (hpatRow && !$(`in-${key}-hpatcol`)) {
+      const colId = `in-${key}-hpatcol`;
+      hpatRow.insertAdjacentHTML("afterend", `
+        <tr>
+          <td class="settings-label-cell">Header Pattern Color<span class="settings-desc">Header overlay pattern tint</span></td>
+          <td class="settings-action-cell">
+            <div class="color-control-wrap">
+              <input id="${colId}" class="color-swatch-input" type="color" value="#808080">
+              <button type="button" class="btn mini-reset-btn" id="rst-${key}-hpatcol">Reset</button>
+            </div>
+          </td>
+        </tr>
+      `);
+
+      $(colId).oninput = (e) => {
+        if (!playerProfile || viewingUid) return;
+        const obj = getSecObj(key);
+        if (obj) obj.hpatCol = e.target.value;
+        updateVisuals();
+      };
+      $(colId).onchange = () => saveAll(true);
+
+      $(`rst-${key}-hpatcol`).onclick = () => {
+        if (!playerProfile || viewingUid) return;
+        const obj = getSecObj(key);
+        if (obj) obj.hpatCol = "#808080";
+        updateVisuals();
+        saveAll(true);
+      };
+    }
+
+    if (hanimRow && !$(`in-${key}-hang`)) {
+      const angId = `in-${key}-hang`;
+      const spdId = `in-${key}-hspd`;
+      hanimRow.insertAdjacentHTML("afterend", `
+        <tr>
+          <td class="settings-label-cell">Header Animation Angle<span class="settings-desc">Header pattern slide direction (0°–360°)</span></td>
+          <td class="settings-action-cell">
+            <div class="slider-control-wrap">
+              <input id="${angId}" type="range" min="0" max="360" value="45">
+              <span id="lbl-${key}-hang" class="slider-value-tag">45°</span>
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td class="settings-label-cell">Header Animation Speed<span class="settings-desc">Header pattern movement speed</span></td>
+          <td class="settings-action-cell">
+            <div class="slider-control-wrap">
+              <input id="${spdId}" type="range" min="5" max="150" value="35">
+              <span id="lbl-${key}-hspd" class="slider-value-tag">35 px/s</span>
+            </div>
+          </td>
+        </tr>
+      `);
+
+      $(angId).oninput = (e) => {
+        if (!playerProfile || viewingUid) return;
+        const obj = getSecObj(key);
+        if (obj) obj.hang = +e.target.value;
+        updateVisuals();
+        saveAll();
+      };
+
+      $(spdId).oninput = (e) => {
+        if (!playerProfile || viewingUid) return;
+        const obj = getSecObj(key);
+        if (obj) obj.hspd = +e.target.value;
+        updateVisuals();
+        saveAll();
+      };
+    }
+  });
+
+  // Repaint all pattern layers with their custom `patCol` / `hpatCol` on every visual & sidebar update
+  function repaintAllCustomPatternColors() {
+    if (!playerProfile) return;
+
+    if (Array.isArray(window.GPU_ANIM_TARGETS)) {
+      GPU_ANIM_TARGETS.forEach((t) => {
+        const c = t.cfg();
+        const el = t.el();
+        if (!el || !c) return;
+        const pat = t.hdr ? (c.hpat || "none") : (c.pat || "none");
+        const col = t.hdr ? (c.hpatCol || "#808080") : (c.patCol || "#808080");
+        t.tile = paintPattern(el, pat, t.hdr ? 12 : 16, col);
+      });
+    }
+
+    // Sync color inputs & header speed/angle sliders
+    BODY_SECTIONS.forEach(({ key, prop, def }) => {
+      const obj = getSecObj(key);
+      const inp = $(`in-${key}-patcol`);
+      if (inp && obj) inp.value = obj[prop] || def;
+    });
+
+    HEADER_SECTIONS.forEach(({ key }) => {
+      const obj = getSecObj(key);
+      if (!obj) return;
+      const colIn = $(`in-${key}-hpatcol`);
+      if (colIn) colIn.value = obj.hpatCol || "#808080";
+      const angIn = $(`in-${key}-hang`), angLbl = $(`lbl-${key}-hang`);
+      if (angIn && angLbl) {
+        const a = obj.hang ?? 45;
+        angIn.value = a;
+        angLbl.textContent = `${a}°`;
+      }
+      const spdIn = $(`in-${key}-hspd`), spdLbl = $(`lbl-${key}-hspd`);
+      if (spdIn && spdLbl) {
+        const s = obj.hspd ?? 35;
+        spdIn.value = s;
+        spdLbl.textContent = `${s} px/s`;
+      }
+    });
+  }
+
+  // Also tint sidebar profile rows with each user's chosen `bn.patCol`
+  const prevRenderSidebar = window.renderSidebar;
+  window.renderSidebar = function () {
+    prevRenderSidebar();
+    const list = $("profile-list");
+    if (!list) return;
+
+    const combined = new Map();
+    roomProfiles.forEach((p, uid) => combined.set(uid, p));
+    if (myOwnProfile) combined.set(myUid, myOwnProfile);
+
+    const entries = Array.from(combined.entries()).map(([uid, prof]) => ({
+      uid,
+      prof,
+      isMe: uid === myUid,
+      isSiteOwner: isHuxName(prof.username)
+    }));
+
+    entries.sort((a, b) => {
+      if (a.isSiteOwner !== b.isSiteOwner) return a.isSiteOwner ? -1 : 1;
+      if (a.isMe !== b.isMe) return a.isMe ? -1 : 1;
+      return a.prof.username.localeCompare(b.prof.username);
+    });
+
+    const rows = list.querySelectorAll(".profile-row");
+    rows.forEach((li, idx) => {
+      const ent = entries[idx];
+      const layer = li.querySelector(".gpu-pattern-layer");
+      if (ent && layer) {
+        const b = ent.prof.bn || DEFAULTS().bn;
+        paintPattern(layer, b.pat, 14, b.patCol || "#808080");
+      }
+    });
+  };
+
+  // Clear cached avatar on other users' screens when someone resets their PFP to null
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (viewingUid && roomProfiles.has(viewingUid)) {
+      const vp = roomProfiles.get(viewingUid);
+      if (!vp.avatarDataUrl && roomAvatars.has(viewingUid)) {
+        roomAvatars.delete(viewingUid);
+      }
+    }
+    prevUpd();
+    repaintAllCustomPatternColors();
+  };
+
+  // --- 3. Complete Account Reset (Wipes Name, PFP on Everyone's Screen, Bio, Photos, Songs, Links, etc.) ---
+  const oldWipeBtn = $("wipe-save-btn");
+  if (oldWipeBtn) {
+    const cleanWipeBtn = oldWipeBtn.cloneNode(true);
+    oldWipeBtn.parentNode.replaceChild(cleanWipeBtn, oldWipeBtn);
+
+    const STEPS = [
+      "Reset Profile Data",
+      "Are you sure you want to reset your data?",
+      "Are you really sure?",
+      "Like, 100% sure?",
+      "This resets everything, you know...",
+      "Okay, it's your funeral!",
+      "Click me one more time to reset!"
+    ];
+    let step = 0, timer = null;
+
+    const resetBtnLabel = () => {
+      step = 0;
+      cleanWipeBtn.textContent = STEPS[0];
+      cleanWipeBtn.style.background = "";
+      cleanWipeBtn.style.color = "";
+      cleanWipeBtn.style.borderColor = "";
+    };
+
+    cleanWipeBtn.onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      clearTimeout(timer);
+
+      if (step < STEPS.length - 1) {
+        step++;
+        cleanWipeBtn.textContent = STEPS[step];
+        cleanWipeBtn.style.background = step >= 4 ? "#c53030" : "#fff5f5";
+        cleanWipeBtn.style.color = step >= 4 ? "#fff" : "#c53030";
+        cleanWipeBtn.style.borderColor = step >= 4 ? "#c53030" : "#feb2b2";
+        timer = setTimeout(resetBtnLabel, 6000);
+        return;
+      }
+
+      // Generate a brand-new random username & default animal avatar
+      const adj = ADJS[Math.random() * ADJS.length | 0];
+      const [animalName, animalSeed] = ANIMALS[Math.random() * ANIMALS.length | 0];
+      const freshUsername = `${adj}${animalName}${1000 + Math.random() * 9000 | 0}`;
+      const keepJoined = playerProfile.joinedAt || Date.now();
+
+      // Wipe all custom state, PFP, bio, personal info, songs, gallery photos, links, polls, feed & custom fonts
+      myOwnProfile = {
+        ...DEFAULTS(),
+        username: freshUsername,
+        nickname: "",
+        nickFmt: "aka",
+        bioText: "",
+        defaultEmoji: animalSeed,
+        avatarDataUrl: null,
+        avatarShape: "circle",
+        presence: "online",
+        joinedAt: keepJoined,
+        personalInfo: { country: "", gender: "Prefer not to say", customGender: "" },
+        unlockedBadges: ["hello_world"],
+        equippedBadges: [],
+        activePoll: null,
+        pastPolls: [],
+        profileLinks: [],
+        trusted: []
+      };
+
+      playerProfile = myOwnProfile;
+      cachedAvatarImg = null;
+      lastMusicKey = "";
+      roomAvatars.delete(myUid);
+
+      const au = $("music-player-body")?.querySelector("audio");
+      if (au) au.pause();
+
+      // Overwrite localStorage & IndexedDB immediately
+      try { localStorage.removeItem(LS_PROFILE); } catch (e) {}
+      if (typeof idbSet === "function") idbSet(LS_PROFILE, myOwnProfile);
+
+      // Immediately push the completely wiped profile (including avatarDataUrl: null & new username) to Firebase
+      if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+        firebase.database().ref(`rooms/${activeRoom}/profiles/${myUid}`).set({
+          ...myOwnProfile,
+          uid: myUid
+        }).catch(() => {});
+      }
+
+      syncAvatars();
+      renderMusic();
+      renderGallery();
+      updateVisuals();
+      saveAll(true);
+      resetBtnLabel();
+    };
+  }
+
+  // Also ensure room profile listener clears `roomAvatars` whenever any user removes/resets their PFP
+  const watchAvatarResets = setInterval(() => {
+    if (!roomProfiles) return;
+    roomProfiles.forEach((prof, uid) => {
+      if (uid !== myUid && !prof.avatarDataUrl && roomAvatars.has(uid)) {
+        roomAvatars.delete(uid);
+        renderSidebar();
+        if (viewingUid === uid) syncAvatars();
+      }
+    });
+  }, 800);
+
+  repaintAllCustomPatternColors();
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (ANIMATED PAGE BACKGROUND PATTERNS WHEN NO PIC IS CHOSEN) === -->
+<style>
+/* Seamless GPU-accelerated pattern overlay inside #main-stage when no page picture is set */
+#main-stage {
+  position: relative;
+  overflow-x: hidden;
+}
+#pbg-pattern-wrap {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 270px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+  transition: left .25s ease;
+}
+body.sidebar-hidden #pbg-pattern-wrap {
+  left: 0 !important;
+}
+body.has-global-ticker #pbg-pattern-wrap {
+  top: 30px !important;
+}
+#pbg-pattern-layer {
+  position: absolute;
+  inset: -64px;
+  pointer-events: none;
+  will-change: transform;
+}
+</style>
+
+<script>
+(() => {
+  const mainStage = $("main-stage");
+  const fandomLayer = $("fandom-bg-layer");
+  if (!mainStage || !fandomLayer) return;
+
+  // 1. Create dedicated GPU Pattern Layer behind #main-stage content
+  const wrap = document.createElement("div");
+  wrap.id = "pbg-pattern-wrap";
+  wrap.innerHTML = `<div id="pbg-pattern-layer"></div>`;
+  mainStage.insertBefore(wrap, fandomLayer);
+
+  const PBG_PAT_DEFAULTS = {
+    pat: "none",
+    patCol: "#808080",
+    anim: false,
+    ang: 45,
+    spd: 35
+  };
+
+  function getPbgConfig() {
+    if (!playerProfile) return { ...PBG_PAT_DEFAULTS };
+    playerProfile.pbg = { ...PBG_PAT_DEFAULTS, ...(playerProfile.pbg || {}) };
+    return playerProfile.pbg;
+  }
+
+  // 2. Add Page Pattern, Pattern Color, Animate, Angle & Speed rows to "Page Background" Settings
+  const pbgModeRow = $("in-pbg-mode")?.closest("tr");
+  if (pbgModeRow && !$("in-pbg-pat")) {
+    pbgModeRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Page Pattern (No Pic)<span class="settings-desc">Overlay pattern when no picture is chosen</span></td>
+        <td class="settings-action-cell">
+          <select id="in-pbg-pat" class="pattern-select">
+            <option value="none">None (Solid)</option>
+            <option value="dots">Polka Dots</option>
+            <option value="grid">Grid</option>
+            <option value="stripes">Diagonal Stripes</option>
+            <option value="checker">Checkerboard</option>
+          </select>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Page Pattern Color<span class="settings-desc">Page overlay pattern tint</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap">
+            <input id="in-pbg-patcol" class="color-swatch-input" type="color" value="#808080">
+            <button type="button" class="btn mini-reset-btn" id="rst-pbg-patcol">Reset</button>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Animate Page Pattern<span class="settings-desc">Slide page background pattern</span></td>
+        <td class="settings-action-cell">
+          <div class="toggle-pill-group">
+            <button type="button" id="pbg-anim-off" class="toggle-pill-btn active">Off</button>
+            <button type="button" id="pbg-anim-on" class="toggle-pill-btn">On</button>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Page Pattern Angle<span class="settings-desc">Slide direction (0°–360°)</span></td>
+        <td class="settings-action-cell">
+          <div class="slider-control-wrap">
+            <input id="in-pbg-ang" type="range" min="0" max="360" value="45">
+            <span id="lbl-pbg-ang" class="slider-value-tag">45°</span>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Page Pattern Speed<span class="settings-desc">Movement speed</span></td>
+        <td class="settings-action-cell">
+          <div class="slider-control-wrap">
+            <input id="in-pbg-spd" type="range" min="5" max="150" value="35">
+            <span id="lbl-pbg-spd" class="slider-value-tag">35 px/s</span>
+          </div>
+        </td>
+      </tr>
+    `);
+
+    $("in-pbg-pat").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().pat = e.target.value;
+      updateVisuals();
+      saveAll(true);
+    };
+
+    $("in-pbg-patcol").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().patCol = e.target.value;
+      updateVisuals();
+    };
+    $("in-pbg-patcol").onchange = () => saveAll(true);
+
+    $("rst-pbg-patcol").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().patCol = "#808080";
+      updateVisuals();
+      saveAll(true);
+    };
+
+    $("pbg-anim-off").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().anim = false;
+      updateVisuals();
+      saveAll(true);
+    };
+
+    $("pbg-anim-on").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().anim = true;
+      updateVisuals();
+      saveAll(true);
+    };
+
+    $("in-pbg-ang").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().ang = +e.target.value;
+      updateVisuals();
+      saveAll();
+    };
+
+    $("in-pbg-spd").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      getPbgConfig().spd = +e.target.value;
+      updateVisuals();
+      saveAll();
+    };
+  }
+
+  // 3. Render Page Pattern Only When Viewing a Profile AND No Picture Is Chosen
+  let pbgTile = 24;
+  function syncPagePatternVisuals() {
+    const layer = $("pbg-pattern-layer");
+    if (!layer) return;
+
+    const isViewing = !$("profile-view")?.classList.contains("hidden");
+    const pageBgEnabled = (window.QB_SETTINGS?.pageBg || "on") !== "off";
+    const bgMode = window.QB_SETTINGS?.bgRender || "anim_on";
+
+    if (!isViewing || !playerProfile || !pageBgEnabled || bgMode === "bg_off") {
+      wrap.classList.add("hidden");
+      return;
+    }
+
+    const pg = getPbgConfig();
+    const hasPicture = Boolean(pg.img && pg.img.trim().length > 0);
+
+    // Sync controls in Settings
+    if ($("in-pbg-pat")) $("in-pbg-pat").value = pg.pat || "none";
+    if ($("in-pbg-patcol")) $("in-pbg-patcol").value = pg.patCol || "#808080";
+    $("pbg-anim-off")?.classList.toggle("active", !pg.anim);
+    $("pbg-anim-on")?.classList.toggle("active", Boolean(pg.anim));
+    if ($("in-pbg-ang")) $("in-pbg-ang").value = pg.ang ?? 45;
+    if ($("lbl-pbg-ang")) $("lbl-pbg-ang").textContent = `${pg.ang ?? 45}°`;
+    if ($("in-pbg-spd")) $("in-pbg-spd").value = pg.spd ?? 35;
+    if ($("lbl-pbg-spd")) $("lbl-pbg-spd").textContent = `${pg.spd ?? 35} px/s`;
+
+    if (hasPicture || !pg.pat || pg.pat === "none") {
+      wrap.classList.add("hidden");
+      layer.style.backgroundImage = "none";
+      return;
+    }
+
+    wrap.classList.remove("hidden");
+    pbgTile = paintPattern(layer, pg.pat, 24, pg.patCol || "#808080");
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    prevUpd();
+    syncPagePatternVisuals();
+  };
+
+  // 4. Drive Page Background Pattern Animation on the Master Game Update Interval (tickMs)
+  let pbgX = 0, pbgY = 0, lastPbgTs = 0;
+  const prevAnimLoop = window.animLoop;
+
+  window.animLoop = function (ts) {
+    prevAnimLoop(ts);
+
+    const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
+    if (ts - lastPbgTs >= tickMs) {
+      const dtSec = Math.min((ts - lastPbgTs) / 1000, 10);
+      lastPbgTs = ts;
+
+      const layer = $("pbg-pattern-layer");
+      const pg = playerProfile?.pbg;
+      const isViewing = !$("profile-view")?.classList.contains("hidden");
+      const animAllowed = (window.QB_SETTINGS?.bgRender || "anim_on") === "anim_on" && (window.QB_SETTINGS?.pageBg || "on") !== "off";
+
+      if (layer && isViewing && pg && !pg.img && pg.pat && pg.pat !== "none" && pg.anim && animAllowed && !document.hidden) {
+        const rad = ((pg.ang ?? 45) * Math.PI) / 180;
+        const spd = pg.spd ?? 35;
+        const mod = pbgTile * 2;
+        pbgX = (pbgX + Math.cos(rad) * spd * dtSec) % mod;
+        pbgY = (pbgY + Math.sin(rad) * spd * dtSec) % mod;
+        layer.style.transform = `translate3d(${pbgX.toFixed(2)}px, ${pbgY.toFixed(2)}px, 0)`;
+      } else if (layer && layer.style.transform !== "translate3d(0px, 0px, 0px)") {
+        layer.style.transform = "translate3d(0px, 0px, 0px)";
+      }
+    }
+  };
+
+  syncPagePatternVisuals();
+})();
+</script>
