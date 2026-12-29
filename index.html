@@ -7354,14 +7354,14 @@ body.has-global-ticker #pbg-pattern-wrap {
   };
 })();
 </script>
-<!-- === MEGA UPDATE PART 1 OF 5: STYLES, SKETCHBOOK MODAL, GROUP DM INVITE & PINNED CHAT UI === -->
+<!-- === CLEAN 6-PART UPDATE — PART 1 OF 6: STYLES & MODALS === -->
 <style>
-/* Hide Room Switcher & Active Rooms Directory so everyone stays in global-lobby */
+/* Lock Room UI to global-lobby */
 .mp-room-bar, .rooms-dir-wrap {
   display: none !important;
 }
 
-/* Blocked User Row Grayed Out on Sidebar Until Unblocked */
+/* Gray out blocked users on the sidebar until unblocked */
 .profile-row.is-blocked-user {
   opacity: 0.42 !important;
   filter: grayscale(1) !important;
@@ -7387,7 +7387,7 @@ body.has-global-ticker #pbg-pattern-wrap {
   flex: 1;
 }
 
-/* Canvas Chat Sticker Reactions */
+/* Canvas Sticker Reactions in Chat */
 .chat-rx-bar {
   display: inline-flex;
   align-items: center;
@@ -7424,7 +7424,7 @@ body.has-global-ticker #pbg-pattern-wrap {
   color: #666;
 }
 
-/* Personal Slamo Rank Title Pill */
+/* Personal Slamo Rank Pill */
 .slamo-rank-pill {
   display: inline-block;
   margin-top: 4px;
@@ -7547,7 +7547,7 @@ body.has-global-ticker #pbg-pattern-wrap {
   z-index: 5;
   font-size: 0.76rem;
   font-weight: 800;
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.88);
   padding: 2px 7px;
   border-radius: 6px;
   pointer-events: none;
@@ -7612,10 +7612,14 @@ body.has-global-ticker #pbg-pattern-wrap {
     </div>
 
     <div class="sketch-tools-row" id="sb-draw-tools">
-      <div style="display:inline-flex;align-items:center;gap:6px">
-        <label for="in-sketch-color" style="font-size:.8rem;font-weight:800">Brush:</label>
+      <div id="sb-brush-controls" style="display:inline-flex;align-items:center;gap:6px">
+        <label for="in-sketch-color" style="font-size:.8rem;font-weight:800">Color:</label>
         <input id="in-sketch-color" class="color-swatch-input" type="color" value="#111111" style="width:36px;height:28px">
-        <button type="button" id="sb-eraser-btn" class="btn mini-reset-btn">Eraser</button>
+        <select id="in-sketch-tool" class="pattern-select" style="padding:4px 8px;font-size:.8rem;font-weight:800">
+          <option value="brush" selected>Brush</option>
+          <option value="fill">Fill</option>
+          <option value="eraser">Eraser</option>
+        </select>
       </div>
       <button type="button" id="sb-delete-page-btn" class="btn btn-danger-outline mini-reset-btn hidden">Delete Page</button>
     </div>
@@ -7638,18 +7642,17 @@ body.has-global-ticker #pbg-pattern-wrap {
     </div>
   </div>
 </div>
-<!-- === MEGA UPDATE PART 2 OF 5: GLOBAL-LOBBY LOCK, CARD OPACITY, MASTER OVERRIDES & SLAMO RANKS === -->
+<!-- === CLEAN 6-PART UPDATE — PART 2 OF 6: GLOBAL-LOBBY LOCK, CARD OPACITY, MASTER OVERRIDES & SLAMO RANKS === -->
 <script>
 (() => {
-  // 1. Lock Room Strictly to "global-lobby"
-  window.roomName = "global-lobby";
+  // 1. Keep Room Strictly in "global-lobby" Safely Without Breaking Chat or Likes
   const roomInp = $("mp-room-input");
   if (roomInp && roomInp.value !== "global-lobby") {
     roomInp.value = "global-lobby";
     if (typeof connectFirebaseRoom === "function") connectFirebaseRoom("global-lobby");
   }
 
-  // 2. Card Opacity / Glassmorphism Slider (20% to 100%, Default 100%) inside Page Background
+  // 2. Card Opacity / Glassmorphism Slider (20% to 100%, Default 100%)
   const pbgSpdRow = $("in-pbg-spd")?.closest("tr") || $("in-pbg-mode")?.closest("tr");
   if (pbgSpdRow && !$("in-card-opacity")) {
     pbgSpdRow.insertAdjacentHTML("afterend", `
@@ -7666,59 +7669,66 @@ body.has-global-ticker #pbg-pattern-wrap {
 
     $("in-card-opacity").oninput = (e) => {
       if (!playerProfile || viewingUid) return;
-      const val = +e.target.value;
-      playerProfile.pbg.cardOpacity = val;
-      $("lbl-card-opacity").textContent = `${val}%`;
-      applyCardOpacitySetting();
+      playerProfile.pbg.cardOpacity = +e.target.value;
+      $("lbl-card-opacity").textContent = `${e.target.value}%`;
+      window.applyCardOpacity();
       saveAll();
     };
   }
 
-  function applyCardOpacitySetting() {
-    const opPct = playerProfile?.pbg?.cardOpacity ?? 100;
-    const op = Math.max(0.2, Math.min(1, opPct / 100));
-    if ($("in-card-opacity")) $("in-card-opacity").value = opPct;
-    if ($("lbl-card-opacity")) $("lbl-card-opacity").textContent = `${opPct}%`;
+  window.applyCardOpacity = function () {
+    const pct = playerProfile?.pbg?.cardOpacity ?? 100;
+    const op = Math.max(0.2, Math.min(1, pct / 100));
+    if ($("in-card-opacity")) $("in-card-opacity").value = pct;
+    if ($("lbl-card-opacity")) $("lbl-card-opacity").textContent = `${pct}%`;
 
-    const cardSelectors = [
+    [
       "#profile-showcase-banner", "#bio-panel-card", "#info-panel-card",
       "#profile-slamo-card", "#profile-sketchbook-card", "#profile-music-card",
       "#profile-gallery-card", "#feed-section", "#profile-poll-card",
       "#profile-links-card", "#user-news-ticker"
-    ];
-    cardSelectors.forEach((sel) => {
+    ].forEach((sel) => {
       const el = document.querySelector(sel);
       if (el) el.style.opacity = String(op);
     });
+  };
+
+  // 3. Clear Page Wallpaper Image When Applying Any Global Preset + Fix News Ticker patCol Persistence
+  const applyPresetBtn = $("apply-theme-preset-btn");
+  if (applyPresetBtn) {
+    const oldApply = applyPresetBtn.onclick;
+    applyPresetBtn.onclick = () => {
+      if (typeof oldApply === "function") oldApply();
+      if (playerProfile && !viewingUid && playerProfile.pbg) {
+        playerProfile.pbg.img = "";
+        updateVisuals();
+        saveAll(true);
+      }
+    };
   }
 
-  // 3. Fix News Ticker `patCol` Persistence & Count News Ticker + Banner as Headers in Master Controls
-  const ntPatColInput = $("in-nt-patcol");
-  if (ntPatColInput) {
-    ntPatColInput.oninput = (e) => {
+  const ntColIn = $("in-nt-patcol");
+  if (ntColIn) {
+    ntColIn.oninput = (e) => {
       if (!playerProfile || viewingUid) return;
       playerProfile.newsTicker = playerProfile.newsTicker || {};
       playerProfile.newsTicker.patCol = e.target.value;
       updateVisuals();
     };
-    ntPatColInput.onchange = () => saveAll(true);
+    ntColIn.onchange = () => saveAll(true);
   }
 
-  // Add Override (Yes / No) Switches inside Every Master Theme Controls Sub-Category
+  // 4. Master Controls Override (Yes/No) Switches + Count Banner & News Ticker as Headers
   const mstCat = $("master-theme-cat");
   if (mstCat) {
     const subs = mstCat.querySelectorAll("details.sub-category");
-    const overrideFlags = { colors: false, body: false, hdr: false };
-    const subKeys = ["colors", "body", "hdr"];
-
-    subs.forEach((sub, i) => {
-      const key = subKeys[i];
-      const tbody = sub.querySelector("tbody");
-      if (!tbody || tbody.querySelector(`.mst-ovr-row-${key}`)) return;
+    ["colors", "body", "hdr"].forEach((key, idx) => {
+      const tbody = subs[idx]?.querySelector("tbody");
+      if (!tbody || tbody.querySelector(`.mst-ovr-${key}`)) return;
 
       tbody.insertAdjacentHTML("afterbegin", `
-        <tr class="mst-ovr-row-${key}">
-          <td class="settings-label-cell">Override Individual Settings<span class="settings-desc">When Yes, continuously locks all ${key === "colors" ? "colors" : key === "body" ? "card body patterns" : "header & banner/ticker patterns"}</span></td>
+        <tr class="mst-ovr-${key}">
+          <td class="settings-label-cell">Override Individual Settings<span class="settings-desc">Lock all ${key === "colors" ? "colors" : key === "body" ? "card body patterns" : "header, banner & ticker patterns"}</span></td>
           <td class="settings-action-cell">
             <div class="toggle-pill-group">
               <button type="button" id="mst-ovr-${key}-no" class="toggle-pill-btn active">No</button>
@@ -7729,134 +7739,102 @@ body.has-global-ticker #pbg-pattern-wrap {
       `);
 
       $(`mst-ovr-${key}-no`).onclick = () => {
-        overrideFlags[key] = false;
         $(`mst-ovr-${key}-no`).classList.add("active");
         $(`mst-ovr-${key}-yes`).classList.remove("active");
       };
       $(`mst-ovr-${key}-yes`).onclick = () => {
-        overrideFlags[key] = true;
         $(`mst-ovr-${key}-yes`).classList.add("active");
         $(`mst-ovr-${key}-no`).classList.remove("active");
       };
     });
 
-    // Re-wire Master Header Pattern Controls to include Showcase Banner (`bn`) AND News Ticker (`newsTicker`)
     const CARDS = ["bio", "info", "mus", "gal", "fd", "poll", "links"];
-    const applyMasterHeaderAll = (fn, doSave = false) => {
+    const applyHdrTargets = (fn, save) => {
       if (!playerProfile || viewingUid) return;
-      const nt = typeof getNewsTickerStyle === "function" ? getNewsTickerStyle() : (playerProfile.newsTicker = playerProfile.newsTicker || {});
-      playerProfile.slamo = playerProfile.slamo || {};
-      fn(playerProfile, CARDS, nt, playerProfile.slamo);
+      const nt = playerProfile.newsTicker = playerProfile.newsTicker || {};
+      const sl = playerProfile.slamo = playerProfile.slamo || {};
+      const sb = playerProfile.sketchbook = playerProfile.sketchbook || {};
+      fn(playerProfile, CARDS, nt, sl, sb);
       updateVisuals();
-      if (doSave) saveAll(true);
+      if (save) saveAll(true);
     };
 
     if ($("mst-hdr-pat")) {
       $("mst-hdr-pat").onchange = (e) => {
         const v = e.target.value;
         if (!v) return;
-        applyMasterHeaderAll((p, cards, nt, sl) => {
-          p.bn.pat = v;
-          nt.pat = v;
-          sl.hpat = v;
-          cards.forEach((k) => { if (p[k]) p[k].hpat = v; });
+        applyHdrTargets((p, c, nt, sl, sb) => {
+          p.bn.pat = v; nt.pat = v; sl.hpat = v; sb.hpat = v;
+          c.forEach((k) => { if (p[k]) p[k].hpat = v; });
         }, true);
       };
     }
-
     if ($("mst-hdr-patcol")) {
-      $("mst-hdr-patcol").oninput = (e) => {
+      $("mst-hdr-patcol").oninput = (e) => applyHdrTargets((p, c, nt, sl, sb) => {
         const v = e.target.value;
-        applyMasterHeaderAll((p, cards, nt, sl) => {
-          p.bn.patCol = v;
-          nt.patCol = v;
-          sl.hpatCol = v;
-          cards.forEach((k) => { if (p[k]) p[k].hpatCol = v; });
-        });
-      };
+        p.bn.patCol = v; nt.patCol = v; sl.hpatCol = v; sb.hpatCol = v;
+        c.forEach((k) => { if (p[k]) p[k].hpatCol = v; });
+      });
       $("mst-hdr-patcol").onchange = () => saveAll(true);
     }
-
     if ($("mst-hanim-off")) {
-      $("mst-hanim-off").onclick = () => applyMasterHeaderAll((p, cards, nt, sl) => {
-        p.bn.anim = false;
-        nt.anim = false;
-        sl.hanim = false;
-        cards.forEach((k) => { if (p[k]) p[k].hanim = false; });
+      $("mst-hanim-off").onclick = () => applyHdrTargets((p, c, nt, sl, sb) => {
+        p.bn.anim = false; nt.anim = false; sl.hanim = false; sb.hanim = false;
+        c.forEach((k) => { if (p[k]) p[k].hanim = false; });
       }, true);
     }
-
     if ($("mst-hanim-on")) {
-      $("mst-hanim-on").onclick = () => applyMasterHeaderAll((p, cards, nt, sl) => {
-        p.bn.anim = true;
-        nt.anim = true;
-        sl.hanim = true;
-        cards.forEach((k) => { if (p[k]) p[k].hanim = true; });
+      $("mst-hanim-on").onclick = () => applyHdrTargets((p, c, nt, sl, sb) => {
+        p.bn.anim = true; nt.anim = true; sl.hanim = true; sb.hanim = true;
+        c.forEach((k) => { if (p[k]) p[k].hanim = true; });
       }, true);
     }
-
     if ($("mst-hdr-ang")) {
       $("mst-hdr-ang").oninput = (e) => {
         const v = +e.target.value;
         $("lbl-mst-hdr-ang").textContent = `${v}°`;
-        applyMasterHeaderAll((p, cards, nt, sl) => {
-          p.bn.ang = v;
-          nt.ang = v;
-          sl.hang = v;
-          cards.forEach((k) => { if (p[k]) p[k].hang = v; });
+        applyHdrTargets((p, c, nt, sl, sb) => {
+          p.bn.ang = v; nt.ang = v; sl.hang = v; sb.hang = v;
+          c.forEach((k) => { if (p[k]) p[k].hang = v; });
         });
         saveAll();
       };
     }
-
     if ($("mst-hdr-spd")) {
       $("mst-hdr-spd").oninput = (e) => {
         const v = +e.target.value;
         $("lbl-mst-hdr-spd").textContent = `${v} px/s`;
-        applyMasterHeaderAll((p, cards, nt, sl) => {
-          p.bn.spd = v;
-          nt.spd = v;
-          sl.hspd = v;
-          cards.forEach((k) => { if (p[k]) p[k].hspd = v; });
+        applyHdrTargets((p, c, nt, sl, sb) => {
+          p.bn.spd = v; nt.spd = v; sl.hspd = v; sb.hspd = v;
+          c.forEach((k) => { if (p[k]) p[k].hspd = v; });
         });
         saveAll();
       };
     }
   }
 
-  // 4. Applying Any Global Theme Preset Also Clears Any Applied User Page Background Picture (`pbg.img = ""`)
-  const applyPresetBtn = $("apply-theme-preset-btn");
-  if (applyPresetBtn) {
-    const prevPresetClick = applyPresetBtn.onclick;
-    applyPresetBtn.onclick = () => {
-      if (prevPresetClick) prevPresetClick();
-      if (playerProfile && !viewingUid && playerProfile.pbg) {
-        playerProfile.pbg.img = "";
-        updateVisuals();
-        saveAll(true);
-      }
-    };
-  }
+// 5. Personal Slamo Rank Title Pill
+window.SLAMO_RANKS_LIST = [
+  [0, "Slamo Observer"],
+  [5, "Slamo Beginner"],
+  [10, "Slamo Novice"],
+  [25, "Casual Squisher"],
+  [50, "Slamo Regular"],
+  [100, "Apprentice Squisher"],
+  [250, "Skilled Squisher"],
+  [500, "Certified Squisher"],
+  [1000, "Dedicated Squisher"],
+  [2500, "Slamo Enthusiast"],
+  [5000, "Veteran Squisher"],
+  [10000, "Master of Squish"],
+  [25000, "Elite Squishmaker"],
+  [50000, "Grand Slamo Architect"],
+  [100000, "Mythic Squisher"],
+  [250000, "Ascended Slamo Deity"],
+  [500000, "Transcendent Slamo Sovereign"],
+  [1000000, "Eternal Slamo Overlord"]
+];
 
-  // 5. Personal Click Milestones & Custom Slamo Titles (#10)
-  const SLAMO_RANKS = [
-    [0, "Slamo Observer"],
-    [10, "Slamo Novice"],
-    [100, "Apprentice Squisher"],
-    [500, "Certified Squisher"],
-    [2500, "Slamo Enthusiast"],
-    [10000, "Master of Squish"],
-    [50000, "Grand Slamo Architect"],
-    [250000, "Ascended Slamo Deity"]
-  ];
-
-  function getSlamoRankTitle(clicks) {
-    let title = SLAMO_RANKS[0][1];
-    for (const [req, lbl] of SLAMO_RANKS) {
-      if (clicks >= req) title = lbl;
-    }
-    return title;
-  }
 
   const counterBox = document.querySelector("#profile-slamo-card .slamo-counter-box");
   if (counterBox && !$("slamo-personal-rank-pill")) {
@@ -7866,34 +7844,13 @@ body.has-global-ticker #pbg-pattern-wrap {
     pill.textContent = "Slamo Observer";
     counterBox.appendChild(pill);
   }
-
-  const prevUpd = window.updateVisuals;
-  window.updateVisuals = function () {
-    prevUpd();
-    applyCardOpacitySetting();
-
-    // Ensure News Ticker pattern color persists properly on profile switch
-    if (playerProfile?.newsTicker && $("nt-pattern-layer") && typeof window.paintPattern === "function") {
-      const nt = playerProfile.newsTicker;
-      window.paintPattern($("nt-pattern-layer"), nt.pat || "none", 16, nt.patCol || "#808080");
-      if ($("in-nt-patcol")) $("in-nt-patcol").value = nt.patCol || "#808080";
-    }
-
-    // Update Personal Slamo Rank Title pill
-    const rankPill = $("slamo-personal-rank-pill");
-    if (rankPill) {
-      const clicks = Number(localStorage.getItem("pc_my_slamo_clicks_v1") || 0) || 0;
-      rankPill.textContent = getSlamoRankTitle(clicks);
-      rankPill.style.color = playerProfile?.slamo?.txt || "#111111";
-    }
-  };
 })();
 </script>
-<!-- === MEGA UPDATE PART 3 OF 5: BANNED STATUSES, USER BLOCK/MUTE & POLL TIMERS === -->
+<!-- === CLEAN 6-PART UPDATE — PART 3 OF 6: BANNED STATUSES, USER BLOCK/MUTE & POLL TIMERS === -->
 <script>
 (() => {
   // 1. Special Locked Online Statuses for Chat-Banned & Account-Banned Users
-  const origDrawPresence = window.drawPresence;
+  const baseDrawPresence = window.drawPresence;
   window.drawPresence = function (c, status, ringCol = "#fff") {
     if (!c) return;
     if (status === "chat_banned" || status === "account_banned") {
@@ -7929,7 +7886,9 @@ body.has-global-ticker #pbg-pattern-wrap {
       }
       return;
     }
-    origDrawPresence(c, status, ringCol);
+    if (typeof baseDrawPresence === "function") {
+      baseDrawPresence(c, status, ringCol);
+    }
   };
 
   // Sync our own ban state to `presence` so everyone sees our special banned status until it expires
@@ -7954,33 +7913,30 @@ body.has-global-ticker #pbg-pattern-wrap {
             myOwnProfile.preBanPresence = myOwnProfile.presence || "online";
           }
           myOwnProfile.presence = desiredBanStatus;
-          if (!viewingUid) updateVisuals();
-          saveAll(true);
+          if (!viewingUid && typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
         }
         lastSyncedBanStatus = desiredBanStatus;
       } else if (lastSyncedBanStatus !== null || myOwnProfile.presence === "chat_banned" || myOwnProfile.presence === "account_banned") {
         lastSyncedBanStatus = null;
         myOwnProfile.presence = myOwnProfile.preBanPresence || "online";
         delete myOwnProfile.preBanPresence;
-        if (!viewingUid) updateVisuals();
-        saveAll(true);
+        if (!viewingUid && typeof updateVisuals === "function") updateVisuals();
+        if (typeof saveAll === "function") saveAll(true);
       }
     }
     requestAnimationFrame(syncBannedPresenceLoop);
   }
   requestAnimationFrame(syncBannedPresenceLoop);
 
-  // 2. User Block / Mute Feature (#17 — Grays out blocked user in Sidebar & hides their chat/feed messages)
+  // 2. User Block / Mute Feature (Grays out blocked user in Sidebar & hides their chat/feed messages)
   const BLOCK_LS_KEY = "pc_blocked_uids_v1";
   let blockedUids = new Set();
   try {
     const savedBlk = JSON.parse(localStorage.getItem(BLOCK_LS_KEY) || "[]");
     if (Array.isArray(savedBlk)) blockedUids = new Set(savedBlk);
   } catch (e) {}
-
-  function saveBlockedList() {
-    localStorage.setItem(BLOCK_LS_KEY, JSON.stringify(Array.from(blockedUids)));
-  }
+  window.BLOCKED_UIDS_SET = blockedUids;
 
   const navRight = document.querySelector(".top-nav-right");
   const blockUserBtn = document.createElement("button");
@@ -7992,20 +7948,17 @@ body.has-global-ticker #pbg-pattern-wrap {
 
   blockUserBtn.onclick = () => {
     if (!viewingUid) return;
-    if (blockedUids.has(viewingUid)) {
-      blockedUids.delete(viewingUid);
-    } else {
-      blockedUids.add(viewingUid);
-    }
-    saveBlockedList();
-    updateVisuals();
+    if (blockedUids.has(viewingUid)) blockedUids.delete(viewingUid);
+    else blockedUids.add(viewingUid);
+    localStorage.setItem(BLOCK_LS_KEY, JSON.stringify(Array.from(blockedUids)));
+    if (typeof updateVisuals === "function") updateVisuals();
+    if (typeof renderSidebar === "function") renderSidebar();
     if (typeof renderChat === "function") renderChat();
   };
 
-  // Gray out blocked users on the Sidebar until unblocked
   const prevRenderSidebar = window.renderSidebar;
   window.renderSidebar = function () {
-    prevRenderSidebar();
+    if (typeof prevRenderSidebar === "function") prevRenderSidebar();
     const list = $("profile-list");
     if (!list) return;
 
@@ -8029,25 +7982,23 @@ body.has-global-ticker #pbg-pattern-wrap {
     const rows = list.querySelectorAll(".profile-row");
     rows.forEach((li, idx) => {
       const ent = entries[idx];
-      if (!ent) return;
-      li.classList.toggle("is-blocked-user", blockedUids.has(ent.uid));
+      if (ent) li.classList.toggle("is-blocked-user", blockedUids.has(ent.uid));
     });
   };
 
-  // Filter blocked users' posts from Feed
   const prevRenderFeed = window.renderFeed;
   window.renderFeed = function () {
     if (!playerProfile?.fd?.posts) {
-      prevRenderFeed();
+      if (typeof prevRenderFeed === "function") prevRenderFeed();
       return;
     }
     const origPosts = playerProfile.fd.posts;
     playerProfile.fd.posts = origPosts.filter((p) => !p.senderUid || !blockedUids.has(p.senderUid));
-    prevRenderFeed();
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
     playerProfile.fd.posts = origPosts;
   };
 
-  // 3. Poll Expiration Timers (#16)
+  // 3. Poll Expiration Timers
   const pollHdr = $("poll-panel-header");
   const pollTimerBadge = document.createElement("span");
   pollTimerBadge.id = "poll-timer-badge";
@@ -8059,9 +8010,8 @@ body.has-global-ticker #pbg-pattern-wrap {
 
   const prevRenderPoll = window.renderPollCard;
   window.renderPollCard = function () {
-    prevRenderPoll();
+    if (typeof prevRenderPoll === "function") prevRenderPoll();
 
-    // Inject Duration selector into Poll Setup Form when no poll is active
     const setupForm = document.querySelector("#poll-panel-body .poll-setup-form");
     const launchBtn = $("launch-poll-btn");
     if (setupForm && launchBtn && !$("in-poll-duration")) {
@@ -8081,11 +8031,11 @@ body.has-global-ticker #pbg-pattern-wrap {
       const origLaunch = launchBtn.onclick;
       launchBtn.onclick = () => {
         const durMs = Number(durSelect.value) || 0;
-        if (origLaunch) origLaunch();
+        if (typeof origLaunch === "function") origLaunch();
         if (playerProfile?.activePoll && durMs > 0) {
           playerProfile.activePoll.expiresAt = Date.now() + durMs;
-          renderPollCard();
-          saveAll(true);
+          window.renderPollCard();
+          if (typeof saveAll === "function") saveAll(true);
         }
       };
     }
@@ -8099,7 +8049,6 @@ body.has-global-ticker #pbg-pattern-wrap {
     }
   };
 
-  // Check Poll Expiration Countdown & Auto-Archive When Expired
   let lastPollCheck = 0;
   function pollCountdownFrame(ts) {
     if (ts - lastPollCheck >= 500) {
@@ -8108,15 +8057,14 @@ body.has-global-ticker #pbg-pattern-wrap {
       if (active && active.expiresAt) {
         const rem = Number(active.expiresAt) - Date.now();
         if (rem <= 0) {
-          // Auto-finish expired poll if we are the owner
           if (!viewingUid && myOwnProfile) {
             if (Object.keys(active.votes || {}).length >= 1) {
               myOwnProfile.pastPolls = myOwnProfile.pastPolls || [];
               myOwnProfile.pastPolls.unshift(active);
             }
             myOwnProfile.activePoll = null;
-            renderPollCard();
-            saveAll(true);
+            if (typeof window.renderPollCard === "function") window.renderPollCard();
+            if (typeof saveAll === "function") saveAll(true);
           } else {
             pollTimerBadge.textContent = "Ended";
           }
@@ -8130,23 +8078,9 @@ body.has-global-ticker #pbg-pattern-wrap {
     requestAnimationFrame(pollCountdownFrame);
   }
   requestAnimationFrame(pollCountdownFrame);
-
-  // Sync Block button state on visitor profiles
-  const prevUpd = window.updateVisuals;
-  window.updateVisuals = function () {
-    prevUpd();
-    const isOther = Boolean(viewingUid);
-    blockUserBtn.classList.toggle("hidden", !isOther);
-    if (isOther) {
-      const isBlk = blockedUids.has(viewingUid);
-      blockUserBtn.textContent = isBlk ? "Unblock User" : "Block User";
-      blockUserBtn.style.background = isBlk ? "#fee2e2" : "#f3f4f6";
-      blockUserBtn.style.color = isBlk ? "#b91c1c" : "#374151";
-    }
-  };
 })();
 </script>
-<!-- === MEGA UPDATE PART 4 OF 5: PINNED CHAT, CANVAS REACTIONS, SLOWMODE & MSN GROUP DMS === -->
+<!-- === CLEAN 6-PART UPDATE — PART 4 OF 6: PINNED CHAT, CANVAS REACTIONS, SLOWMODE & MSN GROUP DMS === -->
 <script>
 (() => {
   // 1. Canvas Reaction Icon Drawer (Heart, Star, Slamo Face, Thumbs Up — Zero Emojis)
@@ -8208,7 +8142,7 @@ body.has-global-ticker #pbg-pattern-wrap {
     x.restore();
   }
 
-  // 2. Pinned Room Message Banner (#14) + Owner Slowmode Selector (#18)
+  // 2. Pinned Room Message Banner & Owner Slowmode Selector
   const chatDrawer = $("room-chat-drawer");
   const chatMsgsUl = $("room-chat-messages");
   if (chatDrawer && chatMsgsUl && !$("chat-pinned-banner")) {
@@ -8270,20 +8204,18 @@ body.has-global-ticker #pbg-pattern-wrap {
         }
       }
       lastChatSentTs = Date.now();
-      if (prevSendHandler) prevSendHandler();
+      if (typeof prevSendHandler === "function") prevSendHandler();
     };
   }
 
   // 3. Enhance Chat Rendering with Blocked User Filtering, Owner Pin Button & Canvas Sticker Reactions
   const prevRenderChat = window.renderChat;
   window.renderChat = function () {
-    prevRenderChat();
+    if (typeof prevRenderChat === "function") prevRenderChat();
     if ($("in-chat-slowmode")) $("in-chat-slowmode").classList.toggle("hidden", !verifiedByGoogle);
     if ($("chat-unpin-btn")) $("chat-unpin-btn").classList.toggle("hidden", !verifiedByGoogle);
 
-    let blockedSet = new Set();
-    try { blockedSet = new Set(JSON.parse(localStorage.getItem("pc_blocked_uids_v1") || "[]")); } catch (e) {}
-
+    const blockedSet = window.BLOCKED_UIDS_SET || new Set();
     const recent = chatMessages.slice(-100);
     const lis = $("room-chat-messages")?.querySelectorAll(".chat-msg-line") || [];
 
@@ -8291,13 +8223,11 @@ body.has-global-ticker #pbg-pattern-wrap {
       const m = recent[idx];
       if (!m) return;
 
-      // Hide messages from blocked users
       if (m.senderUid && blockedSet.has(m.senderUid)) {
         li.style.display = "none";
         return;
       }
 
-      // Add Canvas Sticker Reactions bar (#15)
       if (m.fbKey && !li.querySelector(".chat-rx-bar")) {
         const rxBar = document.createElement("span");
         rxBar.className = "chat-rx-bar";
@@ -8358,7 +8288,6 @@ body.has-global-ticker #pbg-pattern-wrap {
         else li.appendChild(rxBar);
       }
 
-      // Add Owner "Pin" button inside action group (#14)
       const actGrp = li.querySelector(".chat-act-group");
       if (verifiedByGoogle && actGrp && !actGrp.querySelector(".pin-msg-btn")) {
         const pinBtn = document.createElement("button");
@@ -8378,7 +8307,7 @@ body.has-global-ticker #pbg-pattern-wrap {
     });
   };
 
-  // 4. MSN Messenger-Style Group DMs (Anyone in a DM can invite other users into the same DM!)
+  // 4. MSN Messenger-Style Group DMs (Anyone in a DM can invite other users into the same DM)
   const dmHdr = $("dm-drawer-toggle");
   if (dmHdr && !$("dm-invite-more-btn")) {
     const invBtn = document.createElement("button");
@@ -8432,12 +8361,11 @@ body.has-global-ticker #pbg-pattern-wrap {
   }
   $("close-dm-invite-btn")?.addEventListener("click", () => $("dm-invite-modal").classList.add("hidden"));
 
-  // Update DM title when group invites are accepted so everyone knows it's a Group DM
   const origAcceptDm = $("dm-accept-btn")?.onclick;
   if ($("dm-accept-btn")) {
     $("dm-accept-btn").onclick = () => {
       const wasGroup = Boolean(pendingDmReq?.isGroupInvite);
-      if (origAcceptDm) origAcceptDm();
+      if (typeof origAcceptDm === "function") origAcceptDm();
       if (wasGroup && $("dm-partner-title")) {
         $("dm-partner-title").textContent = "Group DM (MSN Chat)";
       }
@@ -8474,10 +8402,10 @@ body.has-global-ticker #pbg-pattern-wrap {
   requestAnimationFrame(pollChatMetaHook);
 })();
 </script>
-<!-- === MEGA UPDATE PART 5 OF 5: 24x24 PIXEL-ART SKETCHBOOK CARD & FLYING BOOK MODAL === -->
+<!-- === CLEAN 6-PART UPDATE — PART 5 OF 6: SKETCHBOOK CARD UI & SETTINGS === -->
 <script>
 (() => {
-  const SB_DEFAULTS = {
+  window.SB_DEFAULTS = {
     title: "Sketchbook",
     bookTitle: "",
     coverCol: "#3b82f6",
@@ -8500,168 +8428,213 @@ body.has-global-ticker #pbg-pattern-wrap {
     pages: []
   };
 
-  function getSketchbookCfg(prof = playerProfile) {
-    if (!prof) return { ...SB_DEFAULTS };
-    prof.sketchbook = { ...SB_DEFAULTS, ...(prof.sketchbook || {}) };
+  window.getSketchbookCfg = function (prof = playerProfile) {
+    if (!prof) return { ...window.SB_DEFAULTS };
+    prof.sketchbook = { ...window.SB_DEFAULTS, ...(prof.sketchbook || {}) };
     if (!Array.isArray(prof.sketchbook.pages)) prof.sketchbook.pages = [];
     return prof.sketchbook;
-  }
+  };
 
-  // 1. Insert Sketchbook Card into Profile Grid (Right Column Below Info / Slamo Card)
+  // 1. Insert Sketchbook Card into Right Column Below Info / Slamo Card
   const rightCol = $("info-panel-card")?.parentElement;
-  const sbCard = document.createElement("div");
-  sbCard.id = "profile-sketchbook-card";
-  sbCard.className = "sketchbook-panel-card";
-  sbCard.innerHTML = `
-    <div class="gpu-pattern-layer" id="sb-pattern-layer"></div>
-    <div class="sketchbook-panel-header" id="sb-panel-header">
-      <div class="card-hdr-pat" id="sbhdr-pattern-layer"></div>
-      <span id="sb-card-hdr-title">Sketchbook</span>
-      <span id="sb-page-count-badge" style="font-size:.76rem;opacity:.75">0 pages</span>
-    </div>
-    <div class="sketchbook-panel-body">
-      <button type="button" class="closed-sketchbook-btn" id="open-sketchbook-btn">
-        <span class="closed-book-title" id="closed-book-title-txt">Sketchbook</span>
-        <span class="closed-book-sub" id="closed-book-sub-txt">Click to open</span>
-      </button>
-    </div>
-  `;
-  if (rightCol) {
-    const slamoEl = $("profile-slamo-card");
-    if (slamoEl) slamoEl.insertAdjacentElement("afterend", sbCard);
-    else $("info-panel-card").insertAdjacentElement("afterend", sbCard);
+  if (rightCol && !$("profile-sketchbook-card")) {
+    const sbCard = document.createElement("div");
+    sbCard.id = "profile-sketchbook-card";
+    sbCard.className = "sketchbook-panel-card";
+    sbCard.innerHTML = `
+      <div class="gpu-pattern-layer" id="sb-pattern-layer"></div>
+      <div class="sketchbook-panel-header" id="sb-panel-header">
+        <div class="card-hdr-pat" id="sbhdr-pattern-layer"></div>
+        <span id="sb-card-hdr-title">Sketchbook</span>
+        <span id="sb-page-count-badge" style="font-size:.76rem;opacity:.75">0 pages</span>
+      </div>
+      <div class="sketchbook-panel-body">
+        <button type="button" class="closed-sketchbook-btn" id="open-sketchbook-btn">
+          <span class="closed-book-title" id="closed-book-title-txt">Sketchbook</span>
+          <span class="closed-book-sub">Click to open</span>
+        </button>
+      </div>
+    `;
+    const anchor = $("profile-slamo-card") || $("info-panel-card");
+    anchor?.insertAdjacentElement("afterend", sbCard);
   }
 
   // 2. Add "Sketchbook Customization" Category to Settings
   const setSec = $("settings-section");
   const linksCat = Array.from(setSec?.querySelectorAll(":scope > details.settings-category") || []).find((d) =>
-    d.querySelector("summary")?.textContent.trim().startsWith("Links Card Customization")
+    d.querySelector("summary")?.textContent.trim().startsWith("Links Card")
   );
 
-  const sbCat = document.createElement("details");
-  sbCat.className = "settings-category";
-  sbCat.innerHTML = `
-    <summary>Sketchbook Customization<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
-    <div class="sub-category-wrap">
-      <details class="sub-category">
-        <summary>Book Cover &amp; Text<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
-        <table class="settings-table"><tbody>
-          <tr><td class="settings-label-cell">Card Header Title<span class="settings-desc">Edit top bar title</span></td><td class="settings-action-cell"><button type="button" id="edit-sb-card-title-btn" class="btn">Edit Title</button></td></tr>
-          <tr><td class="settings-label-cell">Front Book Title<span class="settings-desc">Text printed on the book cover</span></td><td class="settings-action-cell"><div style="display:flex;gap:6px;align-items:center"><input id="in-sb-booktitle" type="text" maxlength="40" placeholder="(username)'s sketchbook" style="padding:5px 8px;border:1px solid #d4d4d4;border-radius:7px;font-size:.82rem;width:155px"><button type="button" class="btn mini-reset-btn" id="rst-sb-booktitle">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Book Cover Color<span class="settings-desc">Main front cover fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-cover" class="color-swatch-input" type="color" value="#3b82f6"><button type="button" class="btn mini-reset-btn" data-sbrst="coverCol">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Book Spine &amp; Edge<span class="settings-desc">Left spine and outline color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-spine" class="color-swatch-input" type="color" value="#1e3a8a"><button type="button" class="btn mini-reset-btn" data-sbrst="spineCol">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Book Cover Text Color<span class="settings-desc">Title color on the book cover</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-ctxt" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-sbrst="coverTxt">Reset</button></div></td></tr>
-        </tbody></table>
-      </details>
+  if (setSec && !$("sketchbook-settings-cat")) {
+    const sbCat = document.createElement("details");
+    sbCat.id = "sketchbook-settings-cat";
+    sbCat.className = "settings-category";
+    sbCat.innerHTML = `
+      <summary>Sketchbook Customization<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+      <div class="sub-category-wrap">
+        <details class="sub-category">
+          <summary>Book Cover &amp; Text<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Card Header Title<span class="settings-desc">Edit top bar title</span></td><td class="settings-action-cell"><button type="button" id="edit-sb-card-title-btn" class="btn">Edit Title</button></td></tr>
+            <tr><td class="settings-label-cell">Front Book Title<span class="settings-desc">Text printed on the book cover</span></td><td class="settings-action-cell"><div style="display:flex;gap:6px;align-items:center"><input id="in-sb-booktitle" type="text" maxlength="40" placeholder="(username)'s sketchbook" style="padding:5px 8px;border:1px solid #d4d4d4;border-radius:7px;font-size:.82rem;width:150px"><button type="button" class="btn mini-reset-btn" id="rst-sb-booktitle">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Book Cover Color<span class="settings-desc">Main front cover fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-cover" class="color-swatch-input" type="color" value="#3b82f6"><button type="button" class="btn mini-reset-btn" data-sbrst="coverCol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Book Spine &amp; Edge<span class="settings-desc">Left spine and outline color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-spine" class="color-swatch-input" type="color" value="#1e3a8a"><button type="button" class="btn mini-reset-btn" data-sbrst="spineCol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Book Cover Text Color<span class="settings-desc">Title color on the book cover</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-ctxt" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-sbrst="coverTxt">Reset</button></div></td></tr>
+          </tbody></table>
+        </details>
 
-      <details class="sub-category">
-        <summary>Header Colors &amp; Pattern<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
-        <table class="settings-table"><tbody>
-          <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-sbrst="hbg">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-sbrst="hcol">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay texture on header</span></td><td class="settings-action-cell"><select id="in-sb-hpat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
-          <tr><td class="settings-label-cell">Header Pattern Color<span class="settings-desc">Header pattern tint</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-hpatcol" class="color-swatch-input" type="color" value="#808080"><button type="button" class="btn mini-reset-btn" data-sbrst="hpatCol">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Animate Header Pattern<span class="settings-desc">Slide header pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="sb-hanim-off" class="toggle-pill-btn active">Off</button><button type="button" id="sb-hanim-on" class="toggle-pill-btn">On</button></div></td></tr>
-          <tr><td class="settings-label-cell">Header Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-hang" type="range" min="0" max="360" value="45"><span id="lbl-sb-hang" class="slider-value-tag">45°</span></div></td></tr>
-          <tr><td class="settings-label-cell">Header Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-hspd" type="range" min="5" max="150" value="35"><span id="lbl-sb-hspd" class="slider-value-tag">35 px/s</span></div></td></tr>
-        </tbody></table>
-      </details>
+        <details class="sub-category">
+          <summary>Header Colors &amp; Pattern<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-sbrst="hbg">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-sbrst="hcol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay texture on header</span></td><td class="settings-action-cell"><select id="in-sb-hpat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+            <tr><td class="settings-label-cell">Header Pattern Color<span class="settings-desc">Header pattern tint</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-hpatcol" class="color-swatch-input" type="color" value="#808080"><button type="button" class="btn mini-reset-btn" data-sbrst="hpatCol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Animate Header Pattern<span class="settings-desc">Slide header pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="sb-hanim-off" class="toggle-pill-btn active">Off</button><button type="button" id="sb-hanim-on" class="toggle-pill-btn">On</button></div></td></tr>
+            <tr><td class="settings-label-cell">Header Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-hang" type="range" min="0" max="360" value="45"><span id="lbl-sb-hang" class="slider-value-tag">45°</span></div></td></tr>
+            <tr><td class="settings-label-cell">Header Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-hspd" type="range" min="5" max="150" value="35"><span id="lbl-sb-hspd" class="slider-value-tag">35 px/s</span></div></td></tr>
+          </tbody></table>
+        </details>
 
-      <details class="sub-category">
-        <summary>Card Fill, Pattern &amp; Border<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
-        <table class="settings-table"><tbody>
-          <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Sketchbook card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-sbrst="bg">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-sb-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
-          <tr><td class="settings-label-cell">Card Pattern Color<span class="settings-desc">Overlay pattern tint</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-patcol" class="color-swatch-input" type="color" value="#808080"><button type="button" class="btn mini-reset-btn" data-sbrst="patCol">Reset</button></div></td></tr>
-          <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide card pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="sb-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="sb-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
-          <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-ang" type="range" min="0" max="360" value="45"><span id="lbl-sb-ang" class="slider-value-tag">45°</span></div></td></tr>
-          <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-spd" type="range" min="5" max="150" value="35"><span id="lbl-sb-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
-          <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-sbrst="brd">Reset</button></div></td></tr>
-        </tbody></table>
-      </details>
-    </div>
-  `;
+        <details class="sub-category">
+          <summary>Card Fill, Pattern &amp; Border<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Sketchbook card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-sbrst="bg">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-sb-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+            <tr><td class="settings-label-cell">Card Pattern Color<span class="settings-desc">Overlay pattern tint</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-patcol" class="color-swatch-input" type="color" value="#808080"><button type="button" class="btn mini-reset-btn" data-sbrst="patCol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide card pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="sb-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="sb-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+            <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-ang" type="range" min="0" max="360" value="45"><span id="lbl-sb-ang" class="slider-value-tag">45°</span></div></td></tr>
+            <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-sb-spd" type="range" min="5" max="150" value="35"><span id="lbl-sb-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+            <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-sb-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-sbrst="brd">Reset</button></div></td></tr>
+          </tbody></table>
+        </details>
+      </div>
+    `;
 
-  if (typeof drawVectorIcon === "function") {
-    sbCat.querySelectorAll(".cv-chev").forEach((cv) => drawVectorIcon(cv, "chev_right", "#111", 14));
-  }
-  sbCat.addEventListener("toggle", () => {
-    if (!sbCat.open) sbCat.querySelectorAll("details.sub-category").forEach((s) => (s.open = false));
-  });
-  if (linksCat) linksCat.insertAdjacentElement("afterend", sbCat);
-
-  // Wire Settings Inputs
-  $("edit-sb-card-title-btn").onclick = () => {
-    if (!playerProfile || viewingUid) return;
-    const next = prompt("Enter Sketchbook card header title:", getSketchbookCfg().title || "Sketchbook");
-    if (next && next.trim()) {
-      getSketchbookCfg().title = next.trim();
-      updateVisuals();
-      saveAll(true);
+    if (typeof drawVectorIcon === "function") {
+      sbCat.querySelectorAll(".cv-chev").forEach((cv) => drawVectorIcon(cv, "chev_right", "#111", 14));
     }
-  };
+    sbCat.addEventListener("toggle", () => {
+      if (!sbCat.open) sbCat.querySelectorAll("details.sub-category").forEach((s) => (s.open = false));
+    });
+    if (linksCat) linksCat.insertAdjacentElement("afterend", sbCat);
 
-  $("in-sb-booktitle").oninput = (e) => {
-    if (!playerProfile || viewingUid) return;
-    getSketchbookCfg().bookTitle = e.target.value;
-    updateVisuals();
-    saveAll();
-  };
-  $("rst-sb-booktitle").onclick = () => {
-    if (!playerProfile || viewingUid) return;
-    getSketchbookCfg().bookTitle = "";
-    updateVisuals();
-    saveAll(true);
-  };
-
-  [["in-sb-cover", "coverCol"], ["in-sb-spine", "spineCol"], ["in-sb-ctxt", "coverTxt"], ["in-sb-hbg", "hbg"], ["in-sb-hcol", "hcol"], ["in-sb-hpatcol", "hpatCol"], ["in-sb-bg", "bg"], ["in-sb-patcol", "patCol"], ["in-sb-brd", "brd"]].forEach(([id, k]) => {
-    $(id).oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg()[k] = e.target.value; updateVisuals(); };
-    $(id).onchange = () => saveAll(true);
-  });
-
-  $("in-sb-hpat").onchange = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hpat = e.target.value; updateVisuals(); saveAll(true); };
-  $("sb-hanim-off").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hanim = false; updateVisuals(); saveAll(true); };
-  $("sb-hanim-on").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hanim = true; updateVisuals(); saveAll(true); };
-  $("in-sb-hang").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hang = +e.target.value; updateVisuals(); saveAll(); };
-  $("in-sb-hspd").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hspd = +e.target.value; updateVisuals(); saveAll(); };
-
-  $("in-sb-pat").onchange = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().pat = e.target.value; updateVisuals(); saveAll(true); };
-  $("sb-anim-off").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().anim = false; updateVisuals(); saveAll(true); };
-  $("sb-anim-on").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().anim = true; updateVisuals(); saveAll(true); };
-  $("in-sb-ang").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().ang = +e.target.value; updateVisuals(); saveAll(); };
-  $("in-sb-spd").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().spd = +e.target.value; updateVisuals(); saveAll(); };
-
-  document.querySelectorAll("[data-sbrst]").forEach((btn) => {
-    btn.onclick = () => {
+    // Wire Settings Controls
+    $("edit-sb-card-title-btn").onclick = () => {
       if (!playerProfile || viewingUid) return;
-      const k = btn.dataset.sbrst;
-      getSketchbookCfg()[k] = SB_DEFAULTS[k];
+      const t = prompt("Enter Sketchbook card header title:", getSketchbookCfg().title || "Sketchbook");
+      if (t && t.trim()) {
+        getSketchbookCfg().title = t.trim();
+        updateVisuals();
+        saveAll(true);
+      }
+    };
+
+    $("in-sb-booktitle").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      getSketchbookCfg().bookTitle = e.target.value;
+      updateVisuals();
+      saveAll();
+    };
+    $("rst-sb-booktitle").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      getSketchbookCfg().bookTitle = "";
       updateVisuals();
       saveAll(true);
     };
-  });
 
-  // Also include Sketchbook in Master Theme Controls
-  const mstCardBg = $("mst-card-bg");
-  if (mstCardBg) {
-    const hookMst = (id, fn) => {
-      const el = $(id);
-      if (!el) return;
-      const prev = el.oninput;
-      el.oninput = (e) => { if (prev) prev(e); if (playerProfile && !viewingUid) { fn(getSketchbookCfg(), e.target.value); updateVisuals(); } };
-    };
-    hookMst("mst-card-bg", (sb, v) => { sb.bg = v; });
-    hookMst("mst-hdr-bg", (sb, v) => { sb.hbg = v; });
-    hookMst("mst-hdr-col", (sb, v) => { sb.hcol = v; });
-    hookMst("mst-brd-col", (sb, v) => { sb.brd = v; });
-    hookMst("mst-body-patcol", (sb, v) => { sb.patCol = v; });
-    hookMst("mst-hdr-patcol", (sb, v) => { sb.hpatCol = v; });
+    [
+      ["in-sb-cover", "coverCol"], ["in-sb-spine", "spineCol"], ["in-sb-ctxt", "coverTxt"],
+      ["in-sb-hbg", "hbg"], ["in-sb-hcol", "hcol"], ["in-sb-hpatcol", "hpatCol"],
+      ["in-sb-bg", "bg"], ["in-sb-patcol", "patCol"], ["in-sb-brd", "brd"]
+    ].forEach(([id, k]) => {
+      $(id).oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg()[k] = e.target.value; updateVisuals(); };
+      $(id).onchange = () => saveAll(true);
+    });
+
+    $("in-sb-hpat").onchange = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hpat = e.target.value; updateVisuals(); saveAll(true); };
+    $("sb-hanim-off").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hanim = false; updateVisuals(); saveAll(true); };
+    $("sb-hanim-on").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hanim = true; updateVisuals(); saveAll(true); };
+    $("in-sb-hang").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hang = +e.target.value; updateVisuals(); saveAll(); };
+    $("in-sb-hspd").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().hspd = +e.target.value; updateVisuals(); saveAll(); };
+
+    $("in-sb-pat").onchange = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().pat = e.target.value; updateVisuals(); saveAll(true); };
+    $("sb-anim-off").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().anim = false; updateVisuals(); saveAll(true); };
+    $("sb-anim-on").onclick = () => { if (!playerProfile || viewingUid) return; getSketchbookCfg().anim = true; updateVisuals(); saveAll(true); };
+    $("in-sb-ang").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().ang = +e.target.value; updateVisuals(); saveAll(); };
+    $("in-sb-spd").oninput = (e) => { if (!playerProfile || viewingUid) return; getSketchbookCfg().spd = +e.target.value; updateVisuals(); saveAll(); };
+
+    document.querySelectorAll("[data-sbrst]").forEach((btn) => {
+      btn.onclick = () => {
+        if (!playerProfile || viewingUid) return;
+        const k = btn.dataset.sbrst;
+        getSketchbookCfg()[k] = window.SB_DEFAULTS[k];
+        updateVisuals();
+        saveAll(true);
+      };
+    });
   }
 
-  // 3. Draw Crisp "+" Canvas Icon for the New Page Slot
+  // 3. Include Sketchbook in Master Theme Controls (Body & Header)
+  const hookMstInput = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.oninput;
+    el.oninput = (e) => {
+      if (typeof prev === "function") prev(e);
+      if (playerProfile && !viewingUid) {
+        fn(getSketchbookCfg(), e.target.value);
+        updateVisuals();
+      }
+    };
+  };
+  const hookMstClick = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.onclick;
+    el.onclick = (e) => {
+      if (typeof prev === "function") prev(e);
+      if (playerProfile && !viewingUid) {
+        fn(getSketchbookCfg());
+        updateVisuals();
+        saveAll(true);
+      }
+    };
+  };
+  const hookMstChange = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.onchange;
+    el.onchange = (e) => {
+      if (typeof prev === "function") prev(e);
+      if (playerProfile && !viewingUid && e.target.value) {
+        fn(getSketchbookCfg(), e.target.value);
+        updateVisuals();
+        saveAll(true);
+      }
+    };
+  };
+
+  hookMstInput("mst-card-bg", (sb, v) => { sb.bg = v; });
+  hookMstInput("mst-hdr-bg", (sb, v) => { sb.hbg = v; });
+  hookMstInput("mst-hdr-col", (sb, v) => { sb.hcol = v; });
+  hookMstInput("mst-brd-col", (sb, v) => { sb.brd = v; });
+  hookMstChange("mst-body-pat", (sb, v) => { sb.pat = v; });
+  hookMstInput("mst-body-patcol", (sb, v) => { sb.patCol = v; });
+  hookMstClick("mst-banim-off", (sb) => { sb.anim = false; });
+  hookMstClick("mst-banim-on", (sb) => { sb.anim = true; });
+  hookMstInput("mst-body-ang", (sb, v) => { sb.ang = +v; });
+  hookMstInput("mst-body-spd", (sb, v) => { sb.spd = +v; });
+})();
+</script>
+<!-- === CLEAN 6-PART UPDATE — PART 6 OF 6: SKETCHBOOK INTERACTIVE LOGIC & LIVE SYNC === -->
+<script>
+(() => {
+  // 1. Draw Crisp "+" Canvas Icon for the New Page Slot
   const plusCv = $("sb-plus-icon-cv");
   if (plusCv) {
     const px = plusCv.getContext("2d");
+    px.clearRect(0, 0, 44, 44);
     px.strokeStyle = "#4b5563";
     px.lineWidth = 4;
     px.lineCap = "round";
@@ -8671,29 +8644,27 @@ body.has-global-ticker #pbg-pattern-wrap {
     px.stroke();
   }
 
-  // 4. Interactive 24x24 Pixel-Art Sketchbook State & Rendering
+  // 2. Interactive 24x24 Pixel-Art Sketchbook State, Flood Fill & Rendering
   const GRID_N = 24;
-  let currentPageIdx = 0;
-  let isErasing = false;
-  let isPointerPainting = false;
+  let sbPageIdx = 0;
+  let isPainting = false;
 
-  function saveSketchbookPagesToCloud() {
+  function persistSb() {
     if (!playerProfile) return;
-    const sb = getSketchbookCfg(playerProfile);
+    const sb = window.getSketchbookCfg(playerProfile);
     if (!viewingUid) {
-      saveAll(true);
+      if (typeof saveAll === "function") saveAll(true);
     } else if (typeof firebase !== "undefined" && firebase.apps?.length) {
       firebase.database().ref(`rooms/global-lobby/profiles/${viewingUid}/sketchbook/pages`).set(sb.pages);
     }
   }
 
-  function renderPixelGridCanvas(pageObj) {
+  function drawGrid(page) {
     const cv = $("sketch-pixel-canvas");
     if (!cv) return;
     const ctx = cv.getContext("2d");
-    const cell = cv.width / GRID_N; // 480 / 24 = 20px per big square
+    const cell = cv.width / GRID_N;
 
-    // Crisp white page background with subtle 24x24 checkerboard squares
     for (let r = 0; r < GRID_N; r++) {
       for (let c = 0; c < GRID_N; c++) {
         ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#f3f4f6";
@@ -8701,12 +8672,9 @@ body.has-global-ticker #pbg-pattern-wrap {
       }
     }
 
-    // Paint user's colored pixels
-    const pixels = pageObj?.pixels || {};
-    Object.entries(pixels).forEach(([key, col]) => {
+    Object.entries(page?.pixels || {}).forEach(([k, col]) => {
       if (!col) return;
-      const [rStr, cStr] = key.split("_");
-      const r = Number(rStr), c = Number(cStr);
+      const [r, c] = k.split("_").map(Number);
       if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) {
         ctx.fillStyle = col;
         ctx.fillRect(c * cell, r * cell, cell, cell);
@@ -8714,84 +8682,85 @@ body.has-global-ticker #pbg-pattern-wrap {
     });
   }
 
-  function renderOpenSketchbookModal() {
+  function floodFill(page, sr, sc, newCol) {
+    page.pixels = page.pixels || {};
+    const target = page.pixels[`${sr}_${sc}`] || "";
+    if (target === newCol) return false;
+
+    const q = [[sr, sc]];
+    const seen = new Set([`${sr}_${sc}`]);
+
+    while (q.length) {
+      const [r, c] = q.shift();
+      page.pixels[`${r}_${c}`] = newCol;
+      for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+        if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N) continue;
+        const nk = `${nr}_${nc}`;
+        if (!seen.has(nk) && (page.pixels[nk] || "") === target) {
+          seen.add(nk);
+          q.push([nr, nc]);
+        }
+      }
+    }
+    return true;
+  }
+
+  function renderSbModal() {
     if (!playerProfile) return;
-    const sb = getSketchbookCfg(playerProfile);
+    const sb = window.getSketchbookCfg(playerProfile);
     const pages = sb.pages;
-    const myPagesCount = pages.filter((p) => p.authorUid === myUid).length;
-    const canAddMore = myPagesCount < 3;
+    const myCnt = pages.filter((p) => p.authorUid === myUid).length;
+    const canAdd = myCnt < 3;
+    const total = pages.length + (canAdd ? 1 : 0);
+    if (sbPageIdx >= total) sbPageIdx = Math.max(0, total - 1);
 
-    // Total slots = existing drawn pages + 1 "+" slot (if user has < 3 pages)
-    const totalSlots = pages.length + (canAddMore ? 1 : 0);
-    if (currentPageIdx >= totalSlots) currentPageIdx = Math.max(0, totalSlots - 1);
+    $("sb-modal-book-title").textContent = (sb.bookTitle || "").trim() || `${playerProfile.username}'s sketchbook`;
+    $("sb-page-indicator").textContent = total > 0 ? `Page ${sbPageIdx + 1} of ${total}` : "Empty Book";
+    $("sb-prev-page-btn").disabled = sbPageIdx <= 0;
+    $("sb-next-page-btn").disabled = sbPageIdx >= total - 1;
 
-    const displayTitle = (sb.bookTitle || "").trim() || `${playerProfile.username}'s sketchbook`;
-    $("sb-modal-book-title").textContent = displayTitle;
-    $("sb-page-indicator").textContent = totalSlots > 0 ? `Page ${currentPageIdx + 1} of ${totalSlots}` : "Empty Book";
+    const isPlus = canAdd && sbPageIdx === pages.length;
+    $("sketch-pixel-canvas").classList.toggle("hidden", isPlus);
+    $("sb-author-sig").classList.toggle("hidden", isPlus);
+    $("sb-draw-tools").classList.toggle("hidden", isPlus);
+    $("sb-add-page-slot").classList.toggle("hidden", !isPlus);
 
-    $("sb-prev-page-btn").disabled = currentPageIdx <= 0;
-    $("sb-next-page-btn").disabled = currentPageIdx >= totalSlots - 1;
-
-    const isPlusSlot = canAddMore && currentPageIdx === pages.length;
-    const cv = $("sketch-pixel-canvas");
-    const sigEl = $("sb-author-sig");
-    const plusSlot = $("sb-add-page-slot");
-    const toolsRow = $("sb-draw-tools");
-    const delBtn = $("sb-delete-page-btn");
-
-    if (isPlusSlot) {
-      cv.classList.add("hidden");
-      sigEl.classList.add("hidden");
-      toolsRow.classList.add("hidden");
-      plusSlot.classList.remove("hidden");
-      $("sb-user-quota-lbl").textContent = `You have used ${myPagesCount} / 3 pages in this sketchbook`;
+    if (isPlus) {
+      $("sb-user-quota-lbl").textContent = `${myCnt} / 3 pages used`;
     } else {
-      plusSlot.classList.add("hidden");
-      cv.classList.remove("hidden");
-      sigEl.classList.remove("hidden");
-      toolsRow.classList.remove("hidden");
+      const pg = pages[sbPageIdx];
+      const isAuthor = pg.authorUid === myUid;
+      const isBookOwner = !viewingUid;
+      const sig = $("sb-author-sig");
+      const fDef = FONTS.find((f) => f[0] === pg.authorFont);
 
-      const page = pages[currentPageIdx];
-      const isAuthor = page.authorUid === myUid;
-      const isBookOwner = !viewingUid; // Profile owner owns this sketchbook
+      sig.textContent = pg.authorName || "User";
+      sig.style.color = pg.authorColor || "#111111";
+      sig.style.fontFamily = fDef ? fDef[2] : (pg.authorFont ? `'${pg.authorFont}', sans-serif` : "inherit");
 
-      // Top-left small username signature in author's font & color
-      const fontDef = FONTS.find((f) => f[0] === page.authorFont);
-      sigEl.textContent = page.authorName || "User";
-      sigEl.style.color = page.authorColor || "#111111";
-      sigEl.style.fontFamily = fontDef ? fontDef[2] : (page.authorFont ? `'${page.authorFont}', sans-serif` : "inherit");
-
-      // Show brush/eraser only if this is your own page
-      $("in-sketch-color").parentElement.style.visibility = isAuthor ? "visible" : "hidden";
-
-      // Show Delete Page button if you drew this page OR you own this sketchbook
-      delBtn.classList.toggle("hidden", !(isAuthor || isBookOwner));
-
-      renderPixelGridCanvas(page);
+      const brushCtrls = $("sb-brush-controls");
+      if (brushCtrls) brushCtrls.style.visibility = isAuthor ? "visible" : "hidden";
+      $("sb-delete-page-btn").classList.toggle("hidden", !(isAuthor || isBookOwner));
+      drawGrid(pg);
     }
   }
 
-  // Open Book Button (Triggers flying open modal)
-  $("open-sketchbook-btn").onclick = () => {
+  // 3. Wire Modal Open, Navigation, Add Page, Delete Page & Drawing Events
+  $("open-sketchbook-btn")?.addEventListener("click", () => {
     if (!playerProfile) return;
-    const sb = getSketchbookCfg(playerProfile);
-    currentPageIdx = 0;
-    isErasing = false;
-    $("sb-eraser-btn").classList.remove("active");
-    renderOpenSketchbookModal();
+    sbPageIdx = 0;
+    renderSbModal();
     $("sketchbook-modal").classList.remove("hidden");
-  };
+  });
 
-  $("sb-close-book-btn").onclick = () => $("sketchbook-modal").classList.add("hidden");
-  $("sb-prev-page-btn").onclick = () => { if (currentPageIdx > 0) { currentPageIdx--; renderOpenSketchbookModal(); } };
-  $("sb-next-page-btn").onclick = () => { currentPageIdx++; renderOpenSketchbookModal(); };
+  $("sb-close-book-btn")?.addEventListener("click", () => $("sketchbook-modal").classList.add("hidden"));
+  $("sb-prev-page-btn")?.addEventListener("click", () => { if (sbPageIdx > 0) { sbPageIdx--; renderSbModal(); } });
+  $("sb-next-page-btn")?.addEventListener("click", () => { sbPageIdx++; renderSbModal(); });
 
-  // Clicking "+" Page Outline Creates a New Page for You (Up to 3 Pages)
-  $("sb-add-page-slot").onclick = () => {
+  $("sb-add-page-slot")?.addEventListener("click", () => {
     if (!playerProfile || !myOwnProfile) return;
-    const sb = getSketchbookCfg(playerProfile);
-    const myCount = sb.pages.filter((p) => p.authorUid === myUid).length;
-    if (myCount >= 3) return;
+    const sb = window.getSketchbookCfg(playerProfile);
+    if (sb.pages.filter((p) => p.authorUid === myUid).length >= 3) return;
 
     sb.pages.push({
       id: `pg_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
@@ -8802,165 +8771,195 @@ body.has-global-ticker #pbg-pattern-wrap {
       pixels: {}
     });
 
-    currentPageIdx = sb.pages.length - 1;
-    saveSketchbookPagesToCloud();
-    renderOpenSketchbookModal();
-    updateVisuals();
-  };
+    sbPageIdx = sb.pages.length - 1;
+    persistSb();
+    renderSbModal();
+    if (typeof updateVisuals === "function") updateVisuals();
+  });
 
-  // Delete Page with Confirmation (User can delete own pages anywhere; Sketchbook owner can delete anyone's page in their book)
-  $("sb-delete-page-btn").onclick = () => {
+  $("sb-delete-page-btn")?.addEventListener("click", () => {
     if (!playerProfile) return;
-    const sb = getSketchbookCfg(playerProfile);
-    const page = sb.pages[currentPageIdx];
-    if (!page) return;
+    const sb = window.getSketchbookCfg(playerProfile);
+    const pg = sb.pages[sbPageIdx];
+    if (!pg || (pg.authorUid !== myUid && viewingUid)) return;
+    if (!confirm(`Delete this drawing page by ${pg.authorName}?`)) return;
 
-    const isAuthor = page.authorUid === myUid;
-    const isBookOwner = !viewingUid;
-    if (!isAuthor && !isBookOwner) return;
+    sb.pages.splice(sbPageIdx, 1);
+    if (sbPageIdx > 0 && sbPageIdx >= sb.pages.length) sbPageIdx--;
+    persistSb();
+    renderSbModal();
+    if (typeof updateVisuals === "function") updateVisuals();
+  });
 
-    if (!confirm(`Are you sure you want to delete this drawing page by ${page.authorName}?`)) return;
+  $("in-sketch-color")?.addEventListener("input", () => {
+    const toolSel = $("in-sketch-tool");
+    if (toolSel && toolSel.value === "eraser") toolSel.value = "brush";
+  });
 
-    sb.pages.splice(currentPageIdx, 1);
-    if (currentPageIdx > 0 && currentPageIdx >= sb.pages.length) currentPageIdx--;
-    saveSketchbookPagesToCloud();
-    renderOpenSketchbookModal();
-    updateVisuals();
-  };
+  const cv = $("sketch-pixel-canvas");
+  if (cv) {
+    const handleCell = (e, isDown) => {
+      const sb = window.getSketchbookCfg(playerProfile);
+      const pg = sb.pages[sbPageIdx];
+      if (!pg || pg.authorUid !== myUid) return;
 
-  // Brush & Eraser Controls + Pointer Painting on 24x24 Canvas
-  $("in-sketch-color").oninput = () => {
-    isErasing = false;
-    $("sb-eraser-btn").classList.remove("active");
-  };
-  $("sb-eraser-btn").onclick = () => {
-    isErasing = !isErasing;
-    $("sb-eraser-btn").classList.toggle("active", isErasing);
-  };
+      const r = cv.getBoundingClientRect();
+      const cx = e.touches ? e.touches[0].clientX : e.clientX;
+      const cy = e.touches ? e.touches[0].clientY : e.clientY;
+      const col = Math.floor(((cx - r.left) / r.width) * GRID_N);
+      const row = Math.floor(((cy - r.top) / r.height) * GRID_N);
+      if (row < 0 || row >= GRID_N || col < 0 || col >= GRID_N) return;
 
-  function paintCellAtEvent(e) {
-    if (!playerProfile) return;
-    const sb = getSketchbookCfg(playerProfile);
-    const page = sb.pages[currentPageIdx];
-    if (!page || page.authorUid !== myUid) return;
+      const mode = $("in-sketch-tool")?.value || "brush";
+      const chosen = $("in-sketch-color")?.value || "#111111";
 
-    const cv = $("sketch-pixel-canvas");
-    const rect = cv.getBoundingClientRect();
-    const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-    const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-    const col = Math.floor(((clientX - rect.left) / rect.width) * GRID_N);
-    const row = Math.floor(((clientY - rect.top) / rect.height) * GRID_N);
+      if (mode === "fill") {
+        if (isDown && floodFill(pg, row, col, chosen)) {
+          drawGrid(pg);
+          persistSb();
+        }
+        return;
+      }
 
-    if (row < 0 || row >= GRID_N || col < 0 || col >= GRID_N) return;
-    page.pixels = page.pixels || {};
-    const key = `${row}_${col}`;
+      pg.pixels = pg.pixels || {};
+      const key = `${row}_${col}`;
+      if (mode === "eraser") {
+        if (!pg.pixels[key]) return;
+        delete pg.pixels[key];
+      } else {
+        if (pg.pixels[key] === chosen) return;
+        pg.pixels[key] = chosen;
+      }
 
-    if (isErasing) {
-      if (!page.pixels[key]) return;
-      delete page.pixels[key];
-    } else {
-      const chosen = $("in-sketch-color").value || "#111111";
-      if (page.pixels[key] === chosen) return;
-      page.pixels[key] = chosen;
-    }
+      if (myOwnProfile) {
+        pg.authorName = myOwnProfile.username;
+        pg.authorFont = myOwnProfile.bn?.font || "default";
+        pg.authorColor = myOwnProfile.bn?.ncol || "#111111";
+      }
+      drawGrid(pg);
+    };
 
-    // Keep signature color/font synced with author's current profile
-    if (myOwnProfile) {
-      page.authorName = myOwnProfile.username;
-      page.authorFont = myOwnProfile.bn?.font || "default";
-      page.authorColor = myOwnProfile.bn?.ncol || "#111111";
-    }
-
-    renderPixelGridCanvas(page);
+    cv.addEventListener("pointerdown", (e) => {
+      isPainting = true;
+      handleCell(e, true);
+    });
+    cv.addEventListener("pointermove", (e) => {
+      if (isPainting && ($("in-sketch-tool")?.value || "brush") !== "fill") {
+        handleCell(e, false);
+      }
+    });
+    window.addEventListener("pointerup", () => {
+      if (isPainting) {
+        isPainting = false;
+        persistSb();
+      }
+    });
   }
 
-  const sketchCv = $("sketch-pixel-canvas");
-  sketchCv.addEventListener("pointerdown", (e) => {
-    isPointerPainting = true;
-    paintCellAtEvent(e);
-  });
-  sketchCv.addEventListener("pointermove", (e) => {
-    if (isPointerPainting) paintCellAtEvent(e);
-  });
-  window.addEventListener("pointerup", () => {
-    if (isPointerPainting) {
-      isPointerPainting = false;
-      saveSketchbookPagesToCloud();
-    }
-  });
-
-  // 5. Sync Sketchbook Card & Book Cover Visuals on Every updateVisuals()
+  // 4. Unified updateVisuals & animLoop Sync for Sketchbook, Card Opacity, Slamo Rank & Block Button
   let sbBodyX = 0, sbBodyY = 0, sbHdrX = 0, sbHdrY = 0, lastSbAnimTs = 0;
 
   const prevUpd = window.updateVisuals;
   window.updateVisuals = function () {
-    prevUpd();
+    if (typeof prevUpd === "function") prevUpd();
+    if (typeof window.applyCardOpacity === "function") window.applyCardOpacity();
     if (!playerProfile) return;
 
-    const sb = getSketchbookCfg(playerProfile);
-    sbCard.style.backgroundColor = sb.bg;
-    sbCard.style.borderColor = sb.brd;
-    sbCard.style.boxShadow = `4px 4px 0 ${sb.brd}`;
+    const sb = window.getSketchbookCfg(playerProfile);
+    const sbCard = $("profile-sketchbook-card");
+    if (sbCard) {
+      sbCard.style.backgroundColor = sb.bg;
+      sbCard.style.borderColor = sb.brd;
+      sbCard.style.boxShadow = `4px 4px 0 ${sb.brd}`;
+    }
 
     const hdr = $("sb-panel-header");
-    hdr.style.backgroundColor = sb.hbg;
-    hdr.style.borderBottomColor = sb.brd;
-    hdr.style.color = sb.hcol;
+    if (hdr) {
+      hdr.style.backgroundColor = sb.hbg;
+      hdr.style.borderBottomColor = sb.brd;
+      hdr.style.color = sb.hcol;
+    }
 
-    $("sb-card-hdr-title").textContent = sb.title || "Sketchbook";
-    $("sb-page-count-badge").textContent = `${sb.pages.length} ${sb.pages.length === 1 ? "page" : "pages"}`;
+    if ($("sb-card-hdr-title")) $("sb-card-hdr-title").textContent = sb.title || "Sketchbook";
+    if ($("sb-page-count-badge")) $("sb-page-count-badge").textContent = `${sb.pages.length} ${sb.pages.length === 1 ? "page" : "pages"}`;
 
     const bookBtn = $("open-sketchbook-btn");
-    bookBtn.style.backgroundColor = sb.coverCol;
-    bookBtn.style.borderColor = sb.spineCol;
-    bookBtn.style.boxShadow = `5px 5px 0 ${sb.spineCol}`;
-    bookBtn.style.color = sb.coverTxt;
-
-    const coverTitle = (sb.bookTitle || "").trim() || `${playerProfile.username}'s sketchbook`;
-    $("closed-book-title-txt").textContent = coverTitle;
+    if (bookBtn) {
+      bookBtn.style.backgroundColor = sb.coverCol;
+      bookBtn.style.borderColor = sb.spineCol;
+      bookBtn.style.boxShadow = `5px 5px 0 ${sb.spineCol}`;
+      bookBtn.style.color = sb.coverTxt;
+    }
+    if ($("closed-book-title-txt")) {
+      $("closed-book-title-txt").textContent = (sb.bookTitle || "").trim() || `${playerProfile.username}'s sketchbook`;
+    }
 
     if (typeof window.paintPattern === "function") {
       window.paintPattern($("sb-pattern-layer"), sb.pat, 18, sb.patCol || "#808080");
       window.paintPattern($("sbhdr-pattern-layer"), sb.hpat, 14, sb.hpatCol || "#808080");
     }
 
-    // Sync Settings Inputs
-    $("in-sb-booktitle").value = sb.bookTitle || "";
-    $("in-sb-cover").value = sb.coverCol;
-    $("in-sb-spine").value = sb.spineCol;
-    $("in-sb-ctxt").value = sb.coverTxt;
-    $("in-sb-hbg").value = sb.hbg;
-    $("in-sb-hcol").value = sb.hcol;
-    $("in-sb-hpat").value = sb.hpat;
-    $("in-sb-hpatcol").value = sb.hpatCol || "#808080";
-    $("sb-hanim-off").classList.toggle("active", !sb.hanim);
-    $("sb-hanim-on").classList.toggle("active", Boolean(sb.hanim));
-    $("in-sb-hang").value = sb.hang ?? 45;
-    $("lbl-sb-hang").textContent = `${sb.hang ?? 45}°`;
-    $("in-sb-hspd").value = sb.hspd ?? 35;
-    $("lbl-sb-hspd").textContent = `${sb.hspd ?? 35} px/s`;
+    // Sync Sketchbook Settings Inputs
+    if ($("in-sb-booktitle")) $("in-sb-booktitle").value = sb.bookTitle || "";
+    if ($("in-sb-cover")) $("in-sb-cover").value = sb.coverCol;
+    if ($("in-sb-spine")) $("in-sb-spine").value = sb.spineCol;
+    if ($("in-sb-ctxt")) $("in-sb-ctxt").value = sb.coverTxt;
+    if ($("in-sb-hbg")) $("in-sb-hbg").value = sb.hbg;
+    if ($("in-sb-hcol")) $("in-sb-hcol").value = sb.hcol;
+    if ($("in-sb-hpat")) $("in-sb-hpat").value = sb.hpat;
+    if ($("in-sb-hpatcol")) $("in-sb-hpatcol").value = sb.hpatCol || "#808080";
+    $("sb-hanim-off")?.classList.toggle("active", !sb.hanim);
+    $("sb-hanim-on")?.classList.toggle("active", Boolean(sb.hanim));
+    if ($("in-sb-hang")) $("in-sb-hang").value = sb.hang ?? 45;
+    if ($("lbl-sb-hang")) $("lbl-sb-hang").textContent = `${sb.hang ?? 45}°`;
+    if ($("in-sb-hspd")) $("in-sb-hspd").value = sb.hspd ?? 35;
+    if ($("lbl-sb-hspd")) $("lbl-sb-hspd").textContent = `${sb.hspd ?? 35} px/s`;
 
-    $("in-sb-bg").value = sb.bg;
-    $("in-sb-pat").value = sb.pat;
-    $("in-sb-patcol").value = sb.patCol || "#808080";
-    $("sb-anim-off").classList.toggle("active", !sb.anim);
-    $("sb-anim-on").classList.toggle("active", Boolean(sb.anim));
-    $("in-sb-ang").value = sb.ang ?? 45;
-    $("lbl-sb-ang").textContent = `${sb.ang ?? 45}°`;
-    $("in-sb-spd").value = sb.spd ?? 35;
-    $("lbl-sb-spd").textContent = `${sb.spd ?? 35} px/s`;
-    $("in-sb-brd").value = sb.brd;
+    if ($("in-sb-bg")) $("in-sb-bg").value = sb.bg;
+    if ($("in-sb-pat")) $("in-sb-pat").value = sb.pat;
+    if ($("in-sb-patcol")) $("in-sb-patcol").value = sb.patCol || "#808080";
+    $("sb-anim-off")?.classList.toggle("active", !sb.anim);
+    $("sb-anim-on")?.classList.toggle("active", Boolean(sb.anim));
+    if ($("in-sb-ang")) $("in-sb-ang").value = sb.ang ?? 45;
+    if ($("lbl-sb-ang")) $("lbl-sb-ang").textContent = `${sb.ang ?? 45}°`;
+    if ($("in-sb-spd")) $("in-sb-spd").value = sb.spd ?? 35;
+    if ($("lbl-sb-spd")) $("lbl-sb-spd").textContent = `${sb.spd ?? 35} px/s`;
+    if ($("in-sb-brd")) $("in-sb-brd").value = sb.brd;
 
-    // Live-refresh open Sketchbook modal if another user drew a page while we are viewing
-    if (!$("sketchbook-modal").classList.contains("hidden") && !isPointerPainting) {
-      renderOpenSketchbookModal();
+    // Sync Personal Slamo Rank Title Pill
+    const rankPill = $("slamo-personal-rank-pill");
+    if (rankPill && Array.isArray(window.SLAMO_RANKS_LIST)) {
+      const clicks = Number(localStorage.getItem("pc_my_slamo_clicks_v1") || 0) || 0;
+      let title = window.SLAMO_RANKS_LIST[0][1];
+      for (const [req, lbl] of window.SLAMO_RANKS_LIST) {
+        if (clicks >= req) title = lbl;
+      }
+      rankPill.textContent = title;
+      rankPill.style.color = playerProfile?.slamo?.txt || "#111111";
+    }
+
+    // Sync Block / Unblock User Button
+    const blkBtn = $("mp-block-user-btn");
+    if (blkBtn) {
+      blkBtn.classList.toggle("hidden", !viewingUid);
+      if (viewingUid && window.BLOCKED_UIDS_SET) {
+        const isBlk = window.BLOCKED_UIDS_SET.has(viewingUid);
+        blkBtn.textContent = isBlk ? "Unblock User" : "Block User";
+        blkBtn.style.background = isBlk ? "#fee2e2" : "#f3f4f6";
+        blkBtn.style.color = isBlk ? "#b91c1c" : "#374151";
+      }
+    }
+
+    if ($("sketchbook-modal") && !$("sketchbook-modal").classList.contains("hidden") && !isPainting) {
+      renderSbModal();
     }
   };
 
   // Animate Sketchbook Card & Header Patterns on Master Refresh Rate
   const prevAnimLoop = window.animLoop;
   window.animLoop = function (ts) {
-    prevAnimLoop(ts);
+    if (typeof prevAnimLoop === "function") prevAnimLoop(ts);
+
     const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
     if (ts - lastSbAnimTs >= tickMs) {
       const dtSec = Math.min((ts - lastSbAnimTs) / 1000, 0.25);
@@ -8968,7 +8967,8 @@ body.has-global-ticker #pbg-pattern-wrap {
 
       const animOn = (window.QB_SETTINGS?.bgRender || "anim_on") === "anim_on" && !document.hidden;
       const sb = playerProfile?.sketchbook;
-      const bLayer = $("sb-pattern-layer"), hLayer = $("sbhdr-pattern-layer");
+      const bLayer = $("sb-pattern-layer");
+      const hLayer = $("sbhdr-pattern-layer");
 
       if (bLayer && sb && animOn && sb.anim && sb.pat !== "none") {
         const mod = 36, rad = ((sb.ang ?? 45) * Math.PI) / 180;
@@ -8990,240 +8990,8 @@ body.has-global-ticker #pbg-pattern-wrap {
     }
   };
 
-  if (playerProfile) window.updateVisuals();
-})();
-</script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (RESTORE CHAT/LIKES + SKETCHBOOK BRUSH/FILL/ERASER DROPDOWN) === -->
-<script>
-(() => {
-  // 1. Restore Live Chat, Likes & Room Sync in "global-lobby"
-  if (typeof connectFirebaseRoom === "function" && typeof firebase !== "undefined" && firebase.apps?.length) {
-    connectFirebaseRoom("global-lobby");
-  }
-
-  // Ensure chat & like buttons always target the active Firebase room cleanly
-  const chatSendBtn = $("room-chat-send");
-  if (chatSendBtn) {
-    const prevClick = chatSendBtn.onclick;
-    chatSendBtn.onclick = () => {
-      if (typeof prevClick === "function") prevClick();
-      if (typeof flushChatRender === "function") flushChatRender();
-    };
-  }
-
-  const likeBtn = $("mp-like-btn");
-  if (likeBtn && typeof firebase !== "undefined" && firebase.apps?.length) {
-    likeBtn.onclick = () => {
-      if (!viewingUid || !myUid || viewingUid === myUid) return;
-      const fdb = firebase.database();
-      const targetLikeRef = fdb.ref(`rooms/global-lobby/likes/${viewingUid}/${myUid}`);
-      targetLikeRef.once("value", (snap) => {
-        if (snap.exists()) {
-          targetLikeRef.remove();
-        } else {
-          targetLikeRef.set(true);
-        }
-      });
-    };
-  }
-
-  // Re-attach live listener for profile likes count so hearts update immediately
-  let likesHooked = false;
-  function ensureLikesAndChatAlive() {
-    if (!likesHooked && typeof firebase !== "undefined" && firebase.apps?.length) {
-      likesHooked = true;
-      const fdb = firebase.database();
-      fdb.ref("rooms/global-lobby/likes").on("value", (snap) => {
-        window.allRoomLikes = snap.val() || {};
-        const activeUid = viewingUid || myUid;
-        const count = Object.keys(window.allRoomLikes[activeUid] || {}).length;
-        const cntEl = $("mp-like-count");
-        if (cntEl) cntEl.textContent = String(count);
-        const btnEl = $("mp-like-btn");
-        if (btnEl && viewingUid) {
-          const liked = Boolean(window.allRoomLikes[viewingUid]?.[myUid]);
-          btnEl.classList.toggle("liked", liked);
-        }
-      });
-    }
-    requestAnimationFrame(ensureLikesAndChatAlive);
-  }
-  requestAnimationFrame(ensureLikesAndChatAlive);
-
-  // 2. Replace Sketchbook Eraser Button with Brush Mode Dropdown (Brush / Fill / Eraser)
-  const GRID_N = 24;
-  let brushMode = "brush"; // "brush" | "fill" | "eraser"
-
-  const oldEraserBtn = $("sb-eraser-btn");
-  if (oldEraserBtn && !$("in-sketch-tool")) {
-    const toolSelect = document.createElement("select");
-    toolSelect.id = "in-sketch-tool";
-    toolSelect.className = "pattern-select";
-    toolSelect.style.cssText = "padding:4px 8px;font-size:.8rem;font-weight:800";
-    toolSelect.innerHTML = `
-      <option value="brush" selected>Brush</option>
-      <option value="fill">Fill</option>
-      <option value="eraser">Eraser</option>
-    `;
-    oldEraserBtn.replaceWith(toolSelect);
-
-    toolSelect.onchange = () => {
-      brushMode = toolSelect.value;
-    };
-
-    // Selecting a new color automatically switches back to Brush if currently on Eraser
-    $("in-sketch-color")?.addEventListener("input", () => {
-      if (brushMode === "eraser") {
-        brushMode = "brush";
-        toolSelect.value = "brush";
-      }
-    });
-  }
-
-  // BFS Flood-Fill Algorithm for 24x24 Pixel Canvas
-  function floodFillPixels(page, startRow, startCol, replacementCol) {
-    page.pixels = page.pixels || {};
-    const startKey = `${startRow}_${startCol}`;
-    const targetCol = page.pixels[startKey] || "";
-    const newCol = replacementCol || "";
-
-    if (targetCol === newCol) return false;
-
-    const queue = [[startRow, startCol]];
-    const visited = new Set([startKey]);
-
-    while (queue.length > 0) {
-      const [r, c] = queue.shift();
-      const k = `${r}_${c}`;
-      if (newCol) page.pixels[k] = newCol;
-      else delete page.pixels[k];
-
-      const neighbors = [
-        [r - 1, c],
-        [r + 1, c],
-        [r, c - 1],
-        [r, c + 1]
-      ];
-      for (const [nr, nc] of neighbors) {
-        if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N) continue;
-        const nk = `${nr}_${nc}`;
-        if (visited.has(nk)) continue;
-        const neighborCol = page.pixels[nk] || "";
-        if (neighborCol === targetCol) {
-          visited.add(nk);
-          queue.push([nr, nc]);
-        }
-      }
-    }
-    return true;
-  }
-
-  function redrawSketchCanvas(page) {
-    const cv = $("sketch-pixel-canvas");
-    if (!cv) return;
-    const ctx = cv.getContext("2d");
-    const cell = cv.width / GRID_N;
-
-    for (let r = 0; r < GRID_N; r++) {
-      for (let c = 0; c < GRID_N; c++) {
-        ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#f3f4f6";
-        ctx.fillRect(c * cell, r * cell, cell, cell);
-      }
-    }
-
-    const pixels = page?.pixels || {};
-    Object.entries(pixels).forEach(([key, col]) => {
-      if (!col) return;
-      const [rStr, cStr] = key.split("_");
-      const r = Number(rStr), c = Number(cStr);
-      if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) {
-        ctx.fillStyle = col;
-        ctx.fillRect(c * cell, r * cell, cell, cell);
-      }
-    });
-  }
-
-  // Replace canvas pointer handlers so Brush, Fill & Eraser work seamlessly
-  const oldCv = $("sketch-pixel-canvas");
-  if (oldCv) {
-    const freshCv = oldCv.cloneNode(true);
-    oldCv.parentNode.replaceChild(freshCv, oldCv);
-
-    let dragging = false;
-
-    const getActivePage = () => {
-      if (!playerProfile?.sketchbook?.pages) return null;
-      const label = $("sb-page-indicator")?.textContent || "";
-      const match = label.match(/Page (\d+)/);
-      const idx = match ? Math.max(0, Number(match[1]) - 1) : 0;
-      return playerProfile.sketchbook.pages[idx] || null;
-    };
-
-    const persistSketch = () => {
-      if (!playerProfile) return;
-      if (!viewingUid) {
-        if (typeof saveAll === "function") saveAll(true);
-      } else if (typeof firebase !== "undefined" && firebase.apps?.length) {
-        firebase.database().ref(`rooms/global-lobby/profiles/${viewingUid}/sketchbook/pages`).set(playerProfile.sketchbook.pages);
-      }
-    };
-
-    const applyToolAt = (e, isInitialDown) => {
-      const page = getActivePage();
-      if (!page || page.authorUid !== myUid) return;
-
-      const rect = freshCv.getBoundingClientRect();
-      const clientX = e.touches ? e.touches[0].clientX : e.clientX;
-      const clientY = e.touches ? e.touches[0].clientY : e.clientY;
-      const col = Math.floor(((clientX - rect.left) / rect.width) * GRID_N);
-      const row = Math.floor(((clientY - rect.top) / rect.height) * GRID_N);
-      if (row < 0 || row >= GRID_N || col < 0 || col >= GRID_N) return;
-
-      const chosenCol = $("in-sketch-color")?.value || "#111111";
-      const mode = $("in-sketch-tool")?.value || brushMode;
-
-      if (mode === "fill") {
-        if (!isInitialDown) return; // Flood-fill once per click
-        if (floodFillPixels(page, row, col, chosenCol)) {
-          redrawSketchCanvas(page);
-          persistSketch();
-        }
-        return;
-      }
-
-      page.pixels = page.pixels || {};
-      const key = `${row}_${col}`;
-      if (mode === "eraser") {
-        if (!page.pixels[key]) return;
-        delete page.pixels[key];
-      } else {
-        if (page.pixels[key] === chosenCol) return;
-        page.pixels[key] = chosenCol;
-      }
-
-      if (myOwnProfile) {
-        page.authorName = myOwnProfile.username;
-        page.authorFont = myOwnProfile.bn?.font || "default";
-        page.authorColor = myOwnProfile.bn?.ncol || "#111111";
-      }
-      redrawSketchCanvas(page);
-    };
-
-    freshCv.addEventListener("pointerdown", (e) => {
-      dragging = true;
-      applyToolAt(e, true);
-    });
-    freshCv.addEventListener("pointermove", (e) => {
-      if (dragging && ($("in-sketch-tool")?.value || brushMode) !== "fill") {
-        applyToolAt(e, false);
-      }
-    });
-    window.addEventListener("pointerup", () => {
-      if (dragging) {
-        dragging = false;
-        persistSketch();
-      }
-    });
+  if (playerProfile && typeof window.updateVisuals === "function") {
+    window.updateVisuals();
   }
 })();
 </script>
