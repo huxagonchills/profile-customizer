@@ -7609,187 +7609,7 @@ body.has-global-ticker #pbg-pattern-wrap {
     </div>
   </div>
 </div>
-<!-- === CLEAN 6-PART UPDATE — PART 2 OF 6: GLOBAL-LOBBY LOCK, CARD OPACITY, MASTER OVERRIDES & SLAMO RANKS === -->
-<script>
-(() => {
-  // 1. Keep Room Strictly in "global-lobby" Safely Without Breaking Chat or Likes
-  const roomInp = $("mp-room-input");
-  if (roomInp && roomInp.value !== "global-lobby") {
-    roomInp.value = "global-lobby";
-    if (typeof connectFirebaseRoom === "function") connectFirebaseRoom("global-lobby");
-  }
 
-  // 2. Card Opacity / Glassmorphism Slider (20% to 100%, Default 100%)
-  const pbgSpdRow = $("in-pbg-spd")?.closest("tr") || $("in-pbg-mode")?.closest("tr");
-  if (pbgSpdRow && !$("in-card-opacity")) {
-    pbgSpdRow.insertAdjacentHTML("afterend", `
-      <tr>
-        <td class="settings-label-cell">Card Opacity (Glass)<span class="settings-desc">Let page background show through your cards</span></td>
-        <td class="settings-action-cell">
-          <div class="slider-control-wrap">
-            <input id="in-card-opacity" type="range" min="20" max="100" value="100">
-            <span id="lbl-card-opacity" class="slider-value-tag">100%</span>
-          </div>
-        </td>
-      </tr>
-    `);
-
-    $("in-card-opacity").oninput = (e) => {
-      if (!playerProfile || viewingUid) return;
-      playerProfile.pbg.cardOpacity = +e.target.value;
-      $("lbl-card-opacity").textContent = `${e.target.value}%`;
-      window.applyCardOpacity();
-      saveAll();
-    };
-  }
-
-  window.applyCardOpacity = function () {
-    const pct = playerProfile?.pbg?.cardOpacity ?? 100;
-    const op = Math.max(0.2, Math.min(1, pct / 100));
-    if ($("in-card-opacity")) $("in-card-opacity").value = pct;
-    if ($("lbl-card-opacity")) $("lbl-card-opacity").textContent = `${pct}%`;
-
-    [
-      "#profile-showcase-banner", "#bio-panel-card", "#info-panel-card",
-      "#profile-slamo-card", "#profile-sketchbook-card", "#profile-music-card",
-      "#profile-gallery-card", "#feed-section", "#profile-poll-card",
-      "#profile-links-card", "#user-news-ticker"
-    ].forEach((sel) => {
-      const el = document.querySelector(sel);
-      if (el) el.style.opacity = String(op);
-    });
-  };
-
-  // 3. Clear Page Wallpaper Image When Applying Any Global Preset + Fix News Ticker patCol Persistence
-  const applyPresetBtn = $("apply-theme-preset-btn");
-  if (applyPresetBtn) {
-    const oldApply = applyPresetBtn.onclick;
-    applyPresetBtn.onclick = () => {
-      if (typeof oldApply === "function") oldApply();
-      if (playerProfile && !viewingUid && playerProfile.pbg) {
-        playerProfile.pbg.img = "";
-        updateVisuals();
-        saveAll(true);
-      }
-    };
-  }
-
-  const ntColIn = $("in-nt-patcol");
-  if (ntColIn) {
-    ntColIn.oninput = (e) => {
-      if (!playerProfile || viewingUid) return;
-      playerProfile.newsTicker = playerProfile.newsTicker || {};
-      playerProfile.newsTicker.patCol = e.target.value;
-      updateVisuals();
-    };
-    ntColIn.onchange = () => saveAll(true);
-  }
-
-  // 4. Master Controls Override (Yes/No) Switches + Count Banner & News Ticker as Headers
-  const mstCat = $("master-theme-cat");
-  if (mstCat) {
-    const subs = mstCat.querySelectorAll("details.sub-category");
-    ["colors", "body", "hdr"].forEach((key, idx) => {
-      const tbody = subs[idx]?.querySelector("tbody");
-      if (!tbody || tbody.querySelector(`.mst-ovr-${key}`)) return;
-
-      tbody.insertAdjacentHTML("afterbegin", `
-        <tr class="mst-ovr-${key}">
-          <td class="settings-label-cell">Override Individual Settings<span class="settings-desc">Lock all ${key === "colors" ? "colors" : key === "body" ? "card body patterns" : "header, banner & ticker patterns"}</span></td>
-          <td class="settings-action-cell">
-            <div class="toggle-pill-group">
-              <button type="button" id="mst-ovr-${key}-no" class="toggle-pill-btn active">No</button>
-              <button type="button" id="mst-ovr-${key}-yes" class="toggle-pill-btn">Yes</button>
-            </div>
-          </td>
-        </tr>
-      `);
-
-      $(`mst-ovr-${key}-no`).onclick = () => {
-        $(`mst-ovr-${key}-no`).classList.add("active");
-        $(`mst-ovr-${key}-yes`).classList.remove("active");
-      };
-      $(`mst-ovr-${key}-yes`).onclick = () => {
-        $(`mst-ovr-${key}-yes`).classList.add("active");
-        $(`mst-ovr-${key}-no`).classList.remove("active");
-      };
-    });
-
-    const CARDS = ["bio", "info", "mus", "gal", "fd", "poll", "links"];
-    const applyHdrTargets = (fn, save) => {
-      if (!playerProfile || viewingUid) return;
-      const nt = playerProfile.newsTicker = playerProfile.newsTicker || {};
-      const sl = playerProfile.slamo = playerProfile.slamo || {};
-      const sb = playerProfile.sketchbook = playerProfile.sketchbook || {};
-      fn(playerProfile, CARDS, nt, sl, sb);
-      updateVisuals();
-      if (save) saveAll(true);
-    };
-
-    if ($("mst-hdr-pat")) {
-      $("mst-hdr-pat").onchange = (e) => {
-        const v = e.target.value;
-        if (!v) return;
-        applyHdrTargets((p, c, nt, sl, sb) => {
-          p.bn.pat = v; nt.pat = v; sl.hpat = v; sb.hpat = v;
-          c.forEach((k) => { if (p[k]) p[k].hpat = v; });
-        }, true);
-      };
-    }
-    if ($("mst-hdr-patcol")) {
-      $("mst-hdr-patcol").oninput = (e) => applyHdrTargets((p, c, nt, sl, sb) => {
-        const v = e.target.value;
-        p.bn.patCol = v; nt.patCol = v; sl.hpatCol = v; sb.hpatCol = v;
-        c.forEach((k) => { if (p[k]) p[k].hpatCol = v; });
-      });
-      $("mst-hdr-patcol").onchange = () => saveAll(true);
-    }
-    if ($("mst-hanim-off")) {
-      $("mst-hanim-off").onclick = () => applyHdrTargets((p, c, nt, sl, sb) => {
-        p.bn.anim = false; nt.anim = false; sl.hanim = false; sb.hanim = false;
-        c.forEach((k) => { if (p[k]) p[k].hanim = false; });
-      }, true);
-    }
-    if ($("mst-hanim-on")) {
-      $("mst-hanim-on").onclick = () => applyHdrTargets((p, c, nt, sl, sb) => {
-        p.bn.anim = true; nt.anim = true; sl.hanim = true; sb.hanim = true;
-        c.forEach((k) => { if (p[k]) p[k].hanim = true; });
-      }, true);
-    }
-    if ($("mst-hdr-ang")) {
-      $("mst-hdr-ang").oninput = (e) => {
-        const v = +e.target.value;
-        $("lbl-mst-hdr-ang").textContent = `${v}°`;
-        applyHdrTargets((p, c, nt, sl, sb) => {
-          p.bn.ang = v; nt.ang = v; sl.hang = v; sb.hang = v;
-          c.forEach((k) => { if (p[k]) p[k].hang = v; });
-        });
-        saveAll();
-      };
-    }
-    if ($("mst-hdr-spd")) {
-      $("mst-hdr-spd").oninput = (e) => {
-        const v = +e.target.value;
-        $("lbl-mst-hdr-spd").textContent = `${v} px/s`;
-        applyHdrTargets((p, c, nt, sl, sb) => {
-          p.bn.spd = v; nt.spd = v; sl.hspd = v; sb.hspd = v;
-          c.forEach((k) => { if (p[k]) p[k].hspd = v; });
-        });
-        saveAll();
-      };
-    }
-  }
-
-  const counterBox = document.querySelector("#profile-slamo-card .slamo-counter-box");
-  if (counterBox && !$("slamo-personal-rank-pill")) {
-    const pill = document.createElement("div");
-    pill.id = "slamo-personal-rank-pill";
-    pill.className = "slamo-rank-pill";
-    pill.textContent = "Slamo Observer";
-    counterBox.appendChild(pill);
-  }
-})();
-</script>
 <!-- === CLEAN 6-PART UPDATE — PART 3 OF 6: BANNED STATUSES, USER BLOCK/MUTE & POLL TIMERS === -->
 <script>
 (() => {
@@ -13948,5 +13768,1158 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   ["open-sketchbook-btn", "sb-prev-page-btn", "sb-next-page-btn", "sb-add-page-slot", "sb-delete-page-btn"].forEach((id) => {
     $(id)?.addEventListener("click", () => setTimeout(syncHistoryButtons, 25));
   });
+})();
+</script>
+<!-- === CLEAN CONSOLIDATED SYSTEM — PART 1 OF 2: SETTINGS, GRADIENTS, TRAILS & FRIEND TOGGLES === -->
+<script>
+(() => {
+  // 1. Remove any leftover Extras dropdown if it existed
+  $("pc-extras-settings-cat")?.remove();
+
+  // 2. Helper to inject individual 2-color gradient controls into any card body, header, or page bg
+  function getTargetSectionObj(key) {
+    if (!playerProfile) return null;
+    if (key === "newsTicker") return (playerProfile.newsTicker = playerProfile.newsTicker || {});
+    if (key === "slamo") return (playerProfile.slamo = playerProfile.slamo || {});
+    if (key === "sketchbook") return (playerProfile.sketchbook = playerProfile.sketchbook || {});
+    if (key === "friendsCard") return (playerProfile.friendsCard = playerProfile.friendsCard || {});
+    return playerProfile[key];
+  }
+
+  window.injectGradientRowsAfter = function (anchorRow, key, isHdr, titleText) {
+    const prefix = isHdr ? `grad-hdr-${key}` : `grad-body-${key}`;
+    if (!anchorRow || $(`${prefix}-mode`)) return;
+
+    anchorRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">${titleText}<span class="settings-desc">Blend a 2nd color smoothly</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap" style="gap:5px;flex-wrap:wrap;justify-content:flex-end">
+            <select id="${prefix}-mode" class="pattern-select" style="padding:3px 6px;font-size:.78rem">
+              <option value="off">Off (Solid)</option>
+              <option value="linear">Linear</option>
+              <option value="radial">Radial</option>
+            </select>
+            <input id="${prefix}-col2" class="color-swatch-input" type="color" value="#60a5fa" title="2nd Gradient Color">
+            <input id="${prefix}-ang" type="range" min="0" max="360" value="135" style="width:70px" title="Gradient Angle">
+          </div>
+        </td>
+      </tr>
+    `);
+
+    const propMode = isHdr ? "hgradMode" : "gradMode";
+    const propCol2 = isHdr ? "hgradCol2" : "gradCol2";
+    const propAng = isHdr ? "hgradAng" : "gradAng";
+
+    const sync = (doSave) => {
+      if (!playerProfile || viewingUid) return;
+      const obj = getTargetSectionObj(key);
+      if (!obj) return;
+      obj[propMode] = $(`${prefix}-mode`).value;
+      obj[propCol2] = $(`${prefix}-col2`).value;
+      obj[propAng] = +$(`${prefix}-ang`).value;
+      if (typeof updateVisuals === "function") updateVisuals();
+      if (doSave && typeof saveAll === "function") saveAll(true);
+    };
+
+    $(`${prefix}-mode`).onchange = () => sync(true);
+    $(`${prefix}-col2`).oninput = () => sync(false);
+    $(`${prefix}-col2`).onchange = () => sync(true);
+    $(`${prefix}-ang`).oninput = () => sync(false);
+    $(`${prefix}-ang`).onchange = () => sync(true);
+  };
+
+  // Inject gradients into every existing card body, header, and Page Background
+  const BODY_GRAD_TARGETS = [
+    { key: "bn", anchorId: "in-bn-bg", label: "Banner Gradient" },
+    { key: "set", anchorId: "in-set-bg", label: "Settings Gradient" },
+    { key: "bio", anchorId: "in-bio-bg", label: "Bio Body Gradient" },
+    { key: "info", anchorId: "in-info-bg", label: "Info Body Gradient" },
+    { key: "mus", anchorId: "in-mus-bg", label: "Player Body Gradient" },
+    { key: "gal", anchorId: "in-gal-bg", label: "Gallery Body Gradient" },
+    { key: "fd", anchorId: "in-fd-bg", label: "Feed Body Gradient" },
+    { key: "poll", anchorId: "in-poll-bg", label: "Poll Body Gradient" },
+    { key: "links", anchorId: "in-links-bg", label: "Links Body Gradient" },
+    { key: "newsTicker", anchorId: "in-nt-bg", label: "Ticker Gradient" },
+    { key: "slamo", anchorId: "in-sl-bg", label: "Slamo Body Gradient" },
+    { key: "pbg", anchorId: "in-pbg-col", label: "Page Background Gradient" }
+  ];
+
+  const HDR_GRAD_TARGETS = [
+    { key: "bio", anchorId: "in-bio-hbg" },
+    { key: "info", anchorId: "in-info-hbg" },
+    { key: "mus", anchorId: "in-mus-hbg" },
+    { key: "gal", anchorId: "in-gal-hbg" },
+    { key: "fd", anchorId: "in-fd-hbg" },
+    { key: "poll", anchorId: "in-poll-hbg" },
+    { key: "links", anchorId: "in-links-hbg" },
+    { key: "slamo", anchorId: "in-sl-hbg" }
+  ];
+
+  BODY_GRAD_TARGETS.forEach(({ key, anchorId, label }) => {
+    window.injectGradientRowsAfter($(anchorId)?.closest("tr"), key, false, label);
+  });
+
+  HDR_GRAD_TARGETS.forEach(({ key, anchorId }) => {
+    window.injectGradientRowsAfter($(anchorId)?.closest("tr"), key, true, "Header Gradient");
+  });
+
+  // 3. Place Card Opacity & Cursor Trail Controls cleanly inside "Page Background"
+  const pbgModeRow = $("in-pbg-mode")?.closest("tr");
+  if (pbgModeRow && !$("in-card-opacity")) {
+    pbgModeRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Card Opacity (Glass)<span class="settings-desc">Let page background show through your cards</span></td>
+        <td class="settings-action-cell">
+          <div class="slider-control-wrap">
+            <input id="in-card-opacity" type="range" min="20" max="100" value="100">
+            <span id="lbl-card-opacity" class="slider-value-tag">100%</span>
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Cursor Trail (On Your Page)<span class="settings-desc">Trail shown when moving the mouse on your profile</span></td>
+        <td class="settings-action-cell">
+          <select id="in-pbg-trail-type" class="pattern-select">
+            <option value="none">Off (None)</option>
+            <option value="solid_fade">Solid Line (3s Fade)</option>
+            <option value="sparkles">Sparkles</option>
+            <option value="hearts">Hearts</option>
+            <option value="slamos">Mini Slamos</option>
+          </select>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Cursor Trail Color<span class="settings-desc">Color of your solid trail or particles</span></td>
+        <td class="settings-action-cell">
+          <input id="in-pbg-trail-col" class="color-swatch-input" type="color" value="#ff4d94">
+        </td>
+      </tr>
+    `);
+
+    $("in-card-opacity").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg.cardOpacity = +e.target.value;
+      $("lbl-card-opacity").textContent = `${e.target.value}%`;
+      if (typeof updateVisuals === "function") updateVisuals();
+      if (typeof saveAll === "function") saveAll();
+    };
+    $("in-pbg-trail-type").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg.trailType = e.target.value;
+      if (typeof saveAll === "function") saveAll(true);
+    };
+    $("in-pbg-trail-col").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg.trailCol = e.target.value;
+    };
+    $("in-pbg-trail-col").onchange = () => { if (typeof saveAll === "function") saveAll(true); };
+  }
+
+  // 4. Place "Card Header Alignment" cleanly inside "Banner & Name Styling"
+  const bnFontRow = $("in-bn-font")?.closest("tr");
+  if (bnFontRow && !$("in-card-hdr-align")) {
+    bnFontRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Card Header Alignment<span class="settings-desc">Align titles inside every card header</span></td>
+        <td class="settings-action-cell">
+          <select id="in-card-hdr-align" class="pattern-select">
+            <option value="left">Left (Default)</option>
+            <option value="center">Center</option>
+            <option value="right">Right</option>
+          </select>
+        </td>
+      </tr>
+    `);
+    $("in-card-hdr-align").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.hdrAlign = e.target.value;
+      if (typeof updateVisuals === "function") updateVisuals();
+      if (typeof saveAll === "function") saveAll(true);
+    };
+  }
+
+  // 5. Place "Friend Requests (On/Off)" & "Friends Only" Feed Permission cleanly in Settings
+  const fdPermSel = $("in-fd-perm");
+  if (fdPermSel && !Array.from(fdPermSel.options).some((o) => o.value === "friends")) {
+    const opt = document.createElement("option");
+    opt.value = "friends";
+    opt.textContent = "Friends Only";
+    fdPermSel.insertBefore(opt, fdPermSel.options[1] || null);
+  }
+
+  const fdPermRow = fdPermSel?.closest("tr");
+  if (fdPermRow && !$("in-allow-friend-req")) {
+    fdPermRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Friend Requests<span class="settings-desc">Allow other users to send you friend requests</span></td>
+        <td class="settings-action-cell">
+          <select id="in-allow-friend-req" class="pattern-select">
+            <option value="on" selected>On (Default)</option>
+            <option value="off">Off</option>
+          </select>
+        </td>
+      </tr>
+    `);
+    $("in-allow-friend-req").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.allowFriendReq = e.target.value;
+      if (typeof saveAll === "function") saveAll(true);
+    };
+  }
+
+  // 6. Add Master Gradient Controls inside "Master Theme Controls -> All Colors & Borders"
+  const mstColorsTbody = document.querySelector("#master-theme-cat details.sub-category:first-of-type tbody");
+  if (mstColorsTbody && !$("mst-all-grad-mode")) {
+    mstColorsTbody.insertAdjacentHTML("beforeend", `
+      <tr>
+        <td class="settings-label-cell">Every Card Body Gradient<span class="settings-desc">Apply a 2-color gradient to all card bodies</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap" style="gap:5px">
+            <select id="mst-all-grad-mode" class="pattern-select" style="padding:3px 6px;font-size:.78rem"><option value="off">Off</option><option value="linear">Linear</option><option value="radial">Radial</option></select>
+            <input id="mst-all-grad-col2" class="color-swatch-input" type="color" value="#60a5fa">
+            <input id="mst-all-grad-ang" type="range" min="0" max="360" value="135" style="width:70px">
+          </div>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Every Header Gradient<span class="settings-desc">Apply a 2-color gradient to all card headers</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap" style="gap:5px">
+            <select id="mst-hdr-grad-mode" class="pattern-select" style="padding:3px 6px;font-size:.78rem"><option value="off">Off</option><option value="linear">Linear</option><option value="radial">Radial</option></select>
+            <input id="mst-hdr-grad-col2" class="color-swatch-input" type="color" value="#60a5fa">
+            <input id="mst-hdr-grad-ang" type="range" min="0" max="360" value="135" style="width:70px">
+          </div>
+        </td>
+      </tr>
+    `);
+
+    const applyMasterGrads = (isHdr, doSave) => {
+      if (!playerProfile || viewingUid) return;
+      const mode = $(isHdr ? "mst-hdr-grad-mode" : "mst-all-grad-mode").value;
+      const col2 = $(isHdr ? "mst-hdr-grad-col2" : "mst-all-grad-col2").value;
+      const ang = +$(isHdr ? "mst-hdr-grad-ang" : "mst-all-grad-ang").value;
+
+      const keys = isHdr
+        ? ["bio", "info", "mus", "gal", "fd", "poll", "links", "slamo", "sketchbook", "friendsCard"]
+        : ["bn", "set", "bio", "info", "mus", "gal", "fd", "poll", "links", "newsTicker", "slamo", "sketchbook", "friendsCard"];
+
+      keys.forEach((k) => {
+        const obj = getTargetSectionObj(k);
+        if (!obj) return;
+        if (isHdr) { obj.hgradMode = mode; obj.hgradCol2 = col2; obj.hgradAng = ang; }
+        else { obj.gradMode = mode; obj.gradCol2 = col2; obj.gradAng = ang; }
+      });
+
+      if (typeof updateVisuals === "function") updateVisuals();
+      if (doSave && typeof saveAll === "function") saveAll(true);
+    };
+
+    ["mst-all-grad-mode", "mst-all-grad-col2", "mst-all-grad-ang"].forEach((id) => {
+      $(id).oninput = () => applyMasterGrads(false, false);
+      $(id).onchange = () => applyMasterGrads(false, true);
+    });
+    ["mst-hdr-grad-mode", "mst-hdr-grad-col2", "mst-hdr-grad-ang"].forEach((id) => {
+      $(id).oninput = () => applyMasterGrads(true, false);
+      $(id).onchange = () => applyMasterGrads(true, true);
+    });
+  }
+})();
+</script>
+<!-- === CLEAN CONSOLIDATED SYSTEM — PART 2 OF 2 (SUB-PART A): FRIENDS, SKETCHBOOK, GRADIENTS & HEADERS === -->
+<style>
+#info-panel-body {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 5px !important;
+}
+#info-panel-body > * {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+}
+.friends-panel-card {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #111;
+}
+.friends-panel-card > :not(.gpu-pattern-layer),
+.friends-panel-header > :not(.card-hdr-pat) {
+  position: relative;
+  z-index: 1;
+}
+.friends-panel-header {
+  position: relative;
+  overflow: hidden;
+  padding: 10px 18px;
+  border-bottom: 2px solid #111;
+  background: #fafafa;
+  font-size: 0.95rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.friends-scroll-track {
+  padding: 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 112px;
+}
+.friend-tile-btn {
+  flex: 0 0 auto;
+  min-width: 96px;
+  max-width: 128px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(0, 0, 0, 0.16);
+  border-radius: 12px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  cursor: pointer;
+}
+.friend-tile-uname {
+  font-size: 0.82rem;
+  font-weight: 800;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-tile-nick {
+  font-size: 0.72rem;
+  font-weight: 700;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.88;
+}
+.friend-tile-avatar {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 2px solid #111;
+  background: #f3f4f6;
+}
+#cursor-trail-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 99990;
+}
+</style>
+
+<canvas id="cursor-trail-canvas"></canvas>
+
+<div id="friend-req-modal" class="modal-backdrop hidden" style="z-index:99997">
+  <div class="modal-box" style="max-width:380px">
+    <h3>Incoming Friend Request</h3>
+    <p id="friend-req-modal-text" style="font-size:.9rem;color:#333;text-align:center;margin:4px 0 8px 0"></p>
+    <div class="modal-actions">
+      <button type="button" id="decline-friend-req-btn" class="btn btn-danger-outline">Decline</button>
+      <button type="button" id="accept-friend-req-btn" class="btn btn-primary">Accept</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // 1. Move Gallery Card Under Feed
+  if ($("feed-section") && $("profile-gallery-card")) {
+    $("feed-section").insertAdjacentElement("afterend", $("profile-gallery-card"));
+  }
+
+  // 2. Birthday (MM/DD) inside "Personal Info" Modal + Plain-Text Info Lines
+  const personalModal = Array.from(document.querySelectorAll(".modal-backdrop")).find(
+    (m) => m.querySelector("h3")?.textContent.trim() === "Personal Info"
+  );
+  const pModalBox = personalModal?.querySelector(".modal-box");
+  const pModalActs = pModalBox?.querySelector(".modal-actions");
+  if (pModalBox && pModalActs && !$("pi-modal-birthday")) {
+    pModalActs.insertAdjacentHTML("beforebegin", `
+      <div style="width:100%;display:flex;flex-direction:column;gap:6px;text-align:left">
+        <label for="pi-modal-birthday" style="font-size:.85rem;font-weight:800;color:#333">Birthday (MM/DD)</label>
+        <div style="display:flex;gap:6px;align-items:center">
+          <input id="pi-modal-birthday" type="text" placeholder="MM/DD" maxlength="5" style="flex:1;padding:9px 11px;border:1.5px solid #d4d4d4;border-radius:9px;font-size:.92rem">
+          <button type="button" id="pi-modal-clear-bday" class="btn mini-reset-btn">Clear</button>
+        </div>
+      </div>
+    `);
+    const bIn = $("pi-modal-birthday");
+    bIn.oninput = (e) => {
+      let d = e.target.value.replace(/\D/g, "").slice(0, 4);
+      if (d.length >= 3) d = `${d.slice(0, 2)}/${d.slice(2)}`;
+      e.target.value = d;
+    };
+    $("pi-modal-clear-bday").onclick = () => { bIn.value = ""; };
+    new MutationObserver(() => {
+      if (!personalModal.classList.contains("hidden") && playerProfile) bIn.value = playerProfile.birthdayMmDd || "";
+    }).observe(personalModal, { attributes: true, attributeFilter: ["class"] });
+
+    const saveBtn = pModalActs.querySelector(".btn-primary") || pModalActs.querySelectorAll("button")[1];
+    saveBtn?.addEventListener("click", (e) => {
+      const val = bIn.value.trim();
+      if (val && !/^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(val)) {
+        e.stopImmediatePropagation();
+        alert("Enter a valid date in MM/DD format (for example, 06/23).");
+        return;
+      }
+      if (playerProfile && !viewingUid) {
+        playerProfile.birthdayMmDd = val;
+        if (typeof updateVisuals === "function") updateVisuals();
+        if (typeof saveAll === "function") saveAll(true);
+      }
+    }, true);
+  }
+
+  // 3. Build Scrollable Friends Card & Settings
+  window.FRIENDS_CARD_DEFAULTS = {
+    title: "Friends", hbg: "#fafafa", hcol: "#111111", hpat: "none", hpatCol: "#808080", hanim: false, hang: 45, hspd: 35,
+    bg: "#ffffff", pat: "none", patCol: "#808080", anim: false, ang: 45, spd: 35, brd: "#111111",
+    gradMode: "off", gradCol2: "#60a5fa", gradAng: 135, hgradMode: "off", hgradCol2: "#60a5fa", hgradAng: 135
+  };
+  window.getFriendsCardCfg = (prof = playerProfile) => {
+    if (!prof) return { ...window.FRIENDS_CARD_DEFAULTS };
+    prof.friendsCard = { ...window.FRIENDS_CARD_DEFAULTS, ...(prof.friendsCard || {}) };
+    if (!Array.isArray(prof.friends)) prof.friends = [];
+    return prof.friendsCard;
+  };
+
+  if ($("bio-panel-card")?.parentElement && !$("profile-friends-card")) {
+    $("bio-panel-card").insertAdjacentHTML("afterend", `
+      <div id="profile-friends-card" class="friends-panel-card">
+        <div class="gpu-pattern-layer" id="friends-pattern-layer"></div>
+        <div class="friends-panel-header" id="friends-panel-header">
+          <div class="card-hdr-pat" id="fhdr-friends-pattern-layer"></div>
+          <span id="friends-card-hdr-title">Friends</span>
+          <span id="friends-count-badge" style="font-size:.76rem;opacity:.75">0</span>
+        </div>
+        <div class="friends-scroll-track" id="friends-scroll-track"></div>
+      </div>
+    `);
+  }
+
+  // Friends Card Settings Category
+  const setSec = $("settings-section");
+  if (setSec && !$("friends-settings-cat")) {
+    const fCat = document.createElement("details");
+    fCat.id = "friends-settings-cat";
+    fCat.className = "settings-category";
+    fCat.innerHTML = `
+      <summary>Friends Card Customization<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+      <div class="sub-category-wrap">
+        <details class="sub-category">
+          <summary>Header Title, Pattern &amp; Colors<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Card Header Title<span class="settings-desc">Edit top bar title</span></td><td class="settings-action-cell"><button type="button" id="edit-friends-title-btn" class="btn">Edit Title</button></td></tr>
+            <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><input id="in-fr-hbg" class="color-swatch-input" type="color" value="#fafafa"></td></tr>
+            <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><input id="in-fr-hcol" class="color-swatch-input" type="color" value="#111111"></td></tr>
+            <tr><td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-fr-hpat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+            <tr><td class="settings-label-cell">Header Pattern Color<span class="settings-desc">Pattern tint</span></td><td class="settings-action-cell"><input id="in-fr-hpatcol" class="color-swatch-input" type="color" value="#808080"></td></tr>
+          </tbody></table>
+        </details>
+        <details class="sub-category">
+          <summary>Card Fill, Pattern &amp; Border<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Card fill color</span></td><td class="settings-action-cell"><input id="in-fr-bg" class="color-swatch-input" type="color" value="#ffffff"></td></tr>
+            <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-fr-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+            <tr><td class="settings-label-cell">Card Pattern Color<span class="settings-desc">Pattern tint</span></td><td class="settings-action-cell"><input id="in-fr-patcol" class="color-swatch-input" type="color" value="#808080"></td></tr>
+            <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline color</span></td><td class="settings-action-cell"><input id="in-fr-brd" class="color-swatch-input" type="color" value="#111111"></td></tr>
+          </tbody></table>
+        </details>
+      </div>
+    `;
+    if (typeof drawVectorIcon === "function") fCat.querySelectorAll(".cv-chev").forEach((c) => drawVectorIcon(c, "chev_right", "#111", 14));
+    setSec.appendChild(fCat);
+
+    if (typeof window.injectGradientRowsAfter === "function") {
+      window.injectGradientRowsAfter($("in-fr-hbg")?.closest("tr"), "friendsCard", true, "Header Gradient");
+      window.injectGradientRowsAfter($("in-fr-bg")?.closest("tr"), "friendsCard", false, "Friends Body Gradient");
+    }
+
+    $("edit-friends-title-btn").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      const t = prompt("Friends card title:", window.getFriendsCardCfg().title);
+      if (t?.trim()) { window.getFriendsCardCfg().title = t.trim(); updateVisuals(); saveAll(true); }
+    };
+    [["in-fr-hbg","hbg"],["in-fr-hcol","hcol"],["in-fr-hpatcol","hpatCol"],["in-fr-bg","bg"],["in-fr-patcol","patCol"],["in-fr-brd","brd"]].forEach(([id, k]) => {
+      $(id).oninput = (e) => { if (!playerProfile || viewingUid) return; window.getFriendsCardCfg()[k] = e.target.value; updateVisuals(); };
+      $(id).onchange = () => saveAll(true);
+    });
+    $("in-fr-hpat").onchange = (e) => { if (!playerProfile || viewingUid) return; window.getFriendsCardCfg().hpat = e.target.value; updateVisuals(); saveAll(true); };
+    $("in-fr-pat").onchange = (e) => { if (!playerProfile || viewingUid) return; window.getFriendsCardCfg().pat = e.target.value; updateVisuals(); saveAll(true); };
+  }
+
+  // Friend Request Button & Live Sync
+  const navRight = document.querySelector(".top-nav-right");
+  const friendBtn = document.createElement("button");
+  friendBtn.type = "button";
+  friendBtn.id = "mp-friend-req-btn";
+  friendBtn.className = "btn hidden";
+  friendBtn.style.cssText = "border-color:#16a34a;background:#f0fdf4;color:#15803d;font-weight:800";
+  if (navRight) navRight.appendChild(friendBtn);
+
+  let sentPending = new Set(), incomingReq = null, fHooked = false;
+  friendBtn.onclick = () => {
+    if (!viewingUid || !myOwnProfile || typeof firebase === "undefined" || !firebase.apps?.length) return;
+    const fdb = firebase.database(), room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+    const tProf = roomProfiles.get(viewingUid);
+    if (!tProf) return;
+    myOwnProfile.friends = Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : [];
+
+    if (myOwnProfile.friends.includes(viewingUid)) {
+      if (!confirm(`Remove ${tProf.username} from your friends?`)) return;
+      myOwnProfile.friends = myOwnProfile.friends.filter((id) => id !== viewingUid);
+      saveAll(true);
+      fdb.ref(`rooms/${room}/friendUnfriends/${viewingUid}/${myUid}`).set(Date.now());
+      updateVisuals();
+      return;
+    }
+    if (tProf.allowFriendReq === "off") { alert(`${tProf.username} has friend requests turned off.`); return; }
+    if (sentPending.has(viewingUid)) return;
+    sentPending.add(viewingUid);
+    fdb.ref(`rooms/${room}/friendRequests/${viewingUid}/${myUid}`).set({ fromUid: myUid, fromName: myOwnProfile.username, ts: Date.now() });
+    updateVisuals();
+  };
+
+  $("decline-friend-req-btn").onclick = () => {
+    if (incomingReq && typeof firebase !== "undefined" && firebase.apps?.length) {
+      const room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      firebase.database().ref(`rooms/${room}/friendRequests/${myUid}/${incomingReq.fromUid}`).remove();
+    }
+    incomingReq = null; $("friend-req-modal").classList.add("hidden");
+  };
+  $("accept-friend-req-btn").onclick = () => {
+    if (incomingReq && myOwnProfile && typeof firebase !== "undefined" && firebase.apps?.length) {
+      const room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      const fdb = firebase.database(), sUid = incomingReq.fromUid;
+      myOwnProfile.friends = Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : [];
+      if (!myOwnProfile.friends.includes(sUid)) myOwnProfile.friends.push(sUid);
+      saveAll(true);
+      fdb.ref(`rooms/${room}/friendAccepted/${sUid}/${myUid}`).set({ uid: myUid, name: myOwnProfile.username, ts: Date.now() });
+      fdb.ref(`rooms/${room}/friendRequests/${myUid}/${sUid}`).remove();
+    }
+    incomingReq = null; $("friend-req-modal").classList.add("hidden"); updateVisuals();
+  };
+
+  function pollFriends() {
+    if (!fHooked && typeof firebase !== "undefined" && firebase.apps?.length && myUid && myOwnProfile) {
+      fHooked = true;
+      const fdb = firebase.database(), room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      fdb.ref(`rooms/${room}/friendRequests/${myUid}`).on("value", (s) => {
+        const v = s.val(); if (!v) return;
+        const req = v[Object.keys(v)[0]];
+        if (req?.fromUid && !incomingReq) {
+          incomingReq = req;
+          $("friend-req-modal-text").textContent = `${req.fromName || "Someone"} sent you a friend request!`;
+          $("friend-req-modal").classList.remove("hidden");
+        }
+      });
+      fdb.ref(`rooms/${room}/friendAccepted/${myUid}`).on("value", (s) => {
+        const v = s.val(); if (!v) return;
+        Object.keys(v).forEach((uid) => {
+          sentPending.delete(uid);
+          myOwnProfile.friends = Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : [];
+          if (!myOwnProfile.friends.includes(uid)) { myOwnProfile.friends.push(uid); saveAll(true); }
+          fdb.ref(`rooms/${room}/friendAccepted/${myUid}/${uid}`).remove();
+        });
+        updateVisuals();
+      });
+      fdb.ref(`rooms/${room}/friendUnfriends/${myUid}`).on("value", (s) => {
+        const v = s.val(); if (!v) return;
+        Object.keys(v).forEach((uid) => {
+          myOwnProfile.friends = (myOwnProfile.friends || []).filter((id) => id !== uid);
+          saveAll(true);
+          fdb.ref(`rooms/${room}/friendUnfriends/${myUid}/${uid}`).remove();
+        });
+        updateVisuals();
+      });
+    }
+    requestAnimationFrame(pollFriends);
+  }
+  requestAnimationFrame(pollFriends);
+
+  // 4. Unified Renderer for Individual Gradients, All Card Headers, Plain-Text Info & Friends Track
+  const GRAD_ELEMENTS = [
+    ["#profile-showcase-banner", () => playerProfile?.bn, false],
+    ["#settings-section", () => playerProfile?.set, false],
+    ["#bio-panel-card", () => playerProfile?.bio, false],
+    ["#bio-panel-header", () => playerProfile?.bio, true],
+    ["#info-panel-card", () => playerProfile?.info, false],
+    ["#info-panel-header", () => playerProfile?.info, true],
+    ["#profile-slamo-card", () => playerProfile?.slamo, false],
+    ["#slamo-panel-header", () => playerProfile?.slamo, true],
+    ["#profile-sketchbook-card", () => playerProfile?.sketchbook, false],
+    ["#sb-panel-header", () => playerProfile?.sketchbook, true],
+    ["#profile-friends-card", () => playerProfile?.friendsCard, false],
+    ["#friends-panel-header", () => playerProfile?.friendsCard, true],
+    ["#profile-music-card", () => playerProfile?.mus, false],
+    ["#music-panel-header", () => playerProfile?.mus, true],
+    ["#profile-gallery-card", () => playerProfile?.gal, false],
+    ["#gallery-panel-header", () => playerProfile?.gal, true],
+    ["#feed-section", () => playerProfile?.fd, false],
+    ["#feed-panel-header", () => playerProfile?.fd, true],
+    ["#profile-poll-card", () => playerProfile?.poll, false],
+    ["#poll-panel-header", () => playerProfile?.poll, true],
+    ["#profile-links-card", () => playerProfile?.links, false],
+    ["#links-panel-header", () => playerProfile?.links, true],
+    ["#user-news-ticker", () => playerProfile?.newsTicker, false],
+    ["#main-stage", () => playerProfile?.pbg, false]
+  ];
+
+  const ALL_HEADERS = [
+    "bio-panel-header", "info-panel-header", "slamo-panel-header", "sb-panel-header",
+    "friends-panel-header", "music-panel-header", "gallery-panel-header",
+    "feed-panel-header", "poll-panel-header", "links-panel-header"
+  ];
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    if (!playerProfile) return;
+
+    // A. Apply Individual 2-Color Gradients everywhere
+    GRAD_ELEMENTS.forEach(([sel, getCfg, isHdr]) => {
+      const el = document.querySelector(sel);
+      const cfg = getCfg();
+      if (!el || !cfg) return;
+      const mode = isHdr ? cfg.hgradMode : cfg.gradMode;
+      const col2 = (isHdr ? cfg.hgradCol2 : cfg.gradCol2) || "#60a5fa";
+      const ang = Number(isHdr ? cfg.hgradAng : cfg.gradAng) || 135;
+      const col1 = isHdr ? (cfg.hbg || "#fafafa") : (cfg.bg || cfg.col || "#ffffff");
+
+      if (sel === "#main-stage" && playerProfile.pbg?.img) return;
+      if (mode === "linear") el.style.backgroundImage = `linear-gradient(${ang}deg, ${col1}, ${col2})`;
+      else if (mode === "radial") el.style.backgroundImage = `radial-gradient(circle at top left, ${col1}, ${col2})`;
+      else el.style.backgroundImage = "";
+    });
+
+    // B. Align ALL Card Headers cleanly (including Song Player, Gallery & Feed)
+    const align = playerProfile.hdrAlign || "left";
+    ALL_HEADERS.forEach((id) => {
+      const hdr = $(id);
+      if (!hdr) return;
+      const items = Array.from(hdr.children).filter((c) => !c.classList.contains("card-hdr-pat"));
+      if (!items.length) return;
+      const titleEl = items[0], rightBtns = items.slice(1);
+      hdr.style.position = "relative"; hdr.style.display = "flex"; hdr.style.alignItems = "center";
+
+      if (align === "center") {
+        hdr.style.justifyContent = "center";
+        titleEl.style.flex = "1"; titleEl.style.textAlign = "center";
+        rightBtns.forEach((b) => { b.style.position = "absolute"; b.style.right = "14px"; });
+      } else if (align === "right") {
+        hdr.style.justifyContent = "flex-end";
+        titleEl.style.flex = "1"; titleEl.style.textAlign = "right";
+        rightBtns.forEach((b) => { b.style.position = "static"; b.style.marginLeft = "10px"; });
+      } else {
+        hdr.style.justifyContent = "space-between";
+        titleEl.style.flex = "0 1 auto"; titleEl.style.textAlign = "left";
+        rightBtns.forEach((b) => { b.style.position = "static"; b.style.marginLeft = ""; });
+      }
+    });
+
+    // C. Plain-Text Info Card with Country:, Gender:, Joined:, Birthday:
+    const infoBody = $("info-panel-body");
+    if (infoBody) {
+      const col = playerProfile.info?.tcol || "#111111";
+      const pi = playerProfile.personalInfo || {};
+      const country = (pi.country || "").trim();
+      const rawG = pi.gender === "Custom" ? (pi.customGender || "").trim() : (pi.gender || "").trim();
+      const gender = rawG && rawG !== "Prefer not to say" ? rawG : "";
+      infoBody.style.color = col;
+
+      Array.from(infoBody.children).forEach((el) => {
+        el.style.color = col;
+        const txt = el.textContent.trim();
+        if (country && txt === country) el.textContent = `Country: ${country}`;
+        else if (gender && txt === gender) el.textContent = `Gender: ${gender}`;
+        else if (txt.startsWith("Joined ") && !txt.startsWith("Joined:")) el.textContent = `Joined: ${txt.slice(7)}`;
+      });
+
+      let bChip = $("info-birthday-pill");
+      const bday = (playerProfile.birthdayMmDd || "").trim();
+      if (bday) {
+        if (!bChip) { bChip = document.createElement("span"); bChip.id = "info-birthday-pill"; infoBody.appendChild(bChip); }
+        bChip.style.color = col;
+        bChip.textContent = `Birthday: ${bday}`;
+      } else bChip?.remove();
+    }
+
+    // D. Friends Card Visuals & Scrollable Track
+    const fc = window.getFriendsCardCfg(playerProfile);
+    const fCard = $("profile-friends-card"), fHdr = $("friends-panel-header");
+    if (fCard && fHdr) {
+      fCard.style.backgroundColor = fc.bg; fCard.style.borderColor = fc.brd; fCard.style.boxShadow = `4px 4px 0 ${fc.brd}`;
+      fHdr.style.backgroundColor = fc.hbg; fHdr.style.borderBottomColor = fc.brd; fHdr.style.color = fc.hcol;
+      $("friends-card-hdr-title").textContent = fc.title || "Friends";
+      if (typeof window.paintPattern === "function") {
+        window.paintPattern($("friends-pattern-layer"), fc.pat, 18, fc.patCol || "#808080");
+        window.paintPattern($("fhdr-friends-pattern-layer"), fc.hpat, 14, fc.hpatCol || "#808080");
+      }
+    }
+
+    const track = $("friends-scroll-track");
+    if (track) {
+      const list = Array.isArray(playerProfile.friends) ? playerProfile.friends : [];
+      $("friends-count-badge").textContent = String(list.length);
+      track.innerHTML = list.length ? "" : `<div class="bio-panel-empty" style="width:100%;text-align:center">No friends added yet.</div>`;
+      list.forEach((fUid) => {
+        const fp = fUid === myUid ? myOwnProfile : roomProfiles?.get(fUid);
+        if (!fp) return;
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "friend-tile-btn";
+        const fKey = fp.bn?.font || "default";
+        const fDef = typeof FONTS !== "undefined" ? FONTS.find((f) => f[0] === fKey) : null;
+        const fCss = fDef ? fDef[2] : (fKey !== "default" ? `'${fKey}', sans-serif` : "inherit");
+
+        const uEl = document.createElement("span");
+        uEl.className = "friend-tile-uname"; uEl.textContent = fp.username; uEl.style.fontFamily = fCss; uEl.style.color = fp.bn?.ncol || "#111";
+        btn.appendChild(uEl);
+
+        if (fp.avatarDataUrl) {
+          const img = document.createElement("img"); img.src = fp.avatarDataUrl; img.className = "friend-tile-avatar";
+          img.style.borderRadius = fp.avatarShape === "square" ? "10px" : "50%"; btn.appendChild(img);
+        } else {
+          const c = document.createElement("canvas"); c.width = 56; c.height = 56; c.className = "friend-tile-avatar";
+          c.style.borderRadius = fp.avatarShape === "square" ? "10px" : "50%";
+          if (typeof drawDefaultAnimal === "function") drawDefaultAnimal(c, fp.defaultEmoji || "cat", 56);
+          btn.appendChild(c);
+        }
+
+        const nick = (fp.nickname || "").trim();
+        if (nick) {
+          const nEl = document.createElement("span"); nEl.className = "friend-tile-nick";
+          nEl.textContent = typeof formatNickname === "function" ? formatNickname(nick, fp.nickFmt) : nick;
+          nEl.style.fontFamily = fCss; nEl.style.color = fp.bn?.nkcol || "#555";
+          btn.appendChild(nEl);
+        }
+        btn.onclick = () => {
+          viewingUid = fUid === myUid ? null : fUid;
+          playerProfile = fUid === myUid ? myOwnProfile : roomProfiles.get(fUid);
+          if (typeof syncAvatars === "function") syncAvatars();
+          if (typeof renderMusic === "function") renderMusic();
+          if (typeof renderGallery === "function") renderGallery();
+          updateVisuals();
+        };
+        track.appendChild(btn);
+      });
+    }
+
+    friendBtn.classList.toggle("hidden", !viewingUid);
+    if (viewingUid && myOwnProfile) {
+      const isF = (myOwnProfile.friends || []).includes(viewingUid);
+      friendBtn.textContent = isF ? "Friends ✓" : sentPending.has(viewingUid) ? "Request Sent" : playerProfile.allowFriendReq === "off" ? "Requests Off" : "Add Friend";
+    }
+    if ($("in-allow-friend-req")) $("in-allow-friend-req").value = playerProfile.allowFriendReq || "on";
+  };
+
+  if (playerProfile) window.updateVisuals();
+})();
+</script>
+<!-- === CLEAN CONSOLIDATED SYSTEM — PART 2 OF 2 (SUB-PART B): EMOJIS, KAOMOJIS, SKETCHBOOK, CHAT & TRAILS === -->
+<style>
+.feed-edit-icon-btn {
+  padding: 4px 9px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border-radius: 8px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  margin-right: 6px;
+}
+.feed-edited-tag {
+  font-size: 0.74rem;
+  font-style: italic;
+  opacity: 0.72;
+  margin-right: 6px;
+}
+.chat-rel-badge {
+  display: inline-block;
+  margin-left: 4px;
+  margin-right: 3px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+.chat-rel-badge.is-friend {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.chat-rel-badge.is-trusted {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #93c5fd;
+}
+.chat-msg-line.is-mention-me {
+  background: rgba(250, 204, 21, 0.24) !important;
+  border-left: 3px solid #eab308;
+  padding-left: 6px;
+}
+.chat-msg-line.is-bot-cmd {
+  background: rgba(59, 130, 246, 0.10);
+  border-left: 3px solid #3b82f6;
+  padding-left: 6px;
+  font-style: italic;
+}
+.inline-custom-emote {
+  height: 1.35em;
+  width: auto;
+  vertical-align: -0.28em;
+  display: inline-block;
+  margin: 0 1px;
+}
+</style>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Pre-Loaded Regular Emojis (72) + Kaomojis (40) + MSN Emoticons (76)
+  // =========================================================================
+  const BUILTIN_SHORTCUTS = [
+    // Regular Emojis
+    { changeFrom: ":)", changeTo: "🙂", insideSet: "Regular Emojis" },
+    { changeFrom: ":(", changeTo: "🙁", insideSet: "Regular Emojis" },
+    { changeFrom: ":|", changeTo: "😐", insideSet: "Regular Emojis" },
+    { changeFrom: ":o", changeTo: "😯", insideSet: "Regular Emojis" },
+    { changeFrom: ":O", changeTo: "😮", insideSet: "Regular Emojis" },
+    { changeFrom: "^3^", changeTo: "😙", insideSet: "Regular Emojis" },
+    { changeFrom: ":D", changeTo: "😀", insideSet: "Regular Emojis" },
+    { changeFrom: "XD", changeTo: "😆", insideSet: "Regular Emojis" },
+    { changeFrom: ";)", changeTo: "😉", insideSet: "Regular Emojis" },
+    { changeFrom: ":P", changeTo: "😛", insideSet: "Regular Emojis" },
+    { changeFrom: ";P", changeTo: "😜", insideSet: "Regular Emojis" },
+    { changeFrom: ":'(", changeTo: "😢", insideSet: "Regular Emojis" },
+    { changeFrom: "<3", changeTo: "❤", insideSet: "Regular Emojis" },
+    { changeFrom: "</3", changeTo: "💔", insideSet: "Regular Emojis" },
+    { changeFrom: ":/", changeTo: "🫤", insideSet: "Regular Emojis" },
+    { changeFrom: ":*", changeTo: "😗", insideSet: "Regular Emojis" },
+    { changeFrom: ">:(", changeTo: "😠", insideSet: "Regular Emojis" },
+    { changeFrom: ">:)", changeTo: "😈", insideSet: "Regular Emojis" },
+    { changeFrom: "B)", changeTo: "😎", insideSet: "Regular Emojis" },
+    { changeFrom: "O:)", changeTo: "😇", insideSet: "Regular Emojis" },
+    { changeFrom: "D:", changeTo: "😧", insideSet: "Regular Emojis" },
+    { changeFrom: "T-T", changeTo: "😭", insideSet: "Regular Emojis" },
+    { changeFrom: "o_0", changeTo: "🤨", insideSet: "Regular Emojis" },
+    { changeFrom: "-_-", changeTo: "😑", insideSet: "Regular Emojis" },
+    { changeFrom: "^_^", changeTo: "😊", insideSet: "Regular Emojis" },
+    { changeFrom: "XP", changeTo: "😝", insideSet: "Regular Emojis" },
+    { changeFrom: ":$", changeTo: "😳", insideSet: "Regular Emojis" },
+    { changeFrom: "3:)", changeTo: "😈", insideSet: "Regular Emojis" },
+    { changeFrom: "0:)", changeTo: "😇", insideSet: "Regular Emojis" },
+    { changeFrom: "o:)", changeTo: "😇", insideSet: "Regular Emojis" },
+    { changeFrom: "8)", changeTo: "😎", insideSet: "Regular Emojis" },
+    { changeFrom: "xD", changeTo: "😆", insideSet: "Regular Emojis" },
+    { changeFrom: "xP", changeTo: "😝", insideSet: "Regular Emojis" },
+    { changeFrom: "(y)", changeTo: "👍", insideSet: "Regular Emojis" },
+    { changeFrom: "(n)", changeTo: "👎", insideSet: "Regular Emojis" },
+    { changeFrom: ":-)", changeTo: "🙂", insideSet: "Regular Emojis" },
+    { changeFrom: ":-(", changeTo: "🙁", insideSet: "Regular Emojis" },
+    { changeFrom: ":-|", changeTo: "😐", insideSet: "Regular Emojis" },
+    { changeFrom: ":-o", changeTo: "😯", insideSet: "Regular Emojis" },
+    { changeFrom: ":-O", changeTo: "😮", insideSet: "Regular Emojis" },
+    { changeFrom: ":0", changeTo: "😲", insideSet: "Regular Emojis" },
+    { changeFrom: ":-0", changeTo: "😲", insideSet: "Regular Emojis" },
+    { changeFrom: ":-D", changeTo: "😀", insideSet: "Regular Emojis" },
+    { changeFrom: "X-D", changeTo: "😆", insideSet: "Regular Emojis" },
+    { changeFrom: ";-)", changeTo: "😉", insideSet: "Regular Emojis" },
+    { changeFrom: ":-P", changeTo: "😛", insideSet: "Regular Emojis" },
+    { changeFrom: ";-P", changeTo: "😜", insideSet: "Regular Emojis" },
+    { changeFrom: ":-3", changeTo: "🐱", insideSet: "Regular Emojis" },
+    { changeFrom: ":3", changeTo: "🐱", insideSet: "Regular Emojis" },
+    { changeFrom: ":'-(", changeTo: "😢", insideSet: "Regular Emojis" },
+    { changeFrom: ":-/", changeTo: "🫤", insideSet: "Regular Emojis" },
+    { changeFrom: ":-*", changeTo: "😗", insideSet: "Regular Emojis" },
+    { changeFrom: ">:-(", changeTo: "😠", insideSet: "Regular Emojis" },
+    { changeFrom: ">:-)", changeTo: "😈", insideSet: "Regular Emojis" },
+    { changeFrom: "B-)", changeTo: "😎", insideSet: "Regular Emojis" },
+    { changeFrom: "O:-)", changeTo: "😇", insideSet: "Regular Emojis" },
+    { changeFrom: "0:-)", changeTo: "😇", insideSet: "Regular Emojis" },
+    { changeFrom: "o:-)", changeTo: "😇", insideSet: "Regular Emojis" },
+    { changeFrom: "D-:", changeTo: "😧", insideSet: "Regular Emojis" },
+    { changeFrom: "X-P", changeTo: "😝", insideSet: "Regular Emojis" },
+    { changeFrom: ":-$", changeTo: "😳", insideSet: "Regular Emojis" },
+    { changeFrom: "3:-)", changeTo: "😈", insideSet: "Regular Emojis" },
+    { changeFrom: "8-)", changeTo: "😎", insideSet: "Regular Emojis" },
+    { changeFrom: "x-D", changeTo: "😆", insideSet: "Regular Emojis" },
+    { changeFrom: "x-P", changeTo: "😝", insideSet: "Regular Emojis" },
+    { changeFrom: "T_T", changeTo: "😭", insideSet: "Regular Emojis" },
+    { changeFrom: ":p", changeTo: "😛", insideSet: "Regular Emojis" },
+    { changeFrom: ";p", changeTo: "😜", insideSet: "Regular Emojis" },
+    { changeFrom: ":d", changeTo: "😀", insideSet: "Regular Emojis" },
+    { changeFrom: "0_o", changeTo: "🤨", insideSet: "Regular Emojis" },
+    { changeFrom: "O_o", changeTo: "🤨", insideSet: "Regular Emojis" },
+    { changeFrom: "o_O", changeTo: "🤨", insideSet: "Regular Emojis" },
+
+    // Kaomojis
+    { changeFrom: "/shrug", changeTo: "¯\\_(ツ)_/¯", insideSet: "Kaomojis" },
+    { changeFrom: "/tableflip", changeTo: "(╯°□°）╯︵ ┻━┻", insideSet: "Kaomojis" },
+    { changeFrom: "/lenny", changeTo: "( ͡° ͜ʖ ͡°)", insideSet: "Kaomojis" },
+    { changeFrom: "/happy", changeTo: "(＾▽＾)", insideSet: "Kaomojis" },
+    { changeFrom: "/yay", changeTo: "\\ (•◡•) /", insideSet: "Kaomojis" },
+    { changeFrom: "/cute", changeTo: "(◕‿◕)", insideSet: "Kaomojis" },
+    { changeFrom: "/blush", changeTo: "(⁄ ⁄•⁄ω⁄•⁄ ⁄)", insideSet: "Kaomojis" },
+    { changeFrom: "/love", changeTo: "(♥_♥)", insideSet: "Kaomojis" },
+    { changeFrom: "/hug", changeTo: "(つ≧▽≦)つ", insideSet: "Kaomojis" },
+    { changeFrom: "/cheer", changeTo: "٩(◕‿◕｡)۶", insideSet: "Kaomojis" },
+    { changeFrom: "/dance", changeTo: "ᕕ( ᐛ )ᕗ", insideSet: "Kaomojis" },
+    { changeFrom: "/star", changeTo: "(☆▽☆)", insideSet: "Kaomojis" },
+    { changeFrom: "/wink", changeTo: "(^_~)", insideSet: "Kaomojis" },
+    { changeFrom: "/unflip", changeTo: "┬─┬ ノ( ゜-゜ノ)", insideSet: "Kaomojis" },
+    { changeFrom: "/doubleflip", changeTo: "┻━┻ ︵ヽ(`Д´)ﾉ︵ ┻━┻", insideSet: "Kaomojis" },
+    { changeFrom: "/fight", changeTo: "(ง •̀_•́)ง", insideSet: "Kaomojis" },
+    { changeFrom: "/flex", changeTo: "ᕙ(⇀‸↼‶)ᕗ", insideSet: "Kaomojis" },
+    { changeFrom: "/magic", changeTo: "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", insideSet: "Kaomojis" },
+    { changeFrom: "/glasses", changeTo: "(⌐■_■)", insideSet: "Kaomojis" },
+    { changeFrom: "/gimme", changeTo: "༼ つ ◕_◕ ༽つ", insideSet: "Kaomojis" },
+    { changeFrom: "/cry", changeTo: "(╥﹏╥)", insideSet: "Kaomojis" },
+    { changeFrom: "/sob", changeTo: "(ಥ﹏ಥ)", insideSet: "Kaomojis" },
+    { changeFrom: "/sad", changeTo: "( ´•︵• `)", insideSet: "Kaomojis" },
+    { changeFrom: "/sweat", changeTo: "(・_・;)", insideSet: "Kaomojis" },
+    { changeFrom: "/nervous", changeTo: "(°ロ°) !", insideSet: "Kaomojis" },
+    { changeFrom: "/hide", changeTo: "┬┴┬┴┤(･_├┬┴┬┴", insideSet: "Kaomojis" },
+    { changeFrom: "/angry", changeTo: "(╬ಠ益ಠ)", insideSet: "Kaomojis" },
+    { changeFrom: "/rage", changeTo: "(ノಠ益ಠ)ノ", insideSet: "Kaomojis" },
+    { changeFrom: "/smug", changeTo: "(￣ω￣)", insideSet: "Kaomojis" },
+    { changeFrom: "/stare", changeTo: "(눈_눈)", insideSet: "Kaomojis" },
+    { changeFrom: "/disapprove", changeTo: "ಠ_ಠ", insideSet: "Kaomojis" },
+    { changeFrom: "/confused", changeTo: "(・_・?)", insideSet: "Kaomojis" },
+    { changeFrom: "/shock", changeTo: "Σ(°△°|||)", insideSet: "Kaomojis" },
+    { changeFrom: "/dead", changeTo: "(×_×)", insideSet: "Kaomojis" },
+    { changeFrom: "/cat", changeTo: "(=^･ω･^=)", insideSet: "Kaomojis" },
+    { changeFrom: "/bear", changeTo: "ʕ•ᴥ•ʔ", insideSet: "Kaomojis" },
+    { changeFrom: "/dog", changeTo: "(ᵔᴥᵔ)", insideSet: "Kaomojis" },
+    { changeFrom: "/bird", changeTo: "(•ө•)", insideSet: "Kaomojis" },
+    { changeFrom: "/bunny", changeTo: "( • × • )", insideSet: "Kaomojis" },
+    { changeFrom: "/ghost", changeTo: "〜(꒪꒳꒪)〜", insideSet: "Kaomojis" }
+  ];
+
+  const AE_RULES_LS = "pc_saved_auto_emoji_rules_v1";
+  const AE_PREFS_LS = "pc_auto_emoji_prefs_v1";
+
+  let existingRules = [];
+  try { existingRules = JSON.parse(localStorage.getItem(AE_RULES_LS) || "[]"); } catch (e) {}
+  const baseList = Array.isArray(window.AUTO_EMOJI_RULES) && window.AUTO_EMOJI_RULES.length
+    ? window.AUTO_EMOJI_RULES
+    : (Array.isArray(existingRules) ? existingRules : []);
+
+  const seenSetKeys = new Set(baseList.map((r) => `${(r.insideSet || "").trim()}::${r.changeFrom}`));
+  const mergedRules = [...baseList];
+  BUILTIN_SHORTCUTS.forEach((item) => {
+    const k = `${item.insideSet}::${item.changeFrom}`;
+    if (!seenSetKeys.has(k)) {
+      seenSetKeys.add(k);
+      mergedRules.push({ ...item });
+    }
+  });
+  window.AUTO_EMOJI_RULES = mergedRules;
+  try { localStorage.setItem(AE_RULES_LS, JSON.stringify(mergedRules)); } catch (e) {}
+
+  // Ensure Regular Emojis, Kaomojis & MSN Emoticons all appear in Auto-Emoji Set dropdown
+  const setSelEl = $("qb-auto-emoji-set");
+  if (setSelEl) {
+    const allSets = Array.from(new Set(mergedRules.filter((r) => r.insideSet).map((r) => r.insideSet.trim())));
+    let prefs = { enabled: "off", activeSet: "Regular Emojis" };
+    try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(AE_PREFS_LS) || "{}") }; } catch (e) {}
+    setSelEl.innerHTML = "";
+    allSets.forEach((s) => {
+      const o = document.createElement("option");
+      o.value = s; o.textContent = s;
+      setSelEl.appendChild(o);
+    });
+    setSelEl.value = allSets.includes(prefs.activeSet) ? prefs.activeSet : "Regular Emojis";
+  }
+
+  // =========================================================================
+  // 2. Feed Editing with Top-Right "(edited)" Tag
+  // =========================================================================
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+    const listEl = $("feed-posts-list");
+    if (!listEl || !playerProfile?.fd?.posts) return;
+
+    const posts = playerProfile.fd.posts;
+    Array.from(listEl.children).forEach((cardEl, idx) => {
+      const postObj = posts[idx];
+      if (!postObj) return;
+
+      cardEl.querySelectorAll(".feed-edited-tag, .feed-edit-icon-btn").forEach((el) => el.remove());
+
+      const canEdit = !viewingUid || postObj.senderUid === myUid;
+      const trashBtn = cardEl.querySelector("button:last-of-type");
+
+      if (postObj.edited) {
+        const tag = document.createElement("span");
+        tag.className = "feed-edited-tag";
+        tag.textContent = "(edited)";
+        if (trashBtn?.parentNode) trashBtn.parentNode.insertBefore(tag, trashBtn);
+      }
+
+      if (canEdit) {
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "feed-edit-icon-btn";
+        editBtn.textContent = "Edit";
+        editBtn.onclick = (e) => {
+          e.stopPropagation();
+          const cur = postObj.text || "";
+          const next = prompt("Edit feed message:", cur);
+          if (next === null) return;
+          const trimmed = next.trim();
+          if (!trimmed || trimmed === cur) return;
+          postObj.text = trimmed;
+          postObj.edited = true;
+          postObj.editedAt = Date.now();
+          window.renderFeed();
+          if (!viewingUid && typeof saveAll === "function") saveAll(true);
+          else if (viewingUid && typeof firebase !== "undefined" && firebase.apps?.length) {
+            const room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+            firebase.database().ref(`rooms/${room}/profiles/${viewingUid}/fd/posts`).set(playerProfile.fd.posts);
+          }
+        };
+        if (trashBtn?.parentNode) trashBtn.parentNode.insertBefore(editBtn, trashBtn);
+        else cardEl.appendChild(editBtn);
+      }
+    });
+  };
+
+  // =========================================================================
+  // 3. Chat (Friend) / (Trusted) Badges, /8ball & /roll, and @Mentions
+  // =========================================================================
+  const EIGHT_BALL = [
+    "It is certain.", "It is decidedly so.", "Without a doubt.", "Yes definitely.",
+    "You may rely on it.", "As I see it, yes.", "Most likely.", "Outlook good.",
+    "Yes.", "Signs point to yes.", "Reply hazy, try again.", "Ask again later.",
+    "Better not tell you now.", "Cannot predict now.", "Concentrate and ask again.",
+    "Don't count on it.", "My reply is no.", "My sources say no.",
+    "Outlook not so good.", "Very doubtful."
+  ];
+
+  const chatInp = $("room-chat-input"), chatBtn = $("room-chat-send");
+  const checkCmd = () => {
+    if (!chatInp || !myOwnProfile) return false;
+    const raw = chatInp.value.trim();
+    if (!raw.startsWith("/")) return false;
+    const room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+    const fdb = typeof firebase !== "undefined" && firebase.apps?.length ? firebase.database() : null;
+
+    if (/^\/8ball(\s+|$)/i.test(raw)) {
+      const q = raw.replace(/^\/8ball\s*/i, "").trim();
+      chatInp.value = "";
+      if (!q) { chatInp.placeholder = "Usage: /8ball will i win?"; return true; }
+      const ans = EIGHT_BALL[Math.floor(Math.random() * EIGHT_BALL.length)];
+      fdb?.ref(`rooms/${room}/chat`).push({ name: "Magic 8-Ball", color: "#2563eb", text: `${myOwnProfile.username} asked: "${q}" -> ${ans}`, isBotCmd: true, ts: Date.now() });
+      return true;
+    }
+    if (/^\/roll(\s+|$)/i.test(raw)) {
+      const max = Math.floor(Number(raw.replace(/^\/roll\s*/i, "").trim()));
+      chatInp.value = "";
+      if (!max || max < 1) { chatInp.placeholder = "Usage: /roll 10"; return true; }
+      const rolled = Math.floor(Math.random() * max) + 1;
+      fdb?.ref(`rooms/${room}/chat`).push({ name: "Dice Bot", color: "#16a34a", text: `${myOwnProfile.username} rolled 1–${max.toLocaleString()} and got: ${rolled.toLocaleString()}!`, isBotCmd: true, ts: Date.now() });
+      return true;
+    }
+    return false;
+  };
+  chatBtn?.addEventListener("click", (e) => { if (checkCmd()) e.stopImmediatePropagation(); }, true);
+  chatInp?.addEventListener("keydown", (e) => { if (e.key === "Enter" && checkCmd()) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+
+  function decorateChatLines() {
+    const ul = $("room-chat-messages");
+    if (!ul || !myOwnProfile) return;
+    const fSet = new Set(Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : []);
+    const tSet = new Set(Array.isArray(myOwnProfile.trusted) ? myOwnProfile.trusted : []);
+    const myNeedle = `@${(myOwnProfile.username || "").toLowerCase()}`;
+    const recent = (typeof chatMessages !== "undefined" ? chatMessages : []).slice(-100);
+
+    Array.from(ul.querySelectorAll(".chat-msg-line")).forEach((li, idx) => {
+      const m = recent[idx];
+      if (!m) return;
+      if (m.isBotCmd) li.classList.add("is-bot-cmd");
+      if (myNeedle.length > 1 && (m.text || "").toLowerCase().includes(myNeedle)) li.classList.add("is-mention-me");
+
+      if (m.senderUid && m.senderUid !== myUid) {
+        const isF = fSet.has(m.senderUid), isT = !isF && tSet.has(m.senderUid);
+        const nameEl = li.querySelector("strong, .chat-sender-name") || li.firstElementChild;
+        if (nameEl && (isF || isT)) {
+          let badge = li.querySelector(".chat-rel-badge");
+          if (!badge) { badge = document.createElement("span"); badge.className = "chat-rel-badge"; nameEl.insertAdjacentElement("afterend", badge); }
+          badge.textContent = isF ? "(Friend)" : "(Trusted)";
+          badge.classList.toggle("is-friend", isF);
+          badge.classList.toggle("is-trusted", isT);
+        }
+      }
+    });
+  }
+  setInterval(decorateChatLines, 400);
+
+  // =========================================================================
+  // 4. Cursor Trail Canvas Renderer (3-Second Fading Solid Line + Particles)
+  // =========================================================================
+  const trailCv = $("cursor-trail-canvas");
+  const tCtx = trailCv?.getContext("2d");
+  const nodes = [];
+  if (trailCv && tCtx) {
+    const resize = () => { trailCv.width = window.innerWidth; trailCv.height = window.innerHeight; };
+    window.addEventListener("resize", resize);
+    resize();
+
+    window.addEventListener("pointermove", (e) => {
+      if (localStorage.getItem("pc_cursor_trail_enabled_v1") === "off") return;
+      if (!playerProfile || $("profile-view")?.classList.contains("hidden")) return;
+      if ((playerProfile.pbg?.trailType || "none") === "none") return;
+      nodes.push({ x: e.clientX, y: e.clientY, ts: performance.now() });
+      if (nodes.length > 420) nodes.shift();
+    });
+
+    const stepTrail = (now) => {
+      tCtx.clearRect(0, 0, trailCv.width, trailCv.height);
+      const style = playerProfile?.pbg?.trailType || "none";
+      const on = localStorage.getItem("pc_cursor_trail_enabled_v1") !== "off" && style !== "none" && !$("profile-view")?.classList.contains("hidden");
+      while (nodes.length && now - nodes[0].ts > 3000) nodes.shift();
+
+      if (on && nodes.length > 1) {
+        const hex = playerProfile?.pbg?.trailCol || "#ff4d94";
+        const r = parseInt(hex.slice(1, 3), 16) || 255, g = parseInt(hex.slice(3, 5), 16) || 77, b = parseInt(hex.slice(5, 7), 16) || 148;
+        tCtx.lineCap = "round"; tCtx.lineJoin = "round";
+        for (let i = 1; i < nodes.length; i++) {
+          const p0 = nodes[i - 1], p1 = nodes[i];
+          if (p1.ts - p0.ts > 120) continue;
+          const a = Math.max(0, 1 - (now - p1.ts) / 3000);
+          tCtx.strokeStyle = `rgba(${r},${g},${b},${a.toFixed(3)})`;
+          tCtx.lineWidth = Math.max(1.5, 4.5 * a);
+          tCtx.beginPath(); tCtx.moveTo(p0.x, p0.y); tCtx.lineTo(p1.x, p1.y); tCtx.stroke();
+        }
+      }
+      requestAnimationFrame(stepTrail);
+    };
+    requestAnimationFrame(stepTrail);
+  }
 })();
 </script>
