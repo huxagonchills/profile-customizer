@@ -11624,3 +11624,476 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   refreshMsnSetUi();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (INSTANT LIVE EMOTICON PREVIEW WHILE TYPING + RELOCATE GRADIENT & BDAY) === -->
+<style>
+#live-ae-preview-bar {
+  position: fixed;
+  z-index: 99995;
+  background: #ffffff;
+  border: 2px solid #111111;
+  border-radius: 10px;
+  box-shadow: 3px 3px 0 #111111;
+  padding: 5px 10px;
+  font-size: 0.85rem;
+  color: #111111;
+  max-width: min(440px, 92vw);
+  word-break: break-word;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+#live-ae-preview-bar .preview-tag {
+  font-size: 0.68rem;
+  font-weight: 900;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  margin-right: 2px;
+}
+</style>
+
+<div id="live-ae-preview-bar" class="hidden"></div>
+
+<script>
+(() => {
+  // 1. Move 2-Color Card Gradients into "Page Background" & Birthday (MM/DD) into "Info Card Customization"
+  const gradModeRow = $("vis-grad-mode")?.closest("tr");
+  const gradAngRow = $("vis-grad-ang")?.closest("tr");
+  const pbgAnchorRow = $("in-card-opacity")?.closest("tr") || $("in-pbg-spd")?.closest("tr") || $("in-pbg-mode")?.closest("tr");
+
+  if (gradModeRow && gradAngRow && pbgAnchorRow) {
+    pbgAnchorRow.insertAdjacentElement("afterend", gradAngRow);
+    pbgAnchorRow.insertAdjacentElement("afterend", gradModeRow);
+  }
+
+  const bdayRow = $("vis-bday-mmdd")?.closest("tr");
+  const genderRow = $("in-custom-gender")?.closest("tr") || $("in-gender")?.closest("tr");
+  if (bdayRow && genderRow) {
+    genderRow.insertAdjacentElement("afterend", bdayRow);
+  }
+
+  // 2. Instant Live Emoticon Preview Bar Above Any Text Field While Typing (Before Sending)
+  const AE_RULES_LS = "pc_saved_auto_emoji_rules_v1";
+  const AE_PREFS_LS = "pc_auto_emoji_prefs_v1";
+  const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|svg|bmp|ico)(\?.*)?$/i;
+  const previewBar = $("live-ae-preview-bar");
+  let activeTypedEl = null;
+
+  function getActiveShortcuts() {
+    let prefs = { enabled: "off", activeSet: "" };
+    try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(AE_PREFS_LS) || "{}") }; } catch (e) {}
+
+    const toggleVal = $("qb-auto-emoji-toggle")?.value || prefs.enabled;
+    const setVal = ($("qb-auto-emoji-set")?.value || prefs.activeSet || "").trim();
+    if (toggleVal !== "on" || !setVal) return [];
+
+    let rules = Array.isArray(window.AUTO_EMOJI_RULES) ? window.AUTO_EMOJI_RULES : [];
+    if (!rules.length) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(AE_RULES_LS) || "[]");
+        if (Array.isArray(cached)) rules = cached;
+      } catch (e) {}
+    }
+
+    return rules
+      .filter((r) => r && r.changeFrom && r.changeTo && r.insideSet && r.insideSet.trim() === setVal)
+      .sort((a, b) => b.changeFrom.length - a.changeFrom.length);
+  }
+
+  function escapeRegexStr(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function renderInstantPreviewForInput(el) {
+    if (!previewBar || !el) return;
+    const val = el.value || "";
+    const rules = getActiveShortcuts();
+
+    if (!val || !rules.length) {
+      previewBar.classList.add("hidden");
+      previewBar.style.display = "none";
+      return;
+    }
+
+    const hasShortcut = rules.some((r) => val.includes(r.changeFrom));
+    if (!hasShortcut) {
+      previewBar.classList.add("hidden");
+      previewBar.style.display = "none";
+      return;
+    }
+
+    const pattern = new RegExp(rules.map((r) => escapeRegexStr(r.changeFrom)).join("|"), "g");
+    const map = new Map(rules.map((r) => [r.changeFrom, r.changeTo]));
+
+    let html = `<span class="preview-tag">Preview:</span><span>`;
+    let last = 0;
+    let m;
+    while ((m = pattern.exec(val)) !== null) {
+      html += esc(val.slice(last, m.index));
+      const tok = m[0];
+      const rep = (map.get(tok) ?? tok).trim();
+      if (IMG_EXT_RE.test(rep)) {
+        html += `<img src="${esc(rep)}" alt="${esc(tok)}" class="inline-custom-emote">`;
+      } else {
+        html += esc(map.get(tok) ?? tok);
+      }
+      last = m.index + tok.length;
+    }
+    html += esc(val.slice(last)) + `</span>`;
+
+    previewBar.innerHTML = html;
+    previewBar.classList.remove("hidden");
+    previewBar.style.display = "flex";
+
+    // Position floating preview neatly right above the active text box
+    const rect = el.getBoundingClientRect();
+    const barH = previewBar.offsetHeight || 34;
+    const left = Math.max(8, Math.min(window.innerWidth - 260, rect.left));
+    const top = rect.top - barH - 6 > 8 ? rect.top - barH - 6 : Math.min(window.innerHeight - barH - 8, rect.bottom + 6);
+    previewBar.style.left = `${left}px`;
+    previewBar.style.top = `${top}px`;
+  }
+
+  function hidePreviewBar() {
+    if (!previewBar) return;
+    previewBar.classList.add("hidden");
+    previewBar.style.display = "none";
+  }
+
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
+    if (["in-ae-from", "in-ae-to", "in-ae-set"].includes(el.id)) return;
+    activeTypedEl = el;
+    renderInstantPreviewForInput(el);
+  }, true);
+
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && !["in-ae-from", "in-ae-to", "in-ae-set"].includes(el.id)) {
+      activeTypedEl = el;
+      renderInstantPreviewForInput(el);
+    }
+  }, true);
+
+  document.addEventListener("focusout", () => {
+    setTimeout(() => {
+      const ae = document.activeElement;
+      if (!ae || (ae.tagName !== "INPUT" && ae.tagName !== "TEXTAREA")) {
+        activeTypedEl = null;
+        hidePreviewBar();
+      }
+    }, 120);
+  }, true);
+
+  // Also hide preview immediately when Enter is pressed or Send is clicked
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && activeTypedEl && activeTypedEl.tagName === "INPUT") {
+      setTimeout(hidePreviewBar, 30);
+    }
+  }, true);
+  $("room-chat-send")?.addEventListener("click", () => setTimeout(hidePreviewBar, 30));
+  $("dm-chat-send")?.addEventListener("click", () => setTimeout(hidePreviewBar, 30));
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX GRADIENTS, HEADER ALIGN, BDAY CHIP & LIVE EMOTICON POPUP) === -->
+<style>
+#live-ae-preview-bar {
+  position: fixed !important;
+  z-index: 999999 !important;
+  background: #ffffff !important;
+  border: 2px solid #111111 !important;
+  border-radius: 10px !important;
+  box-shadow: 3px 3px 0 #111111 !important;
+  padding: 5px 10px !important;
+  font-size: 0.88rem !important;
+  color: #111111 !important;
+  max-width: min(440px, 92vw) !important;
+  word-break: break-word !important;
+  pointer-events: none !important;
+  align-items: center !important;
+  gap: 6px !important;
+  flex-wrap: wrap !important;
+}
+#live-ae-preview-bar.hidden {
+  display: none !important;
+}
+#info-birthday-pill.is-birthday-today {
+  background: rgba(244, 114, 182, 0.25) !important;
+  border: 1.5px solid #ec4899 !important;
+  font-weight: 800 !important;
+}
+</style>
+
+<script>
+(() => {
+  const escapeHtmlSafe = (s) =>
+    String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+
+  // =========================================================================
+  // 1. Place Gradient Controls in "Page Background" & Birthday in "Info Card"
+  // =========================================================================
+  const gradModeRow = $("vis-grad-mode")?.closest("tr");
+  const gradAngRow = $("vis-grad-ang")?.closest("tr");
+  const pbgCardRow = $("in-card-opacity")?.closest("tr") || $("in-pbg-spd")?.closest("tr") || $("in-pbg-mode")?.closest("tr");
+  if (gradModeRow && gradAngRow && pbgCardRow) {
+    pbgCardRow.insertAdjacentElement("afterend", gradAngRow);
+    pbgCardRow.insertAdjacentElement("afterend", gradModeRow);
+  }
+
+  const bdayRow = $("vis-bday-mmdd")?.closest("tr");
+  const infoCat = Array.from(document.querySelectorAll("#settings-section details.settings-category")).find((d) =>
+    d.querySelector("summary")?.textContent.trim().startsWith("Info Card")
+  );
+  const infoFirstTbody = infoCat?.querySelector("tbody");
+  if (bdayRow && infoFirstTbody) {
+    infoFirstTbody.appendChild(bdayRow);
+  }
+
+  // =========================================================================
+  // 2. Apply 2-Color Card Gradients Across Every Profile Card
+  // =========================================================================
+  const ALL_CARD_MAP = [
+    ["#profile-showcase-banner", () => playerProfile?.bn?.bg],
+    ["#bio-panel-card", () => playerProfile?.bio?.bg],
+    ["#info-panel-card", () => playerProfile?.info?.bg],
+    ["#profile-slamo-card", () => playerProfile?.slamo?.bg],
+    ["#profile-sketchbook-card", () => playerProfile?.sketchbook?.bg],
+    ["#profile-music-card", () => playerProfile?.mus?.bg],
+    ["#profile-gallery-card", () => playerProfile?.gal?.bg],
+    ["#feed-section", () => playerProfile?.fd?.bg],
+    ["#profile-poll-card", () => playerProfile?.poll?.bg],
+    ["#profile-links-card", () => playerProfile?.links?.bg]
+  ];
+
+  function applyRealCardGradients() {
+    if (!playerProfile) return;
+    const g = playerProfile.cardGrad;
+    const active = g && (g.mode === "linear" || g.mode === "radial");
+    const c2 = g?.col2 || "#60a5fa";
+    const ang = Number(g?.angle) || 135;
+
+    ALL_CARD_MAP.forEach(([sel, getBg]) => {
+      const el = document.querySelector(sel);
+      if (!el) return;
+      if (!active) {
+        el.style.backgroundImage = "";
+        return;
+      }
+      const c1 = getBg() || "#ffffff";
+      el.style.backgroundImage =
+        g.mode === "radial"
+          ? `radial-gradient(circle at top left, ${c1}, ${c2})`
+          : `linear-gradient(${ang}deg, ${c1}, ${c2})`;
+    });
+  }
+
+  // =========================================================================
+  // 3. Apply Card Header Alignment (Left / Center / Right) Across All Headers
+  // =========================================================================
+  const HEADER_SELECTORS = [
+    ".bio-panel-header",
+    ".info-panel-header",
+    ".slamo-panel-header",
+    ".sketchbook-panel-header",
+    ".music-panel-header",
+    ".gallery-panel-header",
+    ".feed-panel-header",
+    ".poll-panel-header",
+    ".links-panel-header"
+  ];
+
+  function applyRealHeaderAlignment() {
+    if (!playerProfile) return;
+    const align = playerProfile.hdrAlign || "left";
+
+    document.querySelectorAll(HEADER_SELECTORS.join(",")).forEach((hdr) => {
+      const titleSpan = Array.from(hdr.children).find(
+        (ch) => ch.tagName === "SPAN" && !ch.classList.contains("card-hdr-pat")
+      );
+      if (!titleSpan) return;
+
+      if (align === "center") {
+        hdr.style.justifyContent = "center";
+        titleSpan.style.marginLeft = "auto";
+        titleSpan.style.marginRight = "auto";
+        titleSpan.style.textAlign = "center";
+      } else if (align === "right") {
+        hdr.style.justifyContent = "flex-end";
+        titleSpan.style.marginLeft = "auto";
+        titleSpan.style.marginRight = "0";
+        titleSpan.style.textAlign = "right";
+      } else {
+        hdr.style.justifyContent = "space-between";
+        titleSpan.style.marginLeft = "0";
+        titleSpan.style.marginRight = "0";
+        titleSpan.style.textAlign = "left";
+      }
+    });
+  }
+
+  // =========================================================================
+  // 4. Render Birthday (MM/DD) Chip Inside #info-panel-body After Every Render
+  // =========================================================================
+  function renderRealBirthdayChip() {
+    const infoBody = $("info-panel-body");
+    if (!infoBody || !playerProfile) return;
+
+    let chip = $("info-birthday-pill");
+    const bday = (playerProfile.birthdayMmDd || "").trim();
+    if (!bday) {
+      chip?.remove();
+      return;
+    }
+
+    if (!chip) {
+      chip = document.createElement("span");
+      chip.id = "info-birthday-pill";
+      chip.className = "info-chip";
+    }
+    if (!infoBody.contains(chip)) {
+      infoBody.appendChild(chip);
+    }
+
+    const now = new Date();
+    const todayMmDd = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
+    const isToday = bday === todayMmDd;
+
+    chip.classList.toggle("is-birthday-today", isToday);
+    chip.textContent = isToday ? `Birthday: ${bday} (Today!)` : `Birthday: ${bday}`;
+    chip.style.color = playerProfile.info?.tcol || "#111111";
+  }
+
+  // =========================================================================
+  // 5. Instant Live MSN Emoticon & Shortcut Pop-Up Above Active Text Field
+  // =========================================================================
+  const AE_RULES_LS = "pc_saved_auto_emoji_rules_v1";
+  const AE_PREFS_LS = "pc_auto_emoji_prefs_v1";
+  const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|svg|bmp|ico)(\?.*)?$/i;
+
+  let previewBar = $("live-ae-preview-bar");
+  if (!previewBar) {
+    previewBar = document.createElement("div");
+    previewBar.id = "live-ae-preview-bar";
+    previewBar.className = "hidden";
+    document.body.appendChild(previewBar);
+  }
+
+  function getActiveShortcutsNow() {
+    let prefs = { enabled: "off", activeSet: "MSN Emoticons" };
+    try {
+      prefs = { ...prefs, ...JSON.parse(localStorage.getItem(AE_PREFS_LS) || "{}") };
+    } catch (e) {}
+
+    const toggleEl = $("qb-auto-emoji-toggle");
+    const setEl = $("qb-auto-emoji-set");
+    const isOn = (toggleEl ? toggleEl.value : prefs.enabled) === "on";
+    const activeSet = ((setEl && setEl.value ? setEl.value : prefs.activeSet) || "").trim();
+
+    if (!isOn || !activeSet) return [];
+
+    let rules = Array.isArray(window.AUTO_EMOJI_RULES) ? window.AUTO_EMOJI_RULES : [];
+    if (!rules.length) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(AE_RULES_LS) || "[]");
+        if (Array.isArray(cached)) rules = cached;
+      } catch (e) {}
+    }
+
+    return rules
+      .filter((r) => r && r.changeFrom && r.changeTo && r.insideSet && r.insideSet.trim() === activeSet)
+      .sort((a, b) => b.changeFrom.length - a.changeFrom.length);
+  }
+
+  function escapeRegexToken(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function updateLiveEmoticonBar(el) {
+    if (!el || !previewBar) return;
+    const val = el.value || "";
+    const rules = getActiveShortcutsNow();
+
+    if (!val || !rules.length || !rules.some((r) => val.includes(r.changeFrom))) {
+      previewBar.classList.add("hidden");
+      previewBar.style.display = "none";
+      return;
+    }
+
+    const pattern = new RegExp(rules.map((r) => escapeRegexToken(r.changeFrom)).join("|"), "g");
+    const map = new Map(rules.map((r) => [r.changeFrom, r.changeTo]));
+
+    let html = `<span style="font-size:.68rem;font-weight:900;color:#64748b;text-transform:uppercase">Preview:</span><span>`;
+    let last = 0;
+    let m;
+    while ((m = pattern.exec(val)) !== null) {
+      html += escapeHtmlSafe(val.slice(last, m.index));
+      const tok = m[0];
+      const rep = (map.get(tok) ?? tok).trim();
+      if (IMG_EXT_RE.test(rep)) {
+        html += `<img src="${escapeHtmlSafe(rep)}" alt="${escapeHtmlSafe(tok)}" class="inline-custom-emote">`;
+      } else {
+        html += escapeHtmlSafe(map.get(tok) ?? tok);
+      }
+      last = m.index + tok.length;
+    }
+    html += escapeHtmlSafe(val.slice(last)) + `</span>`;
+
+    previewBar.innerHTML = html;
+    previewBar.classList.remove("hidden");
+    previewBar.style.display = "flex";
+
+    const rect = el.getBoundingClientRect();
+    const barH = previewBar.offsetHeight || 36;
+    const left = Math.max(8, Math.min(window.innerWidth - 260, rect.left));
+    const top = rect.top - barH - 6 > 8 ? rect.top - barH - 6 : Math.min(window.innerHeight - barH - 8, rect.bottom + 6);
+    previewBar.style.left = `${left}px`;
+    previewBar.style.top = `${top}px`;
+  }
+
+  document.addEventListener("input", (e) => {
+    const el = e.target;
+    if (!el || (el.tagName !== "INPUT" && el.tagName !== "TEXTAREA")) return;
+    if (["in-ae-from", "in-ae-to", "in-ae-set"].includes(el.id)) return;
+    updateLiveEmoticonBar(el);
+  }, true);
+
+  document.addEventListener("focusin", (e) => {
+    const el = e.target;
+    if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA") && !["in-ae-from", "in-ae-to", "in-ae-set"].includes(el.id)) {
+      updateLiveEmoticonBar(el);
+    }
+  }, true);
+
+  document.addEventListener("focusout", () => {
+    setTimeout(() => {
+      const ae = document.activeElement;
+      if (!ae || (ae.tagName !== "INPUT" && ae.tagName !== "TEXTAREA")) {
+        previewBar.classList.add("hidden");
+        previewBar.style.display = "none";
+      }
+    }, 100);
+  }, true);
+
+  // Hook into updateVisuals so Gradients, Header Alignment & Birthday Chip always render cleanly
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    applyRealCardGradients();
+    applyRealHeaderAlignment();
+    renderRealBirthdayChip();
+  };
+
+  if (playerProfile) {
+    applyRealCardGradients();
+    applyRealHeaderAlignment();
+    renderRealBirthdayChip();
+  }
+})();
+</script>
