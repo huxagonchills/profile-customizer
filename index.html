@@ -14923,3 +14923,307 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX 6 BUGS: DUPLICATE BUTTON, FEED EDIT PERMS, BIO ORDER, TOP 25% GIFS, MENU FRIEND TOGGLE & FRIEND FALLBACK AVATAR) === -->
+<style>
+/* Ensure Top 25% Animated GIF / WebP / APNG Banner plays smoothly */
+#pbg-animated-banner-img {
+  position: fixed;
+  top: 0;
+  left: 270px;
+  right: 0;
+  width: calc(100vw - 270px);
+  height: 25vh;
+  object-fit: cover;
+  pointer-events: none;
+  z-index: 0;
+  transition: left 0.25s ease, width 0.25s ease;
+}
+body.sidebar-hidden #pbg-animated-banner-img {
+  left: 0 !important;
+  width: 100vw !important;
+}
+body.has-global-ticker #pbg-animated-banner-img {
+  top: 30px !important;
+}
+</style>
+
+<script>
+(() => {
+  // 1. Remove any duplicate "Friends" buttons in .top-nav-right so only ONE stays
+  const navRight = document.querySelector(".top-nav-right");
+  if (navRight) {
+    const friendBtns = Array.from(navRight.querySelectorAll("#mp-friend-req-btn"));
+    friendBtns.slice(1).forEach((dup) => dup.remove());
+  }
+
+  // 2. Keep Bio Card at the top of the left column (above Friends Card)
+  const bioCard = $("bio-panel-card");
+  const friendsCard = $("profile-friends-card");
+  if (bioCard && friendsCard && bioCard.parentElement === friendsCard.parentElement) {
+    bioCard.parentElement.insertBefore(bioCard, friendsCard);
+  }
+
+  // 3. Add "Friend Requests (On / Off)" directly inside Menu -> Settings (Quality) (#qb-modal)
+  const qbList = document.querySelector("#qb-modal .qb-scroll-list");
+  if (qbList && !$("qb-allow-friend-req")) {
+    qbList.insertAdjacentHTML("beforeend", `
+      <div class="qb-row">
+        <span>Friend Requests</span>
+        <select id="qb-allow-friend-req" class="pattern-select">
+          <option value="on" selected>On (Default)</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
+    `);
+    const qbFrSel = $("qb-allow-friend-req");
+    qbFrSel.value = playerProfile?.allowFriendReq || "on";
+    qbFrSel.onchange = () => {
+      if (!myOwnProfile) return;
+      myOwnProfile.allowFriendReq = qbFrSel.value;
+      if (playerProfile && !viewingUid) playerProfile.allowFriendReq = qbFrSel.value;
+      if (typeof saveAll === "function") saveAll(true);
+    };
+  }
+
+  // 4. Support Animated .gif / .webp / .apng on Top 25% Page Background
+  let animBannerImg = $("pbg-animated-banner-img");
+  if (!animBannerImg && $("main-stage")) {
+    animBannerImg = document.createElement("img");
+    animBannerImg.id = "pbg-animated-banner-img";
+    animBannerImg.className = "hidden";
+    $("main-stage").insertBefore(animBannerImg, $("main-stage").firstChild);
+  }
+
+  const pbgFileIn = $("in-pbg-img") || document.querySelector("#settings-section input[type='file'][accept*='image']");
+  if (pbgFileIn) {
+    pbgFileIn.setAttribute("accept", "image/gif,image/webp,image/apng,image/png,image/jpeg,image/avif,image/*");
+    pbgFileIn.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !playerProfile || viewingUid) return;
+      const isAnim = ["image/gif", "image/webp", "image/apng", "image/avif"].includes(file.type) || /\.(gif|webp|apng|avif)$/i.test(file.name);
+      const mode = $("in-pbg-mode")?.value || playerProfile.pbg?.mode || "fullscreen";
+      if (isAnim && (mode === "top25" || mode === "banner" || /\.(gif|apng)$/i.test(file.name))) {
+        e.stopImmediatePropagation();
+        if ($("in-pbg-mode") && mode !== "top25" && mode !== "banner") {
+          $("in-pbg-mode").value = "top25";
+          playerProfile.pbg.mode = "top25";
+        }
+        const reader = new FileReader();
+        reader.onload = () => {
+          playerProfile.pbg = playerProfile.pbg || {};
+          playerProfile.pbg.img = reader.result;
+          playerProfile.pbg.isAnimatedBanner = true;
+          if (typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
+        };
+        reader.readAsDataURL(file);
+      } else if (playerProfile.pbg) {
+        playerProfile.pbg.isAnimatedBanner = false;
+      }
+    }, true);
+  }
+
+  // 5. Fix Feed "Edit" Button Permission (Only show Edit on posts YOU actually wrote!)
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+    const listEl = $("feed-posts-list");
+    if (!listEl || !playerProfile?.fd?.posts) return;
+
+    const posts = playerProfile.fd.posts;
+    Array.from(listEl.children).forEach((cardEl, idx) => {
+      const postObj = posts[idx];
+      if (!postObj) return;
+
+      // Only allow editing if YOU are the author of this post
+      const isMyPost = postObj.senderUid ? postObj.senderUid === myUid : (!viewingUid && postObj.author === myOwnProfile?.username);
+      if (!isMyPost) {
+        cardEl.querySelectorAll(".feed-edit-icon-btn").forEach((b) => b.remove());
+      }
+    });
+  };
+
+  // 6. Fix Default Fallback Avatars Inside Friends Card Tiles
+  function repairFriendTileAvatars() {
+    const track = $("friends-scroll-track");
+    if (!track || !playerProfile) return;
+    const list = Array.isArray(playerProfile.friends) ? playerProfile.friends : [];
+    const tiles = Array.from(track.querySelectorAll(".friend-tile-btn"));
+
+    tiles.forEach((btn, idx) => {
+      const fUid = list[idx];
+      const fp = fUid === myUid ? myOwnProfile : roomProfiles?.get(fUid);
+      if (!fp || fp.avatarDataUrl) return;
+
+      const cv = btn.querySelector("canvas.friend-tile-avatar");
+      if (!cv) return;
+      cv.width = 56;
+      cv.height = 56;
+      if (typeof drawDefaultAnimal === "function") {
+        drawDefaultAnimal(cv, fp.defaultEmoji || "cat", 56);
+      } else {
+        // Fallback crisp silhouette if drawDefaultAnimal isn't in global scope
+        const x = cv.getContext("2d");
+        x.fillStyle = "#f59e0b";
+        x.beginPath(); x.arc(28, 30, 16, 0, Math.PI * 2); x.fill();
+        x.fillStyle = "#111";
+        x.beginPath(); x.arc(22, 27, 2.5, 0, Math.PI * 2); x.arc(34, 27, 2.5, 0, Math.PI * 2); x.fill();
+      }
+    });
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    if ($("qb-allow-friend-req") && myOwnProfile) {
+      $("qb-allow-friend-req").value = myOwnProfile.allowFriendReq || "on";
+    }
+
+    // Show live <img> element for Top 25% animated GIF/WebP/APNG banners
+    const pg = playerProfile?.pbg;
+    const isTop25 = pg?.mode === "top25" || pg?.mode === "banner";
+    const hasAnimData = pg?.img && (pg.isAnimatedBanner || /^data:image\/(gif|webp|apng|avif)/i.test(pg.img));
+    if (animBannerImg) {
+      if (isTop25 && hasAnimData && !$("profile-view")?.classList.contains("hidden")) {
+        animBannerImg.src = pg.img;
+        animBannerImg.classList.remove("hidden");
+        if ($("fandom-bg-layer")) $("fandom-bg-layer").style.backgroundImage = "none";
+      } else {
+        animBannerImg.classList.add("hidden");
+      }
+    }
+
+    repairFriendTileAvatars();
+  };
+
+  if (playerProfile) window.updateVisuals();
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SHOW (Friend)/(Trusted) BADGE ON FEED POSTS & ALL CHATS) === -->
+<script>
+(() => {
+  function getRelStatusForUser(uid, username) {
+    if (!myOwnProfile) return null;
+    if (uid === myUid || (username && username === myOwnProfile.username)) return null;
+
+    const friendUids = new Set(Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : []);
+    const trustedUids = new Set(Array.isArray(myOwnProfile.trusted) ? myOwnProfile.trusted : []);
+
+    // Resolve UID by username if post/message only stored the sender's name
+    let resolvedUid = uid;
+    if (!resolvedUid && username && typeof roomProfiles !== "undefined") {
+      for (const [id, p] of roomProfiles.entries()) {
+        if (p?.username === username) {
+          resolvedUid = id;
+          break;
+        }
+      }
+    }
+
+    if (resolvedUid && friendUids.has(resolvedUid)) return "friend";
+    if (resolvedUid && trustedUids.has(resolvedUid)) return "trusted";
+    return null;
+  }
+
+  function applyBadgesEverywhere() {
+    if (!myOwnProfile) return;
+
+    // 1. Profile Feed Posts (e.g. "SneakyGecko8750 (Friend) says:")
+    const feedList = $("feed-posts-list");
+    if (feedList && Array.isArray(playerProfile?.fd?.posts)) {
+      const posts = playerProfile.fd.posts;
+      Array.from(feedList.children).forEach((cardEl, idx) => {
+        const postObj = posts[idx];
+        if (!postObj) return;
+
+        const rel = getRelStatusForUser(postObj.senderUid, postObj.author);
+        const hdrRow = cardEl.querySelector(".feed-post-hdr") || cardEl.firstElementChild;
+        if (!hdrRow) return;
+
+        let badge = hdrRow.querySelector(".feed-rel-badge");
+        if (!rel) {
+          badge?.remove();
+          return;
+        }
+
+        if (!badge) {
+          badge = document.createElement("span");
+          badge.className = "chat-rel-badge feed-rel-badge";
+          // Insert right after the author's name / before "says:"
+          const nameStrong = hdrRow.querySelector("strong, .feed-author-name") || hdrRow.firstElementChild;
+          if (nameStrong && nameStrong.nextSibling) {
+            hdrRow.insertBefore(badge, nameStrong.nextSibling);
+          } else {
+            hdrRow.appendChild(badge);
+          }
+        }
+
+        badge.textContent = rel === "friend" ? "(Friend)" : "(Trusted)";
+        badge.classList.toggle("is-friend", rel === "friend");
+        badge.classList.toggle("is-trusted", rel === "trusted");
+      });
+    }
+
+    // 2. Shared Room Chat & Private / Group DMs
+    const recentChat = (typeof chatMessages !== "undefined" ? chatMessages : []).slice(-100);
+    Array.from($("room-chat-messages")?.querySelectorAll(".chat-msg-line") || []).forEach((li, idx) => {
+      const m = recentChat[idx];
+      if (!m) return;
+      const rel = getRelStatusForUser(m.senderUid, m.name);
+      const nameEl = li.querySelector("strong, .chat-sender-name") || li.firstElementChild;
+      if (!nameEl) return;
+
+      let badge = li.querySelector(".chat-rel-badge");
+      if (!rel) {
+        badge?.remove();
+        return;
+      }
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "chat-rel-badge";
+        nameEl.insertAdjacentElement("afterend", badge);
+      }
+      badge.textContent = rel === "friend" ? "(Friend)" : "(Trusted)";
+      badge.classList.toggle("is-friend", rel === "friend");
+      badge.classList.toggle("is-trusted", rel === "trusted");
+    });
+
+    Array.from($("dm-chat-messages")?.querySelectorAll(".chat-msg-line") || []).forEach((li) => {
+      const senderUid = li.dataset.senderUid || "";
+      const nameEl = li.querySelector("strong, .chat-sender-name") || li.firstElementChild;
+      const senderName = nameEl?.textContent?.replace(/:$/, "").trim() || "";
+      const rel = getRelStatusForUser(senderUid, senderName);
+      if (!nameEl) return;
+
+      let badge = li.querySelector(".chat-rel-badge");
+      if (!rel) {
+        badge?.remove();
+        return;
+      }
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "chat-rel-badge";
+        nameEl.insertAdjacentElement("afterend", badge);
+      }
+      badge.textContent = rel === "friend" ? "(Friend)" : "(Trusted)";
+      badge.classList.toggle("is-friend", rel === "friend");
+      badge.classList.toggle("is-trusted", rel === "trusted");
+    });
+  }
+
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+    applyBadgesEverywhere();
+  };
+
+  const prevRenderChat = window.renderChat;
+  window.renderChat = function () {
+    if (typeof prevRenderChat === "function") prevRenderChat();
+    applyBadgesEverywhere();
+  };
+
+  setInterval(applyBadgesEverywhere, 400);
+  applyBadgesEverywhere();
+})();
+</script>
