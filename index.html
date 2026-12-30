@@ -15258,7 +15258,7 @@ body.has-global-ticker #pbg-animated-banner-img {
   // 1. Global "noimg.png" Fallback Avatar Renderer (Auto-Scaled to Any Size)
   // =========================================================================
   const noImgAsset = new Image();
-  noImgAsset.src = "noimg.png";
+  noImgAsset.src = "nopfp.png";
 
   function drawScaledNoImg(canvas, sizeOverride) {
     if (!canvas) return;
@@ -15397,6 +15397,439 @@ body.has-global-ticker #pbg-animated-banner-img {
       const cv = btn.querySelector("canvas.friend-tile-avatar");
       if (cv) drawScaledNoImg(cv, 56);
     });
+  };
+
+  if (playerProfile) window.updateVisuals();
+})();
+</script>
+<!-- === PFP SHAPES, WARP CROPPER & FRIENDS COUNTER FIX — PART 1 OF 2 === -->
+<style>
+/* Ensure nopfp.png fallback canvases stay square everywhere */
+canvas.friend-tile-avatar,
+#banner-avatar-canvas,
+.profile-row canvas.avatar-canvas {
+  border-radius: 6px !important;
+}
+
+/* Custom Crop Shapes applied across Banner, Sidebar & Friends Card */
+.pfp-shape-triangle { clip-path: polygon(50% 4%, 4% 96%, 96% 96%) !important; border-radius: 0 !important; }
+.pfp-shape-rectangle { aspect-ratio: 4 / 3 !important; border-radius: 8px !important; }
+.pfp-shape-oval { border-radius: 50% !important; transform: scaleX(0.78); }
+.pfp-shape-diamond { clip-path: polygon(50% 2%, 98% 50%, 50% 98%, 2% 50%) !important; border-radius: 0 !important; }
+.pfp-shape-hexagon { clip-path: polygon(25% 4%, 75% 4%, 98% 50%, 75% 96%, 25% 96%, 2% 50%) !important; border-radius: 0 !important; }
+.pfp-shape-star { clip-path: polygon(50% 2%, 63% 35%, 98% 36%, 70% 57%, 80% 92%, 50% 71%, 20% 92%, 30% 57%, 2% 36%, 37% 35%) !important; border-radius: 0 !important; }
+.pfp-shape-heart { clip-path: polygon(50% 92%, 12% 56%, 4% 34%, 14% 14%, 34% 12%, 50% 28%, 66% 12%, 86% 14%, 96% 34%, 88% 56%) !important; border-radius: 0 !important; }
+</style>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Switch Global Fallback Avatar to "nopfp.png" (Square)
+  // =========================================================================
+  const noPfpImg = new Image();
+  noPfpImg.src = "nopfp.png";
+
+  function paintNoPfpSquare(canvas, sizeOverride) {
+    if (!canvas) return;
+    const w = sizeOverride || canvas.width || 56;
+    const h = sizeOverride || canvas.height || 56;
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.borderRadius = "6px";
+
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    if (noPfpImg.complete && noPfpImg.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(noPfpImg, 0, 0, w, h);
+    } else {
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(0, 0, w, h);
+      noPfpImg.addEventListener("load", () => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(noPfpImg, 0, 0, w, h);
+      }, { once: true });
+    }
+  }
+
+  window.drawDefaultAnimal = function (canvas, _animal, size) {
+    paintNoPfpSquare(canvas, size);
+  };
+
+  noPfpImg.addEventListener("load", () => {
+    if (typeof syncAvatars === "function") syncAvatars();
+    if (typeof renderSidebar === "function") renderSidebar();
+    document.querySelectorAll("canvas.friend-tile-avatar").forEach((cv) => paintNoPfpSquare(cv, 56));
+  });
+
+  // =========================================================================
+  // 2. Fix Friends Counter & Auto-Prune Deleted Firebase Profiles
+  // =========================================================================
+  function getValidFriendUids(prof) {
+    const raw = Array.isArray(prof?.friends) ? prof.friends : [];
+    const unique = Array.from(new Set(raw.filter(Boolean)));
+    // Wait until roomProfiles has synced from Firebase before pruning missing UIDs
+    if (typeof roomProfiles === "undefined" || roomProfiles.size === 0) {
+      return unique.filter((uid) => uid === myUid);
+    }
+    return unique.filter((uid) => uid === myUid || roomProfiles.has(uid));
+  }
+
+  const prevUpdFriends = window.updateVisuals;
+  window.updateVisuals = function () {
+    // Prune deleted users from myOwnProfile.friends automatically so ghost counts never stick
+    if (myOwnProfile && Array.isArray(myOwnProfile.friends) && typeof roomProfiles !== "undefined" && roomProfiles.size > 0) {
+      const cleaned = getValidFriendUids(myOwnProfile);
+      if (cleaned.length !== myOwnProfile.friends.length) {
+        myOwnProfile.friends = cleaned;
+        if (typeof saveAll === "function") saveAll(true);
+      }
+    }
+
+    if (typeof prevUpdFriends === "function") prevUpdFriends();
+
+    if (!playerProfile) return;
+    const validFriends = getValidFriendUids(playerProfile);
+    const badge = $("friends-count-badge");
+    if (badge) badge.textContent = String(validFriends.length);
+
+    const track = $("friends-scroll-track");
+    if (track) {
+      const renderedTiles = track.querySelectorAll(".friend-tile-btn").length;
+      if (badge) badge.textContent = String(renderedTiles);
+      if (renderedTiles === 0 && !track.querySelector(".bio-panel-empty")) {
+        track.innerHTML = `<div class="bio-panel-empty" style="width:100%;text-align:center">No friends added yet.</div>`;
+      }
+      track.querySelectorAll("canvas.friend-tile-avatar").forEach((cv) => paintNoPfpSquare(cv, 56));
+    }
+  };
+
+  // =========================================================================
+  // 3. Upgrade Crop Modal (#crop-modal) with Shape Dropdown + Freeform Warp
+  // =========================================================================
+  const cropModal = $("crop-modal");
+  if (!cropModal) return;
+
+  const shapeBtnGroup = cropModal.querySelector(".toggle-pill-group") || $("crop-shape-circle")?.parentElement;
+  if (shapeBtnGroup && !$("in-crop-shape-select")) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:4px 0;";
+    wrap.innerHTML = `
+      <label for="in-crop-shape-select" style="font-size:.84rem;font-weight:800;color:#333">Crop Shape:</label>
+      <select id="in-crop-shape-select" class="pattern-select" style="font-weight:800">
+        <option value="circle">Circle</option>
+        <option value="square">Square</option>
+        <option value="triangle">Triangle</option>
+        <option value="rectangle">Rectangle</option>
+        <option value="oval">Oval</option>
+        <option value="diamond">Diamond</option>
+        <option value="hexagon">Hexagon</option>
+        <option value="star">Star</option>
+        <option value="heart">Heart</option>
+        <option value="warp">Warp (Drag Circle Points)</option>
+      </select>
+      <button type="button" id="reset-warp-pts-btn" class="btn mini-reset-btn hidden">Reset Warp</button>
+    `;
+    shapeBtnGroup.replaceWith(wrap);
+  }
+})();
+</script>
+<!-- === PFP SHAPES, WARP CROPPER & FRIENDS COUNTER FIX — PART 2 OF 2 === -->
+<style>
+#warp-overlay-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 6;
+  cursor: grab;
+  touch-action: none;
+}
+#warp-overlay-canvas:active {
+  cursor: grabbing;
+}
+</style>
+
+<script>
+(() => {
+  const cropModal = $("crop-modal");
+  const shapeSel = $("in-crop-shape-select");
+  const resetWarpBtn = $("reset-warp-pts-btn");
+  const cropCv = $("crop-canvas") || cropModal?.querySelector("canvas");
+  if (!cropModal || !shapeSel || !cropCv) return;
+
+  // Ensure crop canvas wrapper is positioned so our interactive Warp handles sit cleanly on top
+  const cropWrap = cropCv.parentElement;
+  if (cropWrap && getComputedStyle(cropWrap).position === "static") {
+    cropWrap.style.position = "relative";
+  }
+
+  // Create transparent interactive Warp handles canvas over the crop preview
+  let warpCv = $("warp-overlay-canvas");
+  if (!warpCv && cropWrap) {
+    warpCv = document.createElement("canvas");
+    warpCv.id = "warp-overlay-canvas";
+    warpCv.className = "hidden";
+    cropWrap.appendChild(warpCv);
+  }
+
+  // 8 normalized points around a circle (0..1 space)
+  function createDefaultCirclePoints() {
+    const pts = [];
+    for (let i = 0; i < 8; i++) {
+      const ang = (i * Math.PI * 2) / 8 - Math.PI / 2;
+      pts.push({
+        x: 0.5 + Math.cos(ang) * 0.44,
+        y: 0.5 + Math.sin(ang) * 0.44
+      });
+    }
+    return pts;
+  }
+
+  let warpPoints = createDefaultCirclePoints();
+  let draggingHandleIdx = -1;
+
+  function pointsToClipPath(pts) {
+    if (!Array.isArray(pts) || pts.length < 3) return "";
+    const coords = pts.map((p) => `${(p.x * 100).toFixed(1)}% ${(p.y * 100).toFixed(1)}%`).join(", ");
+    return `polygon(${coords})`;
+  }
+
+  function renderWarpOverlay() {
+    if (!warpCv || !cropCv) return;
+    const w = cropCv.clientWidth || 260;
+    const h = cropCv.clientHeight || 260;
+    warpCv.width = w;
+    warpCv.height = h;
+
+    const ctx = warpCv.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    const shape = shapeSel.value;
+    if (shape === "circle" || shape === "square") return;
+
+    ctx.save();
+    // Draw dimmed outside mask so you see the exact shape cutout live!
+    ctx.fillStyle = "rgba(0, 0, 0, 0.48)";
+    ctx.beginPath();
+    ctx.rect(0, 0, w, h);
+
+    if (shape === "warp") {
+      warpPoints.forEach((p, idx) => {
+        if (idx === 0) ctx.moveTo(p.x * w, p.y * h);
+        else ctx.lineTo(p.x * w, p.y * h);
+      });
+      ctx.closePath();
+    } else if (shape === "triangle") {
+      ctx.moveTo(w * 0.5, h * 0.04);
+      ctx.lineTo(w * 0.96, h * 0.96);
+      ctx.lineTo(w * 0.04, h * 0.96);
+      ctx.closePath();
+    } else if (shape === "rectangle") {
+      ctx.rect(w * 0.04, h * 0.16, w * 0.92, h * 0.68);
+    } else if (shape === "oval") {
+      ctx.ellipse(w * 0.5, h * 0.5, w * 0.36, h * 0.46, 0, 0, Math.PI * 2);
+    } else if (shape === "diamond") {
+      ctx.moveTo(w * 0.5, h * 0.02);
+      ctx.lineTo(w * 0.98, h * 0.5);
+      ctx.lineTo(w * 0.5, h * 0.98);
+      ctx.lineTo(w * 0.02, h * 0.5);
+      ctx.closePath();
+    } else if (shape === "hexagon") {
+      [[0.25,0.04],[0.75,0.04],[0.98,0.5],[0.75,0.96],[0.25,0.96],[0.02,0.5]].forEach(([px, py], i) => {
+        if (i === 0) ctx.moveTo(w * px, h * py);
+        else ctx.lineTo(w * px, h * py);
+      });
+      ctx.closePath();
+    } else if (shape === "star") {
+      [[0.5,0.02],[0.63,0.35],[0.98,0.36],[0.7,0.57],[0.8,0.92],[0.5,0.71],[0.2,0.92],[0.3,0.57],[0.02,0.36],[0.37,0.35]].forEach(([px, py], i) => {
+        if (i === 0) ctx.moveTo(w * px, h * py);
+        else ctx.lineTo(w * px, h * py);
+      });
+      ctx.closePath();
+    } else if (shape === "heart") {
+      [[0.5,0.92],[0.12,0.56],[0.04,0.34],[0.14,0.14],[0.34,0.12],[0.5,0.28],[0.66,0.12],[0.86,0.14],[0.96,0.34],[0.88,0.56]].forEach(([px, py], i) => {
+        if (i === 0) ctx.moveTo(w * px, h * py);
+        else ctx.lineTo(w * px, h * py);
+      });
+      ctx.closePath();
+    }
+    ctx.fill("evenodd");
+
+    // Draw crisp white dashed outline around the shape
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // If Warp mode is active, draw the 8 draggable circular control handles
+    if (shape === "warp") {
+      warpPoints.forEach((p, idx) => {
+        ctx.fillStyle = idx === draggingHandleIdx ? "#facc15" : "#3b82f6";
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x * w, p.y * h, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      });
+    }
+    ctx.restore();
+  }
+
+  // Pointer dragging for the 8 Warp handles
+  if (warpCv) {
+    warpCv.addEventListener("pointerdown", (e) => {
+      if (shapeSel.value !== "warp") return;
+      const rect = warpCv.getBoundingClientRect();
+      const nx = (e.clientX - rect.left) / rect.width;
+      const ny = (e.clientY - rect.top) / rect.height;
+
+      let closest = -1;
+      let bestDist = 0.09;
+      warpPoints.forEach((p, idx) => {
+        const d = Math.hypot(p.x - nx, p.y - ny);
+        if (d < bestDist) {
+          bestDist = d;
+          closest = idx;
+        }
+      });
+
+      if (closest >= 0) {
+        e.stopImmediatePropagation();
+        draggingHandleIdx = closest;
+        renderWarpOverlay();
+      }
+    }, true);
+
+    window.addEventListener("pointermove", (e) => {
+      if (draggingHandleIdx < 0 || shapeSel.value !== "warp") return;
+      const rect = warpCv.getBoundingClientRect();
+      const nx = Math.max(0.02, Math.min(0.98, (e.clientX - rect.left) / rect.width));
+      const ny = Math.max(0.02, Math.min(0.98, (e.clientY - rect.top) / rect.height));
+      warpPoints[draggingHandleIdx] = { x: nx, y: ny };
+      renderWarpOverlay();
+    });
+
+    window.addEventListener("pointerup", () => {
+      if (draggingHandleIdx >= 0) {
+        draggingHandleIdx = -1;
+        renderWarpOverlay();
+      }
+    });
+  }
+
+  shapeSel.onchange = () => {
+    const val = shapeSel.value;
+    if (resetWarpBtn) resetWarpBtn.classList.toggle("hidden", val !== "warp");
+
+    // Keep base cropShape variable synced for circle vs square
+    if (typeof cropShape !== "undefined") {
+      window.cropShape = val === "circle" ? "circle" : "square";
+    }
+    if (typeof drawCropPreview === "function") drawCropPreview();
+
+    if (warpCv) {
+      warpCv.classList.toggle("hidden", val === "circle" || val === "square");
+      warpCv.style.pointerEvents = val === "warp" ? "auto" : "none";
+      renderWarpOverlay();
+    }
+  };
+
+  if (resetWarpBtn) {
+    resetWarpBtn.onclick = () => {
+      warpPoints = createDefaultCirclePoints();
+      renderWarpOverlay();
+    };
+  }
+
+  // Sync shape dropdown whenever Crop Modal opens
+  new MutationObserver(() => {
+    if (!cropModal.classList.contains("hidden")) {
+      const curShape = playerProfile?.avatarShape || "circle";
+      if (Array.from(shapeSel.options).some((o) => o.value === curShape)) {
+        shapeSel.value = curShape;
+      }
+      if (curShape === "warp" && Array.isArray(playerProfile?.avatarWarpPts) && playerProfile.avatarWarpPts.length === 8) {
+        warpPoints = playerProfile.avatarWarpPts.map((p) => ({ ...p }));
+      }
+      shapeSel.onchange();
+    }
+  }).observe(cropModal, { attributes: true, attributeFilter: ["class"] });
+
+  // Save selected shape & warp points when clicking "Apply Crop"
+  const applyCropBtn = $("apply-crop-btn") || cropModal.querySelector(".btn-primary");
+  if (applyCropBtn) {
+    applyCropBtn.addEventListener("click", () => {
+      const chosenShape = shapeSel.value || "circle";
+      setTimeout(() => {
+        if (playerProfile && !viewingUid) {
+          playerProfile.avatarShape = chosenShape;
+          if (chosenShape === "warp") {
+            playerProfile.avatarWarpPts = warpPoints.map((p) => ({ x: Number(p.x.toFixed(3)), y: Number(p.y.toFixed(3)) }));
+          }
+          if (typeof syncAvatars === "function") syncAvatars();
+          if (typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
+        }
+      }, 30);
+    });
+  }
+
+  // Apply custom shape classes & Warp polygon clip-path to Banner, Sidebar & Friends Card avatars
+  const SHAPE_CLASSES = [
+    "pfp-shape-triangle", "pfp-shape-rectangle", "pfp-shape-oval",
+    "pfp-shape-diamond", "pfp-shape-hexagon", "pfp-shape-star", "pfp-shape-heart"
+  ];
+
+  function applyShapeToAvatarElement(el, prof) {
+    if (!el || !prof) return;
+    el.classList.remove(...SHAPE_CLASSES);
+    el.style.clipPath = "";
+    el.style.transform = "";
+
+    // Only apply fancy clip shapes when user has an uploaded PFP (nopfp.png stays square)
+    if (!prof.avatarDataUrl) {
+      el.style.borderRadius = "6px";
+      return;
+    }
+
+    const shape = prof.avatarShape || "circle";
+    if (shape === "circle") {
+      el.style.borderRadius = "50%";
+    } else if (shape === "square") {
+      el.style.borderRadius = "10px";
+    } else if (shape === "warp" && Array.isArray(prof.avatarWarpPts)) {
+      el.style.borderRadius = "0";
+      el.style.clipPath = pointsToClipPath(prof.avatarWarpPts);
+    } else {
+      el.classList.add(`pfp-shape-${shape}`);
+    }
+  }
+
+  const prevSyncAvatars = window.syncAvatars;
+  window.syncAvatars = function () {
+    if (typeof prevSyncAvatars === "function") prevSyncAvatars();
+    if (playerProfile) {
+      applyShapeToAvatarElement($("banner-avatar-img"), playerProfile);
+    }
+  };
+
+  const prevUpdShapes = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpdShapes === "function") prevUpdShapes();
+    if (playerProfile) {
+      applyShapeToAvatarElement($("banner-avatar-img"), playerProfile);
+
+      // Apply shapes to Friends Card avatar images too
+      const fList = Array.isArray(playerProfile.friends) ? playerProfile.friends : [];
+      Array.from($("friends-scroll-track")?.querySelectorAll(".friend-tile-btn") || []).forEach((btn, idx) => {
+        const fUid = fList[idx];
+        const fp = fUid === myUid ? myOwnProfile : roomProfiles?.get(fUid);
+        const img = btn.querySelector("img.friend-tile-avatar");
+        if (img && fp) applyShapeToAvatarElement(img, fp);
+      });
+    }
   };
 
   if (playerProfile) window.updateVisuals();
