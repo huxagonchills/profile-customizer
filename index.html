@@ -10889,205 +10889,6 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   setInterval(decorateMentionsAndBotMessages, 300);
 })();
 </script>
-<!-- === BATCH 2 PART 1: 2-COLOR GRADIENTS, SKETCHBOOK CLEAR, TAB TITLE/FAVICON & FEED EDIT === -->
-<style>
-.feed-edited-tag {
-  font-size: .72rem;
-  opacity: .72;
-  font-style: italic;
-  margin-left: 4px;
-}
-
-.feed-edit-btn {
-  margin-left: 6px;
-  padding: 2px 7px;
-  font-size: .72rem;
-  border-radius: 6px;
-  border: 1px solid currentColor;
-  background: transparent;
-  color: inherit;
-  cursor: pointer;
-}
-</style>
-
-<script>
-(() => {
-  // 1. 2-Color Card Gradients (#3)
-  const gradStyle = document.createElement("style");
-  gradStyle.id = "pc-card-gradient-style";
-  document.head.appendChild(gradStyle);
-
-  const cardOpRow = $("in-card-opacity")?.closest("tr");
-  if (cardOpRow && !$("in-card-grad-enabled")) {
-    cardOpRow.insertAdjacentHTML("afterend", `
-      <tr>
-        <td class="settings-label-cell">2-Color Card Gradient<span class="settings-desc">Blend a second color across profile cards</span></td>
-        <td class="settings-action-cell">
-          <select id="in-card-grad-enabled" class="pattern-select">
-            <option value="off">Off</option>
-            <option value="linear">Linear</option>
-            <option value="radial">Radial</option>
-          </select>
-        </td>
-      </tr>
-      <tr>
-        <td class="settings-label-cell">Gradient Color & Angle<span class="settings-desc">Second color and rotation angle</span></td>
-        <td class="settings-action-cell">
-          <div class="color-control-wrap" style="gap:6px">
-            <input id="in-card-grad-col2" class="color-swatch-input" type="color" value="#60a5fa">
-            <input id="in-card-grad-angle" type="range" min="0" max="360" value="135" style="width:90px">
-          </div>
-        </td>
-      </tr>
-    `);
-
-    const syncGradInputs = () => {
-      if (!playerProfile || viewingUid) return;
-      playerProfile.cardGrad = {
-        mode: $("in-card-grad-enabled").value,
-        col2: $("in-card-grad-col2").value,
-        angle: Number($("in-card-grad-angle").value) || 135
-      };
-      applyCardGradient();
-      saveAll(true);
-    };
-
-    $("in-card-grad-enabled").onchange = syncGradInputs;
-    $("in-card-grad-col2").oninput = syncGradInputs;
-    $("in-card-grad-angle").oninput = syncGradInputs;
-  }
-
-  function applyCardGradient() {
-    const g = playerProfile?.cardGrad;
-    if (!g || g.mode === "off") {
-      gradStyle.textContent = "";
-      return;
-    }
-    const c1 = playerProfile?.cardBg || "#ffffff";
-    const c2 = g.col2 || "#60a5fa";
-    const angle = Number(g.angle) || 135;
-    const bg = g.mode === "radial"
-      ? `radial-gradient(circle at top left, ${c1}, ${c2})`
-      : `linear-gradient(${angle}deg, ${c1}, ${c2})`;
-
-    gradStyle.textContent = `
-      #profile-view .panel-card {
-        background-image: ${bg} !important;
-      }
-    `;
-  }
-
-  // 2. Sketchbook Clear Page Button (#10 - only page clear)
-  function ensureSketchClearBtn() {
-    const modal = $("sketchbook-modal") || document.querySelector("[id*='sketch'][class*='modal']");
-    if (!modal || $("sb-clear-page-btn")) return;
-    const actions = modal.querySelector(".modal-actions, .sb-toolbar, .sketch-actions") || modal.firstElementChild;
-    if (!actions) return;
-
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.id = "sb-clear-page-btn";
-    btn.className = "btn mini-reset-btn";
-    btn.textContent = "Clear Page";
-    btn.onclick = () => {
-      const canvas = modal.querySelector("canvas");
-      if (!canvas) return;
-      const c = canvas.getContext("2d");
-      c.clearRect(0, 0, canvas.width, canvas.height);
-      canvas.dispatchEvent(new Event("change", { bubbles: true }));
-      canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
-    };
-    actions.appendChild(btn);
-  }
-
-  // 3. Dynamic Tab Title & Avatar Favicon (#14)
-  const baseTitle = document.title;
-  const origFaviconHref = document.querySelector('link[rel*="icon"]')?.href || "";
-
-  function syncTabMeta() {
-    const prof = viewingUid ? roomProfiles?.get(viewingUid) : playerProfile;
-    const name = prof?.username;
-    document.title = name ? `${name}'s Profile` : baseTitle;
-
-    const iconLink = document.querySelector('link[rel*="icon"]');
-    if (!iconLink) return;
-    const avatarUrl = prof?.avatarUrl || prof?.photoUrl;
-    if (avatarUrl) {
-      iconLink.href = avatarUrl;
-    } else if (origFaviconHref) {
-      iconLink.href = origFaviconHref;
-    }
-  }
-
-  // 4. Feed Post Editing with "(edited)" (#15)
-  function wireFeedEditing() {
-    const list = $("feed-posts-list");
-    if (!list || viewingUid) return;
-
-    list.querySelectorAll("[data-post-id], .feed-post").forEach((postEl, idx) => {
-      if (postEl.dataset.editWired === "1") return;
-      const bodyEl = postEl.querySelector(".feed-post-body") || postEl;
-      const postId = postEl.dataset.postId || String(idx);
-      const isOwn = postEl.dataset.authorUid ? postEl.dataset.authorUid === myUid : !viewingUid;
-      if (!isOwn) return;
-
-      postEl.dataset.editWired = "1";
-      const editBtn = document.createElement("button");
-      editBtn.type = "button";
-      editBtn.className = "feed-edit-btn";
-      editBtn.textContent = "Edit";
-      editBtn.onclick = () => {
-        const currentText = postEl.dataset.rawText || bodyEl.textContent.replace(/\(edited\)\s*$/i, "").trim();
-        const nextText = prompt("Edit your post:", currentText);
-        if (nextText === null) return;
-        const trimmed = nextText.trim();
-        if (!trimmed || trimmed === currentText) return;
-
-        postEl.dataset.rawText = trimmed;
-        bodyEl.textContent = trimmed;
-        if (!bodyEl.querySelector(".feed-edited-tag")) {
-          const tag = document.createElement("span");
-          tag.className = "feed-edited-tag";
-          tag.textContent = "(edited)";
-          bodyEl.appendChild(tag);
-        }
-
-        const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
-        if (myUid && typeof firebase !== "undefined" && firebase.apps?.length) {
-          firebase.database().ref(`rooms/${activeRoom}/feed/${myUid}/${postId}`).update({
-            text: trimmed,
-            edited: true,
-            editedAt: Date.now()
-          }).catch(() => {});
-        }
-      };
-
-      bodyEl.appendChild(editBtn);
-    });
-  }
-
-  const prevUpd = window.updateVisuals;
-  window.updateVisuals = function () {
-    if (typeof prevUpd === "function") prevUpd();
-    const g = playerProfile?.cardGrad;
-    if ($("in-card-grad-enabled") && g) {
-      $("in-card-grad-enabled").value = g.mode || "off";
-      $("in-card-grad-col2").value = g.col2 || "#60a5fa";
-      $("in-card-grad-angle").value = g.angle ?? 135;
-    }
-    applyCardGradient();
-    syncTabMeta();
-    ensureSketchClearBtn();
-    wireFeedEditing();
-  };
-
-  setInterval(() => {
-    syncTabMeta();
-    ensureSketchClearBtn();
-    wireFeedEditing();
-  }, 600);
-})();
-</script>
 <!-- === BATCH 2 PART 2: AUTO-IDLE AFK DETECTION, CARD HEADER ALIGNMENT & MM/DD BIRTHDAY CHIP === -->
 <style>
 #info-birthday-pill.is-birthday-today {
@@ -12609,6 +12410,135 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
 
   if (playerProfile) {
     styleInfoItemsAsColoredPlainText();
+  }
+})();
+</script>
+<!-- === CLEAN REPLACEMENT: PLAIN TEXT INFO + PROPER FEED EDIT BUTTON === -->
+<style>
+#info-panel-body {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 5px !important;
+}
+#info-panel-body > * {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+}
+.feed-edit-icon-btn {
+  padding: 4px 9px;
+  font-size: 0.74rem;
+  font-weight: 800;
+  border-radius: 8px;
+  border: 1.5px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  margin-right: 6px;
+}
+.feed-edited-tag {
+  font-size: 0.74rem;
+  font-style: italic;
+  opacity: 0.72;
+  margin-left: 6px;
+}
+</style>
+
+<script>
+(() => {
+  // 1. Cleanly place "Edit" button beside the trash button (never inside the post text)
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+
+    const listEl = $("feed-posts-list");
+    if (!listEl || !playerProfile?.fd?.posts) return;
+
+    const posts = playerProfile.fd.posts;
+    Array.from(listEl.children).forEach((cardEl, idx) => {
+      const postObj = posts[idx];
+      if (!postObj) return;
+
+      // Remove any accidental inline Edit buttons inside text
+      cardEl.querySelectorAll(".feed-edit-btn").forEach((b) => b.remove());
+
+      const bodyEl = cardEl.querySelector(".feed-post-body") || cardEl;
+      if (postObj.edited && !bodyEl.querySelector(".feed-edited-tag")) {
+        const tag = document.createElement("span");
+        tag.className = "feed-edited-tag";
+        tag.textContent = "(edited)";
+        bodyEl.appendChild(tag);
+      }
+
+      const canEdit = !viewingUid || postObj.senderUid === myUid;
+      if (canEdit && !cardEl.querySelector(".feed-edit-icon-btn")) {
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "feed-edit-icon-btn";
+        editBtn.textContent = "Edit";
+
+        editBtn.onclick = (e) => {
+          e.stopPropagation();
+          const currentText = postObj.text || "";
+          const updated = prompt("Edit feed message:", currentText);
+          if (updated === null) return;
+          const trimmed = updated.trim();
+          if (!trimmed || trimmed === currentText) return;
+
+          postObj.text = trimmed;
+          postObj.edited = true;
+          postObj.editedAt = Date.now();
+
+          window.renderFeed();
+          if (!viewingUid && typeof saveAll === "function") {
+            saveAll(true);
+          } else if (viewingUid && typeof firebase !== "undefined" && firebase.apps?.length) {
+            const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+            firebase.database().ref(`rooms/${activeRoom}/profiles/${viewingUid}/fd/posts`).set(playerProfile.fd.posts);
+          }
+        };
+
+        const trashBtn = cardEl.querySelector("button");
+        if (trashBtn && trashBtn.parentNode) {
+          trashBtn.parentNode.insertBefore(editBtn, trashBtn);
+        } else {
+          cardEl.appendChild(editBtn);
+        }
+      }
+    });
+  };
+
+  // 2. Force all Info Card items to render as plain text in your Info text color
+  function forcePlainInfoText() {
+    const infoBody = $("info-panel-body");
+    if (!infoBody || !playerProfile) return;
+    const col = playerProfile.info?.tcol || "#111111";
+    infoBody.style.color = col;
+    Array.from(infoBody.children).forEach((el) => {
+      el.style.background = "transparent";
+      el.style.border = "none";
+      el.style.boxShadow = "none";
+      el.style.padding = "0";
+      el.style.color = col;
+    });
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    forcePlainInfoText();
+    if (typeof window.renderFeed === "function") window.renderFeed();
+  };
+
+  if (playerProfile) {
+    forcePlainInfoText();
+    if (typeof window.renderFeed === "function") window.renderFeed();
   }
 })();
 </script>
