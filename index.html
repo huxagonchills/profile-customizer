@@ -12097,3 +12097,400 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (MASTER GRADIENTS, ALL HEADER ALIGNMENTS, INFO LABELS, FEED EDIT & THUMBS-UP FIX) === -->
+<style>
+.feed-edit-btn {
+  margin-left: 8px;
+  padding: 1px 7px;
+  font-size: 0.72rem;
+  font-weight: 800;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  opacity: 0.85;
+}
+.feed-edit-btn:hover {
+  opacity: 1;
+}
+.feed-edited-tag {
+  font-size: 0.72rem;
+  font-style: italic;
+  opacity: 0.75;
+  margin-left: 5px;
+}
+</style>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Move 2-Color Card Gradient Controls Into "Master Theme Controls -> All Colors & Borders"
+  // =========================================================================
+  const mstColorsTbody = document.querySelector("#master-theme-cat details.sub-category:first-of-type tbody");
+  const gradModeRow = $("vis-grad-mode")?.closest("tr");
+  const gradAngRow = $("vis-grad-ang")?.closest("tr");
+
+  if (mstColorsTbody && gradModeRow && gradAngRow) {
+    mstColorsTbody.appendChild(gradModeRow);
+    mstColorsTbody.appendChild(gradAngRow);
+  }
+
+  // =========================================================================
+  // 2. Fix Header Alignment on ALL Cards (Including Song Player, Gallery & Feed)
+  // =========================================================================
+  const ALL_HEADER_IDS = [
+    "bio-panel-header",
+    "info-panel-header",
+    "slamo-panel-header",
+    "sb-panel-header",
+    "music-panel-header",
+    "gallery-panel-header",
+    "feed-panel-header",
+    "poll-panel-header",
+    "links-panel-header"
+  ];
+
+  function fixAllCardHeaderAlignments() {
+    if (!playerProfile) return;
+    const align = playerProfile.hdrAlign || "left";
+
+    ALL_HEADER_IDS.forEach((id) => {
+      const hdr = $(id);
+      if (!hdr) return;
+
+      // Find the title element (first non-pattern child, whether <span> or <div>)
+      const nonPatChildren = Array.from(hdr.children).filter(
+        (ch) => !ch.classList.contains("card-hdr-pat")
+      );
+      if (!nonPatChildren.length) return;
+
+      const titleEl = nonPatChildren[0];
+      const extraControls = nonPatChildren.slice(1);
+
+      hdr.style.position = "relative";
+      hdr.style.display = "flex";
+      hdr.style.alignItems = "center";
+
+      if (align === "center") {
+        hdr.style.justifyContent = "center";
+        titleEl.style.flex = "1";
+        titleEl.style.textAlign = "center";
+        titleEl.style.margin = "0";
+        if (extraControls.length) {
+          extraControls.forEach((ctrl) => {
+            ctrl.style.position = "absolute";
+            ctrl.style.right = "14px";
+          });
+        }
+      } else if (align === "right") {
+        hdr.style.justifyContent = "flex-end";
+        titleEl.style.flex = "1";
+        titleEl.style.textAlign = "right";
+        titleEl.style.margin = "0";
+        if (extraControls.length) {
+          extraControls.forEach((ctrl) => {
+            ctrl.style.position = "static";
+            ctrl.style.marginLeft = "10px";
+          });
+        }
+      } else {
+        hdr.style.justifyContent = "space-between";
+        titleEl.style.flex = "0 1 auto";
+        titleEl.style.textAlign = "left";
+        titleEl.style.margin = "0";
+        extraControls.forEach((ctrl) => {
+          ctrl.style.position = "static";
+          ctrl.style.marginLeft = "";
+        });
+      }
+    });
+  }
+
+  // =========================================================================
+  // 3. Consistent "Country:", "Gender:", "Joined:", and "Birthday:" Info Chips
+  // =========================================================================
+  function formatConsistentInfoChips() {
+    const infoBody = $("info-panel-body");
+    if (!infoBody || !playerProfile) return;
+
+    const pi = playerProfile.personalInfo || {};
+    const country = (pi.country || "").trim();
+    const rawGender = pi.gender === "Custom" ? (pi.customGender || "").trim() : (pi.gender || "").trim();
+    const showGender = rawGender && rawGender !== "Prefer not to say" ? rawGender : "";
+
+    infoBody.querySelectorAll(".info-chip").forEach((chip) => {
+      if (chip.id === "info-views-pill" || chip.id === "info-birthday-pill") return;
+      const txt = chip.textContent.trim();
+
+      if (country && txt === country) {
+        chip.textContent = `Country: ${country}`;
+      } else if (showGender && txt === showGender) {
+        chip.textContent = `Gender: ${showGender}`;
+      } else if (txt.startsWith("Joined ") && !txt.startsWith("Joined:")) {
+        chip.textContent = `Joined: ${txt.slice("Joined ".length)}`;
+      }
+    });
+  }
+
+  // =========================================================================
+  // 4. Working Feed Post "Edit" Button + "(edited)" Tag
+  // =========================================================================
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+
+    const listEl = $("feed-posts-list");
+    if (!listEl || !playerProfile?.fd?.posts) return;
+
+    const posts = playerProfile.fd.posts;
+    const postCards = Array.from(listEl.children);
+
+    postCards.forEach((cardEl, idx) => {
+      const postObj = posts[idx];
+      if (!postObj) return;
+
+      const bodyEl = cardEl.querySelector(".feed-post-body") || cardEl;
+
+      // Show "(edited)" tag if post has been edited
+      if (postObj.edited && !bodyEl.querySelector(".feed-edited-tag")) {
+        const tag = document.createElement("span");
+        tag.className = "feed-edited-tag";
+        tag.textContent = "(edited)";
+        bodyEl.appendChild(tag);
+      }
+
+      // Allow editing if you authored the post OR you own this profile wall
+      const canEdit = !viewingUid || postObj.senderUid === myUid;
+      if (canEdit && !cardEl.querySelector(".feed-edit-btn")) {
+        const editBtn = document.createElement("button");
+        editBtn.type = "button";
+        editBtn.className = "feed-edit-btn";
+        editBtn.textContent = "Edit";
+
+        editBtn.onclick = (e) => {
+          e.stopPropagation();
+          const currentText = postObj.text || "";
+          const updated = prompt("Edit feed message:", currentText);
+          if (updated === null) return;
+          const trimmed = updated.trim();
+          if (!trimmed || trimmed === currentText) return;
+
+          postObj.text = trimmed;
+          postObj.edited = true;
+          postObj.editedAt = Date.now();
+
+          window.renderFeed();
+          if (!viewingUid && typeof saveAll === "function") {
+            saveAll(true);
+          } else if (viewingUid && typeof firebase !== "undefined" && firebase.apps?.length) {
+            const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+            firebase.database().ref(`rooms/${activeRoom}/profiles/${viewingUid}/fd/posts`).set(playerProfile.fd.posts);
+          }
+        };
+
+        const hdrRow = cardEl.querySelector(".feed-post-hdr") || bodyEl;
+        hdrRow.appendChild(editBtn);
+      }
+    });
+  };
+
+  // =========================================================================
+  // 5. Proper Thumbs-Up Icon (Fist + Thumb on Side, Not Center) & Working Chat Reactions
+  // =========================================================================
+  function drawCleanThumbsUp(c, sz = 14) {
+    if (!c) return;
+    c.width = sz;
+    c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+
+    // Blue cuff on the left
+    x.fillStyle = "#1d4ed8";
+    x.beginPath();
+    x.roundRect(1.5, 7, 3, 6.5, 1);
+    x.fill();
+
+    // Hand/palm + thumb sticking up on the left side of the fist
+    x.fillStyle = "#3b82f6";
+    x.beginPath();
+    x.roundRect(5, 6.5, 8.5, 7, 2);
+    x.fill();
+
+    // Thumb angled up-right from the left edge of the fist
+    x.beginPath();
+    x.moveTo(5.5, 7);
+    x.lineTo(7.2, 2.2);
+    x.quadraticCurveTo(8.8, 1.8, 9.2, 3.2);
+    x.lineTo(8.4, 7);
+    x.closePath();
+    x.fill();
+
+    // Subtle finger creases on the right side
+    x.strokeStyle = "#1e40af";
+    x.lineWidth = 0.9;
+    x.beginPath();
+    x.moveTo(10.5, 8.6); x.lineTo(13.2, 8.6);
+    x.moveTo(10.5, 10.4); x.lineTo(13.2, 10.4);
+    x.moveTo(10.5, 12.1); x.lineTo(13.2, 12.1);
+    x.stroke();
+
+    x.restore();
+  }
+
+  function drawSlamoFace(c, sz = 14) {
+    if (!c) return;
+    c.width = sz;
+    c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+
+    x.fillStyle = "#d8d8d8";
+    x.beginPath(); x.roundRect(1, 1, 14, 14, 3.5); x.fill();
+    x.strokeStyle = "#888"; x.lineWidth = 0.8; x.stroke();
+    x.fillStyle = "#111";
+    x.fillRect(4, 5, 1.5, 4.5); x.fillRect(2.5, 6.5, 4.5, 1.5);
+    x.fillRect(10.5, 5.5, 1.5, 4.5); x.fillRect(9, 7, 4.5, 1.5);
+    x.fillRect(6.5, 10.2, 1.1, 1.6); x.fillRect(8.4, 10.2, 1.1, 1.6); x.fillRect(7.2, 11.4, 1.6, 1.1);
+    x.restore();
+  }
+
+  function drawAnySticker(c, type, sz = 14) {
+    if (!c) return;
+    if (type === "up") { drawCleanThumbsUp(c, sz); return; }
+    if (type === "slamo") { drawSlamoFace(c, sz); return; }
+
+    c.width = sz; c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+
+    if (type === "heart") {
+      x.fillStyle = "#ef4444";
+      x.beginPath();
+      x.moveTo(8, 14);
+      x.bezierCurveTo(2, 9.5, 1.5, 4.5, 5, 3.2);
+      x.bezierCurveTo(6.8, 2.5, 8, 4.2, 8, 5.2);
+      x.bezierCurveTo(8, 4.2, 9.2, 2.5, 11, 3.2);
+      x.bezierCurveTo(14.5, 4.5, 14, 9.5, 8, 14);
+      x.fill();
+    } else if (type === "star") {
+      x.fillStyle = "#f59e0b";
+      x.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a1 = ((i * 72 - 90) * Math.PI) / 180;
+        const a2 = ((i * 72 - 54) * Math.PI) / 180;
+        if (i === 0) x.moveTo(8 + Math.cos(a1) * 6.5, 8 + Math.sin(a1) * 6.5);
+        else x.lineTo(8 + Math.cos(a1) * 6.5, 8 + Math.sin(a1) * 6.5);
+        x.lineTo(8 + Math.cos(a2) * 2.8, 8 + Math.sin(a2) * 2.8);
+      }
+      x.closePath();
+      x.fill();
+    }
+    x.restore();
+  }
+
+  // Redraw any open context menu's "React with Like" icon + reaction pills on messages
+  const STICKER_DEFS = [
+    { id: "heart", title: "React with Heart" },
+    { id: "star", title: "React with Star" },
+    { id: "slamo", title: "React with Slamo" },
+    { id: "up", title: "React with Like" }
+  ];
+
+  let cachedRoomChat = [];
+  let activeWatchedRoom = "";
+
+  function toggleChatSticker(fbKey, stickerId) {
+    if (!fbKey || !myUid || typeof firebase === "undefined" || !firebase.apps?.length) return;
+    const room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+    const ref = firebase.database().ref(`rooms/${room}/chat/${fbKey}/reactions/${stickerId}/${myUid}`);
+    ref.once("value", (snap) => {
+      if (snap.exists()) ref.remove();
+      else ref.set(true);
+    });
+  }
+
+  function renderAllChatReactionPills() {
+    const ul = $("room-chat-messages");
+    if (!ul) return;
+    const lis = Array.from(ul.querySelectorAll(".chat-msg-line"));
+
+    lis.forEach((li, idx) => {
+      const msg = cachedRoomChat[idx];
+      if (!msg || !msg.fbKey) return;
+      li.dataset.fbKey = msg.fbKey;
+
+      const rxData = msg.reactions || {};
+      let bar = li.querySelector(".chat-rx-bar");
+      if (!bar) {
+        bar = document.createElement("span");
+        bar.className = "chat-rx-bar";
+        li.appendChild(bar);
+      }
+      bar.innerHTML = "";
+
+      STICKER_DEFS.forEach(({ id }) => {
+        const uids = Object.keys(rxData[id] || {});
+        if (!uids.length) return;
+
+        const pill = document.createElement("button");
+        pill.type = "button";
+        pill.className = `chat-rx-pill ${uids.includes(myUid) ? "active" : ""}`;
+        pill.innerHTML = `<canvas width="12" height="12"></canvas><span>${uids.length}</span>`;
+        drawAnySticker(pill.querySelector("canvas"), id, 12);
+        pill.onclick = (e) => {
+          e.stopPropagation();
+          toggleChatSticker(msg.fbKey, id);
+        };
+        bar.appendChild(pill);
+      });
+    });
+
+    // Also update the popup context menu's "React with Like" button if currently open
+    const likeMenuBtn = document.querySelector("#chat-msg-context-menu button[title='React with Like'] canvas");
+    if (likeMenuBtn) drawCleanThumbsUp(likeMenuBtn, 16);
+  }
+
+  // Keep Firebase chat listener synced for reactions
+  function pollChatReactionsSync() {
+    if (typeof firebase !== "undefined" && firebase.apps?.length) {
+      const room = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      if (room !== activeWatchedRoom) {
+        if (activeWatchedRoom) firebase.database().ref(`rooms/${activeWatchedRoom}/chat`).limitToLast(100).off();
+        activeWatchedRoom = room;
+        firebase.database().ref(`rooms/${room}/chat`).limitToLast(100).on("value", (snap) => {
+          const val = snap.val() || {};
+          cachedRoomChat = Object.entries(val)
+            .map(([fbKey, m]) => ({ fbKey, ...(m || {}) }))
+            .sort((a, b) => (a.ts || 0) - (b.ts || 0));
+          renderAllChatReactionPills();
+        });
+      }
+    }
+    renderAllChatReactionPills();
+    requestAnimationFrame(pollChatReactionsSync);
+  }
+  requestAnimationFrame(pollChatReactionsSync);
+
+  // Hook into updateVisuals so header alignments & Info labels always apply cleanly
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    fixAllCardHeaderAlignments();
+    formatConsistentInfoChips();
+    if (typeof window.renderFeed === "function") window.renderFeed();
+  };
+
+  if (playerProfile) {
+    fixAllCardHeaderAlignments();
+    formatConsistentInfoChips();
+    if (typeof window.renderFeed === "function") window.renderFeed();
+  }
+})();
+</script>
