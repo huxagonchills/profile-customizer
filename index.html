@@ -11469,3 +11469,158 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   };
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PRE-LOADED MSN EMOTICONS SET — 76 SHORTCUTS) === -->
+<script>
+(() => {
+  const MSN_EMOTICONS_SET = [
+    { changeFrom: "(ap)", changeTo: "airplane.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(A)", changeTo: "angel.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":@", changeTo: "angry-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(au)", changeTo: "auto.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "8o|", changeTo: "baring-teeth-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(brb)", changeTo: "be-right-back.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(B)", changeTo: "beer-mug.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(^)", changeTo: "birthday-cake.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(bah)", changeTo: "black-sheep.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(||)", changeTo: "bowl.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(Z)", changeTo: "boy.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(U)", changeTo: "broken-heart.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "('.')", changeTo: "bunny.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(P)", changeTo: "camera.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(@)", changeTo: "cat-face.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(O)", changeTo: "clock.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(C)", changeTo: "coffee-cup.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(co)", changeTo: "computer.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":S", changeTo: "confused-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":'(", changeTo: "crying-face.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(6)", changeTo: "devil.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":|", changeTo: "disappointed-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(&)", changeTo: "dog-face.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":-#", changeTo: "dont-tell-anyone-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(E)", changeTo: "e-mail.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":$", changeTo: "embarrassed-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "8-)", changeTo: "eye-rolling-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(~)", changeTo: "filmstrip.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(G)", changeTo: "gift-with-a-bow.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(X)", changeTo: "girl.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(nnh)", changeTo: "goat.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(h5)", changeTo: "high-five.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(H)", changeTo: "hot-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":^)", changeTo: "i-dont-know-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(ip)", changeTo: "island-with-a-palm-tree.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "({)", changeTo: "left-hug.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(I)", changeTo: "light-bulb.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(li)", changeTo: "lightning.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(D)", changeTo: "martini-glass.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(M)", changeTo: "messenger.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(mp)", changeTo: "mobile-phone.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(mo)", changeTo: "money.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "8-|", changeTo: "nerd-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(8)", changeTo: "note.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":D", changeTo: "open-mouthed-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "<:o)", changeTo: "party-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(pi)", changeTo: "pizza.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(pl)", changeTo: "plate.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(R)", changeTo: "rainbow.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(L)", changeTo: "red-heart.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(K)", changeTo: "red-lips.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(F)", changeTo: "red-rose.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(})", changeTo: "right-hug.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":(", changeTo: "sad-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "^o)", changeTo: "sarcastic-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":-*", changeTo: "secret-telling-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "+o(", changeTo: "sick-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(S)", changeTo: "sleeping-half-moon.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "|-)", changeTo: "sleepy-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":P", changeTo: "smile-with-tongue-out.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":)", changeTo: "smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(sn)", changeTo: "snail.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(so)", changeTo: "soccer-ball.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(*)", changeTo: "star.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(st)", changeTo: "storm-cloud.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(#)", changeTo: "sun.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":-O", changeTo: "surprised-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(T)", changeTo: "telephone-receiver.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "*-)", changeTo: "thinking-smile.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(Y)", changeTo: "thumbs-down.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(N)", changeTo: "thumbs-up.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(tu)", changeTo: "turtle.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(um)", changeTo: "umbrella.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ":[", changeTo: "vampire-bat.png", insideSet: "MSN Emoticons" },
+    { changeFrom: "(W)", changeTo: "wilted-rose.png", insideSet: "MSN Emoticons" },
+    { changeFrom: ";)", changeTo: "winking-smile.png", insideSet: "MSN Emoticons" }
+  ];
+
+  const AE_RULES_LS = "pc_saved_auto_emoji_rules_v1";
+  const AE_PREFS_LS = "pc_auto_emoji_prefs_v1";
+
+  function mergeBuiltInMsnRules(existingList) {
+    const clean = (Array.isArray(existingList) ? existingList : []).filter(
+      (r) => r && r.changeFrom && r.changeTo && r.insideSet && r.insideSet.trim()
+    );
+    const seen = new Set(clean.map((r) => `${r.insideSet.trim()}::${r.changeFrom}`));
+    const merged = [...clean];
+    MSN_EMOTICONS_SET.forEach((item) => {
+      const key = `${item.insideSet}::${item.changeFrom}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        merged.push({ ...item });
+      }
+    });
+    return merged;
+  }
+
+  let initialSaved = [];
+  try {
+    initialSaved = JSON.parse(localStorage.getItem(AE_RULES_LS) || "[]");
+  } catch (e) {}
+
+  window.AUTO_EMOJI_RULES = mergeBuiltInMsnRules(
+    Array.isArray(window.AUTO_EMOJI_RULES) && window.AUTO_EMOJI_RULES.length
+      ? window.AUTO_EMOJI_RULES
+      : initialSaved
+  );
+  try {
+    localStorage.setItem(AE_RULES_LS, JSON.stringify(window.AUTO_EMOJI_RULES));
+  } catch (e) {}
+
+  // Ensure "MSN Emoticons" appears immediately in the Auto-Emoji Set dropdown & Owner list
+  const setSelEl = $("qb-auto-emoji-set");
+  const toggleEl = $("qb-auto-emoji-toggle");
+  const setRowEl = $("qb-auto-emoji-set-row");
+
+  function refreshMsnSetUi() {
+    window.AUTO_EMOJI_RULES = mergeBuiltInMsnRules(window.AUTO_EMOJI_RULES);
+    const sets = Array.from(new Set(window.AUTO_EMOJI_RULES.map((r) => r.insideSet.trim())));
+
+    let prefs = { enabled: "off", activeSet: "MSN Emoticons" };
+    try {
+      prefs = { ...prefs, ...JSON.parse(localStorage.getItem(AE_PREFS_LS) || "{}") };
+    } catch (e) {}
+
+    if (setSelEl) {
+      const cur = setSelEl.value || prefs.activeSet;
+      setSelEl.innerHTML = "";
+      sets.forEach((s) => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        setSelEl.appendChild(opt);
+      });
+      setSelEl.value = sets.includes(cur) ? cur : "MSN Emoticons";
+      prefs.activeSet = setSelEl.value;
+      try {
+        localStorage.setItem(AE_PREFS_LS, JSON.stringify(prefs));
+      } catch (e) {}
+    }
+
+    const isOn = (toggleEl?.value || prefs.enabled) === "on";
+    setRowEl?.classList.toggle("hidden", !isOn);
+    $("view-ae-contents-btn")?.classList.toggle("hidden", !isOn);
+  }
+
+  toggleEl?.addEventListener("change", refreshMsnSetUi);
+  $("menu-qb-btn")?.addEventListener("click", () => setTimeout(refreshMsnSetUi, 35));
+  refreshMsnSetUi();
+})();
+</script>
