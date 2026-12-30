@@ -7356,10 +7356,6 @@ body.has-global-ticker #pbg-pattern-wrap {
 </script>
 <!-- === CLEAN 6-PART UPDATE — PART 1 OF 6: STYLES & MODALS === -->
 <style>
-/* Lock Room UI to global-lobby */
-.mp-room-bar, .rooms-dir-wrap {
-  display: none !important;
-}
 
 /* Gray out blocked users on the sidebar until unblocked */
 .profile-row.is-blocked-user {
@@ -8993,5 +8989,337 @@ window.SLAMO_RANKS_LIST = [
   if (playerProfile && typeof window.updateVisuals === "function") {
     window.updateVisuals();
   }
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (GALLERY UNDER FEED, SLAMO RESET/RANKS & AUTO-EMOJI SYSTEM) === -->
+<style>
+.inline-custom-emote {
+  height: 1.35em;
+  width: auto;
+  vertical-align: -0.28em;
+  display: inline-block;
+  margin: 0 1px;
+}
+</style>
+
+<script>
+(() => {
+  // =========================================================================
+  // EDIT YOUR AUTO-EMOJI / TEXT & IMAGE REPLACEMENT RULES RIGHT HERE:
+  // Example: { changeFrom: ":)", changeTo: "🙂", insideSet: "Regular Emojis" }
+  // Example with image file: { changeFrom: ":slamo:", changeTo: "slamo.webp", insideSet: "Site Stickers" }
+  window.AUTO_EMOJI_RULES = [
+    { changeFrom: "", changeTo: "", insideSet: "" }
+  ];
+  // =========================================================================
+
+  // --- 1. Move Gallery Card Under the Feed ---
+  const feedSec = $("feed-section");
+  const galCard = $("profile-gallery-card");
+  if (feedSec && galCard) {
+    feedSec.insertAdjacentElement("afterend", galCard);
+  }
+
+  // --- 2. Update Your 18 Slamo Rank Titles + Live Real-Time Click Tracking & Full Reset ---
+  window.SLAMO_RANKS_LIST = [
+    [0, "Slamo Observer"],
+    [5, "Slamo Beginner"],
+    [10, "Slamo Novice"],
+    [25, "Casual Squisher"],
+    [50, "Slamo Regular"],
+    [100, "Apprentice Squisher"],
+    [250, "Skilled Squisher"],
+    [500, "Certified Squisher"],
+    [1000, "Dedicated Squisher"],
+    [2500, "Slamo Enthusiast"],
+    [5000, "Veteran Squisher"],
+    [10000, "Master of Squish"],
+    [25000, "Elite Squishmaker"],
+    [50000, "Grand Slamo Architect"],
+    [100000, "Mythic Squisher"],
+    [250000, "Ascended Slamo Deity"],
+    [500000, "Transcendent Slamo Sovereign"],
+    [1000000, "Eternal Slamo Overlord"]
+  ];
+
+  function computeSlamoRank(clicks) {
+    let title = window.SLAMO_RANKS_LIST[0][1];
+    for (const [req, lbl] of window.SLAMO_RANKS_LIST) {
+      if (clicks >= req) title = lbl;
+    }
+    return title;
+  }
+
+  function refreshLiveSlamoRankUI(explicitClicks) {
+    const clicks = explicitClicks !== undefined
+      ? explicitClicks
+      : (Number(localStorage.getItem("pc_my_slamo_clicks_v1") || 0) || 0);
+    const rankPill = $("slamo-personal-rank-pill");
+    if (rankPill) {
+      rankPill.textContent = computeSlamoRank(clicks);
+      rankPill.style.color = playerProfile?.slamo?.txt || "#111111";
+    }
+    const myTag = $("slamo-my-clicks-tag");
+    if (myTag) {
+      myTag.textContent = `Your clicks: ${clicks.toLocaleString()}`;
+    }
+  }
+
+  // Update rank pill instantaneously on every Slamo click
+  $("slamo-click-target")?.addEventListener("click", () => {
+    setTimeout(() => {
+      const latest = Number(localStorage.getItem("pc_my_slamo_clicks_v1") || 0) || 0;
+      refreshLiveSlamoRankUI(latest);
+    }, 10);
+  });
+
+  // Fix Owner "Reset Counter" so it wipes global counter, leaderboard, badges AND personal rank titles
+  const oldRstBtn = $("reset-slamo-counter-btn");
+  if (oldRstBtn) {
+    const cleanRstBtn = oldRstBtn.cloneNode(true);
+    oldRstBtn.parentNode.replaceChild(cleanRstBtn, oldRstBtn);
+
+    let confirmStep = 0;
+    let confirmTimer = null;
+
+    cleanRstBtn.onclick = async () => {
+      if (!verifiedByGoogle) return;
+      clearTimeout(confirmTimer);
+
+      if (confirmStep === 0) {
+        confirmStep = 1;
+        cleanRstBtn.textContent = "Confirm Reset?";
+        cleanRstBtn.style.background = "#fff5f5";
+        confirmTimer = setTimeout(() => {
+          confirmStep = 0;
+          cleanRstBtn.textContent = "Reset Counter";
+          cleanRstBtn.style.background = "";
+        }, 4000);
+        return;
+      }
+
+      confirmStep = 0;
+      cleanRstBtn.textContent = "Reset Counter";
+      cleanRstBtn.style.background = "";
+      window.SLAMO_RESET_IN_PROGRESS = true;
+
+      // Reset all local click counters & global count immediately
+      window.LATEST_SLAMO_COUNT = 0;
+      localStorage.setItem("pc_slamo_count_v2", "0");
+      localStorage.setItem("pc_slamo_backup_v1", "0");
+      localStorage.setItem("pc_my_slamo_clicks_v1", "0");
+
+      if (typeof renderSlamoNumbers === "function") renderSlamoNumbers(0);
+      refreshLiveSlamoRankUI(0);
+
+      // Reset global count & leaderboard in Firebase
+      if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        const fdb = firebase.database();
+        await fdb.ref("globalSlamo/count").set(0).catch(() => {});
+        await fdb.ref("globalSlamo/leaderboard").remove().catch(() => {});
+        await fdb.ref("globalSlamo/lastResetAt").set(Date.now()).catch(() => {});
+      }
+
+      // Remove Milestone 1..10 badges & reset slamoClicks on profile
+      if (myOwnProfile) {
+        myOwnProfile.slamoClicks = 0;
+        myOwnProfile.unlockedBadges = (myOwnProfile.unlockedBadges || []).filter((id) => !id.startsWith("slamo_m_"));
+        myOwnProfile.equippedBadges = (myOwnProfile.equippedBadges || []).filter((id) => !id.startsWith("slamo_m_"));
+        if (myOwnProfile.achDates) {
+          for (let i = 1; i <= 10; i++) delete myOwnProfile.achDates[`slamo_m_${i}`];
+        }
+        if (typeof updateVisuals === "function") updateVisuals();
+        if (typeof saveAll === "function") saveAll(true);
+      }
+
+      setTimeout(() => {
+        window.SLAMO_RESET_IN_PROGRESS = false;
+      }, 1500);
+    };
+  }
+
+  // Sync reset across all connected users so everyone's personal clicks & rank title reset too
+  let lastSeenResetTs = Number(localStorage.getItem("pc_slamo_last_reset_ts") || 0) || 0;
+  let resetListenerAttached = false;
+  function attachSlamoResetSync() {
+    if (!resetListenerAttached && typeof firebase !== "undefined" && firebase.apps?.length) {
+      resetListenerAttached = true;
+      firebase.database().ref("globalSlamo/lastResetAt").on("value", (snap) => {
+        const ts = Number(snap.val()) || 0;
+        if (ts > lastSeenResetTs) {
+          lastSeenResetTs = ts;
+          localStorage.setItem("pc_slamo_last_reset_ts", String(ts));
+          localStorage.setItem("pc_my_slamo_clicks_v1", "0");
+          localStorage.setItem("pc_slamo_count_v2", "0");
+          localStorage.setItem("pc_slamo_backup_v1", "0");
+          window.LATEST_SLAMO_COUNT = 0;
+          if (typeof renderSlamoNumbers === "function") renderSlamoNumbers(0);
+          refreshLiveSlamoRankUI(0);
+        }
+      });
+    }
+    requestAnimationFrame(attachSlamoResetSync);
+  }
+  requestAnimationFrame(attachSlamoResetSync);
+
+  // --- 3. Auto-Emoji / Custom Text & Image Pack System (Default: Off) ---
+  const AE_LS_KEY = "pc_auto_emoji_prefs_v1";
+  let aePrefs = { enabled: "off", activeSet: "" };
+  try {
+    aePrefs = { ...aePrefs, ...JSON.parse(localStorage.getItem(AE_LS_KEY) || "{}") };
+  } catch (e) {}
+
+  function getValidEmojiRules() {
+    return (Array.isArray(window.AUTO_EMOJI_RULES) ? window.AUTO_EMOJI_RULES : []).filter(
+      (r) => r && typeof r.changeFrom === "string" && r.changeFrom.length > 0 && typeof r.changeTo === "string" && r.changeTo.length > 0 && typeof r.insideSet === "string" && r.insideSet.trim().length > 0
+    );
+  }
+
+  function getAvailableSets() {
+    const sets = new Set();
+    getValidEmojiRules().forEach((r) => sets.add(r.insideSet.trim()));
+    return Array.from(sets);
+  }
+
+  // Inject Auto-Emoji Settings into Menu -> Settings (Quality)
+  const qbList = document.querySelector("#qb-modal .qb-scroll-list");
+  if (qbList && !$("qb-auto-emoji-toggle")) {
+    qbList.insertAdjacentHTML("beforeend", `
+      <div class="qb-row">
+        <span>Auto-Emojis</span>
+        <select id="qb-auto-emoji-toggle" class="pattern-select">
+          <option value="off" selected>Off (Default)</option>
+          <option value="on">On</option>
+        </select>
+      </div>
+      <div class="qb-row hidden" id="qb-auto-emoji-set-row">
+        <span>Auto-Emoji Set</span>
+        <select id="qb-auto-emoji-set" class="pattern-select"></select>
+      </div>
+    `);
+
+    const toggleEl = $("qb-auto-emoji-toggle");
+    const setRowEl = $("qb-auto-emoji-set-row");
+    const setSelEl = $("qb-auto-emoji-set");
+
+    function populateEmojiSetsDropdown() {
+      const sets = getAvailableSets();
+      setSelEl.innerHTML = "";
+      if (!sets.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No sets defined yet";
+        setSelEl.appendChild(opt);
+      } else {
+        sets.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          setSelEl.appendChild(opt);
+        });
+        if (aePrefs.activeSet && sets.includes(aePrefs.activeSet)) {
+          setSelEl.value = aePrefs.activeSet;
+        } else {
+          aePrefs.activeSet = sets[0];
+          setSelEl.value = sets[0];
+        }
+      }
+      setRowEl.classList.toggle("hidden", toggleEl.value !== "on");
+    }
+
+    toggleEl.value = aePrefs.enabled || "off";
+    populateEmojiSetsDropdown();
+
+    toggleEl.onchange = () => {
+      aePrefs.enabled = toggleEl.value;
+      populateEmojiSetsDropdown();
+      localStorage.setItem(AE_LS_KEY, JSON.stringify(aePrefs));
+      if (typeof renderChat === "function") renderChat();
+      if (typeof renderFeed === "function") renderFeed();
+      if (typeof updateVisuals === "function") updateVisuals();
+    };
+
+    setSelEl.onchange = () => {
+      aePrefs.activeSet = setSelEl.value;
+      localStorage.setItem(AE_LS_KEY, JSON.stringify(aePrefs));
+      if (typeof renderChat === "function") renderChat();
+      if (typeof renderFeed === "function") renderFeed();
+      if (typeof updateVisuals === "function") updateVisuals();
+    };
+  }
+
+  // Safe HTML Escaper + Rule Matcher (Supports ANY characters including /, \, regex symbols, and .png/.jpg/.webp/.gif images)
+  const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|svg|bmp|ico)(\?.*)?$/i;
+
+  function escapeRegExpSafe(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  window.formatTextWithAutoEmojis = function (rawText) {
+    const str = String(rawText ?? "");
+    if (aePrefs.enabled !== "on") return esc(str);
+
+    const activeRules = getValidEmojiRules()
+      .filter((r) => r.insideSet.trim() === aePrefs.activeSet)
+      .sort((a, b) => b.changeFrom.length - a.changeFrom.length); // Match longer tokens first
+
+    if (!activeRules.length) return esc(str);
+
+    const pattern = new RegExp(activeRules.map((r) => escapeRegExpSafe(r.changeFrom)).join("|"), "g");
+    const ruleMap = new Map(activeRules.map((r) => [r.changeFrom, r.changeTo]));
+
+    let outHtml = "";
+    let lastIdx = 0;
+    let m;
+
+    while ((m = pattern.exec(str)) !== null) {
+      outHtml += esc(str.slice(lastIdx, m.index));
+      const matchedToken = m[0];
+      const replacement = ruleMap.get(matchedToken) ?? matchedToken;
+
+      if (IMG_EXT_RE.test(replacement.trim())) {
+        outHtml += `<img src="${esc(replacement.trim())}" alt="${esc(matchedToken)}" class="inline-custom-emote">`;
+      } else {
+        outHtml += esc(replacement);
+      }
+      lastIdx = m.index + matchedToken.length;
+    }
+    outHtml += esc(str.slice(lastIdx));
+    return outHtml;
+  };
+
+  // Apply Auto-Emoji rendering to Shared Room Chat, Private DMs, Feed Posts & Bio
+  const prevRenderChat = window.renderChat;
+  window.renderChat = function () {
+    if (typeof prevRenderChat === "function") prevRenderChat();
+    if (aePrefs.enabled !== "on") return;
+    $("room-chat-messages")?.querySelectorAll(".chat-msg-line > span:not(.chat-rx-bar):not(.chat-act-group)").forEach((sp) => {
+      if (!sp.dataset.rawMsg) sp.dataset.rawMsg = sp.textContent;
+      sp.innerHTML = window.formatTextWithAutoEmojis(sp.dataset.rawMsg);
+    });
+  };
+
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+    if (aePrefs.enabled !== "on") return;
+    $("feed-posts-list")?.querySelectorAll(".feed-post-body").forEach((el) => {
+      if (!el.dataset.rawPost) el.dataset.rawPost = el.textContent;
+      el.innerHTML = window.formatTextWithAutoEmojis(el.dataset.rawPost);
+    });
+  };
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    refreshLiveSlamoRankUI();
+
+    const bioEl = $("bio-panel-body");
+    if (bioEl && playerProfile?.bioText && aePrefs.enabled === "on") {
+      bioEl.innerHTML = window.formatTextWithAutoEmojis(playerProfile.bioText);
+    }
+  };
+
+  refreshLiveSlamoRankUI();
 })();
 </script>
