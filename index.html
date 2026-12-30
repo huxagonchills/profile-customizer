@@ -12494,3 +12494,121 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PLAIN TEXT INFO ITEMS + BIRTHDAY IN EDIT INFO MODAL) === -->
+<style>
+/* Strip pill styling from #info-panel-body so Country, Gender, Joined, Birthday & Views render as clean text */
+#info-panel-body {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-start !important;
+  gap: 6px !important;
+}
+#info-panel-body .info-chip,
+#info-views-pill,
+#info-birthday-pill {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  border-radius: 0 !important;
+  font-size: 0.92rem !important;
+  font-weight: 700 !important;
+  line-height: 1.4 !important;
+}
+#info-birthday-pill.is-birthday-today {
+  background: transparent !important;
+  border: none !important;
+  font-weight: 900 !important;
+}
+</style>
+
+<script>
+(() => {
+  // 1. Remove the duplicate Birthday rows from Customize Profile Settings
+  $("in-info-birthday")?.closest("tr")?.remove();
+  $("vis-bday-mmdd")?.closest("tr")?.remove();
+
+  // 2. Add Birthday (MM/DD) directly inside the "Edit Info" Modal (#info-modal) alongside Country & Gender
+  const infoModal = $("info-modal");
+  const modalBox = infoModal?.querySelector(".modal-box");
+  const modalActions = modalBox?.querySelector(".modal-actions");
+
+  if (modalBox && modalActions && !$("modal-in-birthday")) {
+    const bdayWrap = document.createElement("div");
+    bdayWrap.style.cssText = "width:100%;display:flex;flex-direction:column;gap:4px;text-align:left;";
+    bdayWrap.innerHTML = `
+      <label for="modal-in-birthday" style="font-size:.82rem;font-weight:800;color:#333">Birthday (MM/DD — optional)</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input id="modal-in-birthday" type="text" placeholder="MM/DD" maxlength="5" style="flex:1;padding:8px 10px;border:1.5px solid #d4d4d4;border-radius:8px;font-size:.9rem">
+        <button type="button" id="modal-clear-birthday" class="btn mini-reset-btn">Clear</button>
+      </div>
+    `;
+    modalBox.insertBefore(bdayWrap, modalActions);
+
+    const bIn = $("modal-in-birthday");
+    bIn.oninput = (e) => {
+      let digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+      if (digits.length >= 3) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      e.target.value = digits;
+    };
+
+    $("modal-clear-birthday").onclick = () => {
+      bIn.value = "";
+    };
+
+    // Populate current birthday whenever "Edit Info" modal opens
+    $("edit-info-btn")?.addEventListener("click", () => {
+      setTimeout(() => {
+        if ($("modal-in-birthday") && playerProfile) {
+          $("modal-in-birthday").value = playerProfile.birthdayMmDd || "";
+        }
+      }, 15);
+    });
+
+    // Save birthday alongside Country & Gender when clicking "Save Info"
+    const saveInfoBtn = $("save-info-btn");
+    if (saveInfoBtn) {
+      const prevSaveInfo = saveInfoBtn.onclick;
+      saveInfoBtn.onclick = (e) => {
+        const val = ($("modal-in-birthday")?.value || "").trim();
+        if (val && !/^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(val)) {
+          alert("Please enter a valid birthday in MM/DD format (for example, 06/23).");
+          return;
+        }
+        if (playerProfile && !viewingUid) {
+          playerProfile.birthdayMmDd = val;
+        }
+        if (typeof prevSaveInfo === "function") prevSaveInfo(e);
+        if (typeof updateVisuals === "function") updateVisuals();
+        if (typeof saveAll === "function") saveAll(true);
+      };
+    }
+  }
+
+  // 3. Apply Info Card's Chosen Text Color (`playerProfile.info.tcol`) to Every Plain-Text Item
+  function styleInfoItemsAsColoredPlainText() {
+    const infoBody = $("info-panel-body");
+    if (!infoBody || !playerProfile) return;
+
+    const textCol = playerProfile.info?.tcol || "#111111";
+    infoBody.style.color = textCol;
+
+    infoBody.querySelectorAll(".info-chip, #info-views-pill, #info-birthday-pill").forEach((el) => {
+      el.style.color = textCol;
+      el.style.background = "transparent";
+      el.style.border = "none";
+    });
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    styleInfoItemsAsColoredPlainText();
+  };
+
+  if (playerProfile) {
+    styleInfoItemsAsColoredPlainText();
+  }
+})();
+</script>
