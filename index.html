@@ -9300,3 +9300,514 @@ body.has-global-ticker #pbg-pattern-wrap {
   refreshLiveSlamoRankUI();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (LIVE OWNER AUTO-EMOJI CREATOR + CLICK-MESSAGE DROPDOWN + ACCURATE SLAMO ICON) === -->
+<style>
+/* Hide old inline action buttons & '+' button beside chat messages so chat stays clean */
+.chat-act-group, .chat-rx-add {
+  display: none !important;
+}
+.chat-msg-line {
+  cursor: pointer;
+  border-radius: 6px;
+  padding: 2px 4px;
+  transition: background 0.12s ease;
+}
+.chat-msg-line:hover {
+  background: rgba(0, 0, 0, 0.045);
+}
+
+/* Floating Click-on-Message Action & Reaction Dropdown */
+#chat-msg-context-menu {
+  position: fixed;
+  z-index: 99999;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 12px;
+  box-shadow: 4px 4px 0 #111;
+  padding: 6px;
+  min-width: 175px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ctx-rx-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  gap: 4px;
+  padding: 4px 2px 6px 2px;
+  border-bottom: 1px solid #e5e7eb;
+}
+.ctx-rx-btn {
+  border: 1.5px solid #e5e7eb;
+  background: #f9fafb;
+  border-radius: 8px;
+  padding: 5px 7px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.ctx-rx-btn:hover {
+  transform: scale(1.12);
+  border-color: #111;
+  background: #fff;
+}
+.ctx-action-item {
+  width: 100%;
+  text-align: left;
+  background: transparent;
+  border: none;
+  border-radius: 7px;
+  padding: 6px 9px;
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: #111;
+  cursor: pointer;
+}
+.ctx-action-item:hover {
+  background: #f3f4f6;
+}
+.ctx-action-item.warn {
+  color: #b45309;
+}
+.ctx-action-item.del {
+  color: #c53030;
+}
+
+/* Owner Live Auto-Emoji Rule Builder inside Quality Settings */
+.ae-owner-box {
+  width: 100%;
+  padding: 10px 12px;
+  background: #f8fafc;
+  border-top: 1px solid #e5e7eb;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.ae-inputs-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr auto;
+  gap: 5px;
+  width: 100%;
+}
+.ae-mini-in {
+  width: 100%;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid #cbd5e1;
+  border-radius: 7px;
+  font-size: 0.78rem;
+  background: #fff;
+  color: #111;
+}
+.ae-rules-scroll {
+  max-height: 130px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.ae-rule-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: #fff;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  font-size: 0.76rem;
+}
+</style>
+
+<!-- Floating Chat Message Dropdown -->
+<div id="chat-msg-context-menu" class="hidden"></div>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Accurate Slamo Reaction Canvas Icon (Light-gray face, 2 pixel-cross eyes, little 'u' smile)
+  // =========================================================================
+  function drawAccurateSlamoIcon(c, sz = 14) {
+    if (!c) return;
+    c.width = sz;
+    c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+
+    // Light-gray rounded face matching slamo.webp
+    x.fillStyle = "#d8d8d8";
+    x.beginPath();
+    x.roundRect(1, 1, 14, 14, 3.5);
+    x.fill();
+    x.strokeStyle = "#888";
+    x.lineWidth = 0.8;
+    x.stroke();
+
+    // Left chunky pixel-cross eye (+)
+    x.fillStyle = "#111111";
+    x.fillRect(4, 5, 1.5, 4.5);
+    x.fillRect(2.5, 6.5, 4.5, 1.5);
+
+    // Right chunky pixel-cross eye (+)
+    x.fillRect(10.5, 5.5, 1.5, 4.5);
+    x.fillRect(9, 7, 4.5, 1.5);
+
+    // Little pixel 'u' smile in center
+    x.fillRect(6.5, 10.2, 1.1, 1.6);
+    x.fillRect(8.4, 10.2, 1.1, 1.6);
+    x.fillRect(7.2, 11.4, 1.6, 1.1);
+
+    x.restore();
+  }
+
+  function drawReactionSticker(c, type, sz = 14) {
+    if (!c) return;
+    if (type === "slamo") {
+      drawAccurateSlamoIcon(c, sz);
+      return;
+    }
+    c.width = sz;
+    c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+
+    if (type === "heart") {
+      x.fillStyle = "#ef4444";
+      x.beginPath();
+      x.moveTo(8, 14);
+      x.bezierCurveTo(2, 9.5, 1.5, 4.5, 5, 3.2);
+      x.bezierCurveTo(6.8, 2.5, 8, 4.2, 8, 5.2);
+      x.bezierCurveTo(8, 4.2, 9.2, 2.5, 11, 3.2);
+      x.bezierCurveTo(14.5, 4.5, 14, 9.5, 8, 14);
+      x.fill();
+    } else if (type === "star") {
+      x.fillStyle = "#f59e0b";
+      x.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a1 = ((i * 72 - 90) * Math.PI) / 180;
+        const a2 = ((i * 72 - 54) * Math.PI) / 180;
+        if (i === 0) x.moveTo(8 + Math.cos(a1) * 6.5, 8 + Math.sin(a1) * 6.5);
+        else x.lineTo(8 + Math.cos(a1) * 6.5, 8 + Math.sin(a1) * 6.5);
+        x.lineTo(8 + Math.cos(a2) * 2.8, 8 + Math.sin(a2) * 2.8);
+      }
+      x.closePath();
+      x.fill();
+    } else {
+      x.fillStyle = "#3b82f6";
+      x.beginPath();
+      x.roundRect(4, 7, 8, 6.5, 1.5);
+      x.fill();
+      x.beginPath();
+      x.roundRect(6.5, 2.5, 2.6, 5, 1.2);
+      x.fill();
+    }
+    x.restore();
+  }
+
+  // =========================================================================
+  // 2. Click-on-Message Dropdown (Reactions + Owner Pin / Warn / Delete)
+  // =========================================================================
+  const ctxMenu = $("chat-msg-context-menu");
+  const STICKER_LIST = [
+    { id: "heart", title: "Heart" },
+    { id: "star", title: "Star" },
+    { id: "slamo", title: "Slamo" },
+    { id: "up", title: "Like" }
+  ];
+
+  function closeChatCtxMenu() {
+    ctxMenu?.classList.add("hidden");
+  }
+
+  document.addEventListener("click", (e) => {
+    if (ctxMenu && !ctxMenu.contains(e.target) && !e.target.closest(".chat-msg-line")) {
+      closeChatCtxMenu();
+    }
+  });
+
+  function openChatMessageDropdown(e, msgObj) {
+    if (!ctxMenu || !msgObj) return;
+    e.stopPropagation();
+    ctxMenu.innerHTML = "";
+
+    // Top Strip: 4 Sticker Reaction Buttons
+    const rxStrip = document.createElement("div");
+    rxStrip.className = "ctx-rx-strip";
+
+    STICKER_LIST.forEach(({ id, title }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "ctx-rx-btn";
+      btn.title = `React with ${title}`;
+      btn.innerHTML = `<canvas width="16" height="16"></canvas>`;
+      drawReactionSticker(btn.querySelector("canvas"), id, 16);
+
+      btn.onclick = () => {
+        closeChatCtxMenu();
+        if (!msgObj.fbKey || !myUid || typeof firebase === "undefined" || !firebase.apps?.length) return;
+        const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+        const rRef = firebase.database().ref(`rooms/${activeRoom}/chat/${msgObj.fbKey}/reactions/${id}/${myUid}`);
+        const already = Boolean(msgObj.reactions?.[id]?.[myUid]);
+        already ? rRef.remove() : rRef.set(true);
+      };
+      rxStrip.appendChild(btn);
+    });
+    ctxMenu.appendChild(rxStrip);
+
+    // Owner-Only Moderation Actions (Pin, Warn, Delete)
+    if (verifiedByGoogle) {
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const pinItem = document.createElement("button");
+      pinItem.type = "button";
+      pinItem.className = "ctx-action-item";
+      pinItem.textContent = "Pin Message";
+      pinItem.onclick = () => {
+        closeChatCtxMenu();
+        if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+        firebase.database().ref(`rooms/${activeRoom}/pinnedChat`).set({
+          name: msgObj.name || "Owner",
+          text: msgObj.text || (msgObj.imageUrl ? "[Image]" : "")
+        });
+      };
+      ctxMenu.appendChild(pinItem);
+
+      if (msgObj.senderUid && msgObj.senderUid !== myUid) {
+        const warnItem = document.createElement("button");
+        warnItem.type = "button";
+        warnItem.className = "ctx-action-item warn";
+        warnItem.textContent = `Warn ${msgObj.name || "User"}`;
+        warnItem.onclick = () => {
+          closeChatCtxMenu();
+          if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+          const reason = prompt(`Send warning to ${msgObj.name}:`, "Please follow the Community Guidelines.");
+          if (reason && reason.trim()) {
+            firebase.database().ref(`rooms/${activeRoom}/warnings/${msgObj.senderUid}`).set({
+              reason: reason.trim(),
+              ts: Date.now()
+            });
+          }
+        };
+        ctxMenu.appendChild(warnItem);
+      }
+
+      if (msgObj.fbKey) {
+        const delItem = document.createElement("button");
+        delItem.type = "button";
+        delItem.className = "ctx-action-item del";
+        delItem.textContent = "Delete Message";
+        delItem.onclick = () => {
+          closeChatCtxMenu();
+          if (typeof firebase === "undefined" || !firebase.apps?.length) return;
+          firebase.database().ref(`rooms/${activeRoom}/chat/${msgObj.fbKey}`).remove();
+        };
+        ctxMenu.appendChild(delItem);
+      }
+    }
+
+    ctxMenu.classList.remove("hidden");
+
+    // Position neatly next to click without overflowing viewport edges
+    const menuW = 185;
+    const menuH = ctxMenu.offsetHeight || 130;
+    const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, e.clientX - menuW / 2));
+    const top = e.clientY - menuH - 10 > 8 ? e.clientY - menuH - 10 : Math.min(window.innerHeight - menuH - 8, e.clientY + 12);
+    ctxMenu.style.left = `${left}px`;
+    ctxMenu.style.top = `${top}px`;
+  }
+
+  // Upgrade renderChat so clicking any message opens the dropdown & redraws Slamo reaction pills accurately
+  const prevRenderChat = window.renderChat;
+  window.renderChat = function () {
+    if (typeof prevRenderChat === "function") prevRenderChat();
+
+    const recent = chatMessages.slice(-100);
+    const lis = $("room-chat-messages")?.querySelectorAll(".chat-msg-line") || [];
+
+    lis.forEach((li, idx) => {
+      const m = recent[idx];
+      if (!m) return;
+
+      // Redraw any Slamo pill canvas with the accurate pixel Slamo face
+      const rxData = m.reactions || {};
+      const activeTypes = STICKER_LIST.filter(({ id }) => Object.keys(rxData[id] || {}).length > 0);
+      li.querySelectorAll(".chat-rx-pill canvas").forEach((cv, pIdx) => {
+        const rxType = activeTypes[pIdx]?.id;
+        if (rxType === "slamo") drawAccurateSlamoIcon(cv, 12);
+      });
+
+      li.onclick = (e) => {
+        if (e.target.closest(".chat-rx-pill") || e.target.closest("img")) return;
+        openChatMessageDropdown(e, m);
+      };
+    });
+  };
+
+  // =========================================================================
+  // 3. Owner Live Auto-Emoji Rule Creator (`From:`, `To:`, `Set:`) in Settings
+  // =========================================================================
+  const AE_RULES_LS = "pc_saved_auto_emoji_rules_v1";
+  const AE_PREFS_LS = "pc_auto_emoji_prefs_v1";
+
+  try {
+    const savedRules = JSON.parse(localStorage.getItem(AE_RULES_LS) || "null");
+    if (Array.isArray(savedRules)) {
+      window.AUTO_EMOJI_RULES = savedRules;
+    }
+  } catch (e) {}
+
+  const setRowEl = $("qb-auto-emoji-set-row");
+  const toggleEl = $("qb-auto-emoji-toggle");
+  const setSelEl = $("qb-auto-emoji-set");
+
+  if (setRowEl && !$("ae-owner-builder-box")) {
+    setRowEl.insertAdjacentHTML("afterend", `
+      <div id="ae-owner-builder-box" class="ae-owner-box hidden">
+        <div style="font-size:.76rem;font-weight:800;color:#334155">Owner: Add Auto-Emoji Shortcut (Text or Image File)</div>
+        <div class="ae-inputs-grid">
+          <input id="in-ae-from" class="ae-mini-in" type="text" placeholder="From: (e.g. :))">
+          <input id="in-ae-to" class="ae-mini-in" type="text" placeholder="To: (🙂 or slamo.webp)">
+          <input id="in-ae-set" class="ae-mini-in" type="text" placeholder="Set: (e.g. Regular)">
+          <button type="button" id="add-ae-rule-btn" class="btn btn-primary mini-reset-btn">Add</button>
+        </div>
+        <div id="ae-owner-rules-list" class="ae-rules-scroll"></div>
+      </div>
+    `);
+  }
+
+  function getCleanRules() {
+    return (Array.isArray(window.AUTO_EMOJI_RULES) ? window.AUTO_EMOJI_RULES : []).filter(
+      (r) => r && r.changeFrom && r.changeTo && r.insideSet && r.insideSet.trim()
+    );
+  }
+
+  function syncSetsDropdownAndRulesList() {
+    const clean = getCleanRules();
+    const sets = Array.from(new Set(clean.map((r) => r.insideSet.trim())));
+
+    let prefs = { enabled: "off", activeSet: "" };
+    try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(AE_PREFS_LS) || "{}") }; } catch (e) {}
+
+    if (setSelEl) {
+      setSelEl.innerHTML = "";
+      if (!sets.length) {
+        const opt = document.createElement("option");
+        opt.value = "";
+        opt.textContent = "No sets defined yet";
+        setSelEl.appendChild(opt);
+      } else {
+        sets.forEach((s) => {
+          const opt = document.createElement("option");
+          opt.value = s;
+          opt.textContent = s;
+          setSelEl.appendChild(opt);
+        });
+        if (prefs.activeSet && sets.includes(prefs.activeSet)) {
+          setSelEl.value = prefs.activeSet;
+        } else {
+          prefs.activeSet = sets[0];
+          setSelEl.value = sets[0];
+          localStorage.setItem(AE_PREFS_LS, JSON.stringify(prefs));
+        }
+      }
+    }
+
+    const isAeOn = (toggleEl?.value || prefs.enabled) === "on";
+    setRowEl?.classList.toggle("hidden", !isAeOn);
+
+    const ownerBox = $("ae-owner-builder-box");
+    if (ownerBox) {
+      ownerBox.classList.toggle("hidden", !(verifiedByGoogle && isAeOn));
+    }
+
+    const listEl = $("ae-owner-rules-list");
+    if (listEl) {
+      listEl.innerHTML = "";
+      clean.forEach((rule, idx) => {
+        const row = document.createElement("div");
+        row.className = "ae-rule-item";
+        row.innerHTML = `
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
+            <strong>${esc(rule.changeFrom)}</strong> &rarr; <strong>${esc(rule.changeTo)}</strong>
+            <span style="color:#64748b">(${esc(rule.insideSet)})</span>
+          </span>
+          <button type="button" class="btn mini-reset-btn" style="color:#c53030;padding:1px 6px" title="Delete shortcut">✕</button>
+        `;
+        row.querySelector("button").onclick = () => {
+          if (!verifiedByGoogle) return;
+          const updated = getCleanRules();
+          updated.splice(idx, 1);
+          window.AUTO_EMOJI_RULES = updated;
+          saveAutoEmojiRules();
+        };
+        listEl.appendChild(row);
+      });
+    }
+  }
+
+  function saveAutoEmojiRules() {
+    const clean = getCleanRules();
+    window.AUTO_EMOJI_RULES = clean;
+    try { localStorage.setItem(AE_RULES_LS, JSON.stringify(clean)); } catch (e) {}
+    if (verifiedByGoogle && typeof firebase !== "undefined" && firebase.apps?.length) {
+      firebase.database().ref("globalAutoEmojis/rules").set(clean).catch(() => {});
+    }
+    syncSetsDropdownAndRulesList();
+    if (typeof renderChat === "function") renderChat();
+    if (typeof renderFeed === "function") renderFeed();
+    if (typeof updateVisuals === "function") updateVisuals();
+  }
+
+  $("add-ae-rule-btn")?.addEventListener("click", () => {
+    if (!verifiedByGoogle) return;
+    const fromVal = $("in-ae-from")?.value || "";
+    const toVal = $("in-ae-to")?.value || "";
+    const setVal = ($("in-ae-set")?.value || "").trim();
+
+    if (!fromVal || !toVal || !setVal) {
+      alert("Please fill in From:, To:, and Set:!");
+      return;
+    }
+
+    const current = getCleanRules();
+    // Replace existing rule if same `changeFrom` inside the same `insideSet`, otherwise add new
+    const existingIdx = current.findIndex((r) => r.changeFrom === fromVal && r.insideSet.trim() === setVal);
+    if (existingIdx >= 0) current[existingIdx] = { changeFrom: fromVal, changeTo: toVal, insideSet: setVal };
+    else current.push({ changeFrom: fromVal, changeTo: toVal, insideSet: setVal });
+
+    window.AUTO_EMOJI_RULES = current;
+    $("in-ae-from").value = "";
+    $("in-ae-to").value = "";
+    saveAutoEmojiRules();
+  });
+
+  toggleEl?.addEventListener("change", syncSetsDropdownAndRulesList);
+  $("menu-qb-btn")?.addEventListener("click", () => setTimeout(syncSetsDropdownAndRulesList, 20));
+
+  // Sync Global Auto-Emoji Rules from Firebase so everyone receives new sets & shortcuts live
+  let aeCloudHooked = false;
+  function attachAutoEmojiCloudSync() {
+    if (!aeCloudHooked && typeof firebase !== "undefined" && firebase.apps?.length) {
+      aeCloudHooked = true;
+      firebase.database().ref("globalAutoEmojis/rules").on("value", (snap) => {
+        const val = snap.val();
+        if (Array.isArray(val)) {
+          window.AUTO_EMOJI_RULES = val;
+          try { localStorage.setItem(AE_RULES_LS, JSON.stringify(val)); } catch (e) {}
+          syncSetsDropdownAndRulesList();
+        }
+      });
+    }
+    requestAnimationFrame(attachAutoEmojiCloudSync);
+  }
+  requestAnimationFrame(attachAutoEmojiCloudSync);
+  syncSetsDropdownAndRulesList();
+})();
+</script>
