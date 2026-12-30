@@ -3395,36 +3395,7 @@ const NEWS_TICKER_TEXT = window.pickRandomTickerMessage();
   if (!localStorage.getItem("pc_tutorial_seen_v2")) setTimeout(() => startTutorial(), 1100);
 })();
 </script>
-<!-- === PASTE AT THE VERY BOTTOM OF index.html (RANDOM NEWS TICKER CYCLER) === -->
-<script>
-(() => {
-  let prevGlobalText = "";
 
-  // Watch the ticker tracks and swap in a new random message whenever they reset to the right edge
-  setInterval(() => {
-    const gTrack = $("global-news-track");
-    const uTrack = $("user-news-track");
-    const activeTrack = !$("global-news-ticker")?.classList.contains("hidden") ? gTrack : uTrack;
-    if (!activeTrack || typeof window.pickRandomTickerMessage !== "function") return;
-
-    const match = (activeTrack.style.transform || "").match(/translate3d\(([-\d.]+)/);
-    const xPos = match ? parseFloat(match[1]) : 100;
-
-    if (xPos > 92 && activeTrack.dataset.swapped !== "1") {
-      activeTrack.dataset.swapped = "1";
-      let nextMsg = window.pickRandomTickerMessage();
-      if (NEWS_TICKER_MESSAGES.length > 1 && nextMsg === prevGlobalText) {
-        nextMsg = window.pickRandomTickerMessage();
-      }
-      prevGlobalText = nextMsg;
-      if (gTrack) gTrack.textContent = nextMsg;
-      if (uTrack) uTrack.textContent = nextMsg;
-    } else if (xPos <= 92) {
-      activeTrack.dataset.swapped = "0";
-    }
-  }, 80);
-})();
-</script>
 <!-- === PASTE AT THE VERY BOTTOM OF index.html (OWNER NEWS TICKER MANAGER + BOTTOM SIDEBAR CONTROLS) === -->
 <style>
 /* Bottom Sidebar Controls Bar (Menu + Collapse Profiles) */
@@ -8126,7 +8097,7 @@ body.has-global-ticker #pbg-pattern-wrap {
       <span id="chat-pinned-text"></span>
       <button type="button" id="chat-unpin-btn" class="chat-mini-btn del hidden">Unpin</button>
     `;
-    chatDrawer.insertBefore(pinDiv, chatMsgsUl);
+chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
 
     $("chat-unpin-btn").onclick = () => {
       if (!verifiedByGoogle || typeof firebase === "undefined" || !firebase.apps?.length) return;
