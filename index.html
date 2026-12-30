@@ -15835,3 +15835,65 @@ canvas.friend-tile-avatar,
   if (playerProfile) window.updateVisuals();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (PREVENT DEFAULT ANIMALS FROM OVERRIDING nopfp.png) === -->
+<script>
+(() => {
+  const cleanNoPfp = new Image();
+  cleanNoPfp.src = "nopfp.png";
+
+  function forceDrawNoPfpOnCanvas(canvas, size) {
+    if (!canvas) return;
+    const w = size || canvas.width || 56;
+    const h = size || canvas.height || 56;
+    canvas.width = w;
+    canvas.height = h;
+    canvas.style.borderRadius = "6px";
+
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    if (cleanNoPfp.complete && cleanNoPfp.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(cleanNoPfp, 0, 0, w, h);
+    } else {
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(0, 0, w, h);
+      cleanNoPfp.addEventListener("load", () => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(cleanNoPfp, 0, 0, w, h);
+      }, { once: true });
+    }
+  }
+
+  // Override drawDefaultAnimal and wrap syncAvatars + renderSidebar so animals never paint over nopfp.png
+  window.drawDefaultAnimal = function (canvas, _animal, size) {
+    forceDrawNoPfpOnCanvas(canvas, size);
+  };
+
+  const prevSync = window.syncAvatars;
+  window.syncAvatars = function () {
+    if (typeof prevSync === "function") prevSync();
+    if (playerProfile && !playerProfile.avatarDataUrl) {
+      const bnCv = $("banner-avatar-canvas");
+      if (bnCv) forceDrawNoPfpOnCanvas(bnCv, bnCv.width || 88);
+    }
+  };
+
+  const prevSidebar = window.renderSidebar;
+  window.renderSidebar = function () {
+    if (typeof prevSidebar === "function") prevSidebar();
+    document.querySelectorAll("#profile-list .profile-row canvas").forEach((cv) => {
+      forceDrawNoPfpOnCanvas(cv, cv.width || 36);
+    });
+  };
+
+  cleanNoPfp.addEventListener("load", () => {
+    window.syncAvatars();
+    window.renderSidebar();
+    document.querySelectorAll("canvas.friend-tile-avatar").forEach((cv) => forceDrawNoPfpOnCanvas(cv, 56));
+  });
+
+  window.syncAvatars();
+  window.renderSidebar();
+})();
+</script>
