@@ -11267,3 +11267,205 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   syncBirthdayChip();
 })();
 </script>
+<!-- === GUARANTEED-VISIBLE UI FOR EXTRAS, TRAILS, GRADIENTS, SKETCHBOOK CLEAR & FEED EDIT === -->
+<script>
+(() => {
+  // 1. Create a Dedicated, Guaranteed-Visible "Extras, Trails & Gradients" Category in Customize Profile
+  const setSec = $("settings-section");
+  if (setSec && !$("pc-extras-settings-cat")) {
+    const firstDetails = setSec.querySelector("details.settings-category");
+    const cat = document.createElement("details");
+    cat.id = "pc-extras-settings-cat";
+    cat.className = "settings-category";
+    cat.open = true; // Open by default so you can immediately see and test every new setting!
+    cat.innerHTML = `
+      <summary>Extras, Trails &amp; Gradients<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+      <div class="sub-category-wrap">
+        <table class="settings-table"><tbody>
+          <tr>
+            <td class="settings-label-cell">Cursor Trail (On Your Page)<span class="settings-desc">Trail shown when moving the mouse on your profile</span></td>
+            <td class="settings-action-cell">
+              <select id="vis-trail-type" class="pattern-select">
+                <option value="none">Off (None)</option>
+                <option value="solid_fade">Solid Line (3s Fade)</option>
+                <option value="sparkles">Sparkles</option>
+                <option value="hearts">Hearts</option>
+                <option value="slamos">Mini Slamos</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <td class="settings-label-cell">Cursor Trail Color<span class="settings-desc">Color of your solid trail or particles</span></td>
+            <td class="settings-action-cell">
+              <input id="vis-trail-col" class="color-swatch-input" type="color" value="#ff4d94">
+            </td>
+          </tr>
+          <tr>
+            <td class="settings-label-cell">2-Color Card Gradient<span class="settings-desc">Blend a second color across all profile cards</span></td>
+            <td class="settings-action-cell">
+              <select id="vis-grad-mode" class="pattern-select">
+                <option value="off">Off</option>
+                <option value="linear">Linear</option>
+                <option value="radial">Radial</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <td class="settings-label-cell">Gradient 2nd Color &amp; Angle<span class="settings-desc">Second blend color and rotation angle</span></td>
+            <td class="settings-action-cell">
+              <div class="color-control-wrap" style="gap:6px">
+                <input id="vis-grad-col2" class="color-swatch-input" type="color" value="#60a5fa">
+                <input id="vis-grad-ang" type="range" min="0" max="360" value="135" style="width:85px">
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td class="settings-label-cell">Card Header Alignment<span class="settings-desc">Align titles inside your card headers</span></td>
+            <td class="settings-action-cell">
+              <select id="vis-hdr-align" class="pattern-select">
+                <option value="left">Left (Default)</option>
+                <option value="center">Center</option>
+                <option value="right">Right</option>
+              </select>
+            </td>
+          </tr>
+          <tr>
+            <td class="settings-label-cell">Birthday (MM/DD)<span class="settings-desc">Shown on your Info card (no year)</span></td>
+            <td class="settings-action-cell">
+              <div class="color-control-wrap" style="gap:6px">
+                <input id="vis-bday-mmdd" type="text" placeholder="MM/DD" maxlength="5" style="width:74px;padding:4px 7px;border:1.5px solid #cbd5e1;border-radius:7px;font-size:.82rem">
+                <button type="button" class="btn mini-reset-btn" id="vis-bday-clear">Clear</button>
+              </div>
+            </td>
+          </tr>
+        </tbody></table>
+      </div>
+    `;
+
+    if (typeof drawVectorIcon === "function") {
+      cat.querySelectorAll(".cv-chev").forEach((cv) => drawVectorIcon(cv, "chev_right", "#111", 14));
+    }
+
+    if (firstDetails) setSec.insertBefore(cat, firstDetails);
+    else setSec.appendChild(cat);
+
+    // Wire all controls directly to playerProfile
+    $("vis-trail-type").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg = playerProfile.pbg || {};
+      playerProfile.pbg.trailType = e.target.value;
+      saveAll(true);
+    };
+    $("vis-trail-col").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg = playerProfile.pbg || {};
+      playerProfile.pbg.trailCol = e.target.value;
+    };
+    $("vis-trail-col").onchange = () => saveAll(true);
+
+    const updateGrad = () => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.cardGrad = {
+        mode: $("vis-grad-mode").value,
+        col2: $("vis-grad-col2").value,
+        angle: Number($("vis-grad-ang").value) || 135
+      };
+      updateVisuals();
+      saveAll(true);
+    };
+    $("vis-grad-mode").onchange = updateGrad;
+    $("vis-grad-col2").oninput = updateGrad;
+    $("vis-grad-ang").oninput = updateGrad;
+
+    $("vis-hdr-align").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.hdrAlign = e.target.value;
+      updateVisuals();
+      saveAll(true);
+    };
+
+    const bIn = $("vis-bday-mmdd");
+    bIn.oninput = (e) => {
+      let d = e.target.value.replace(/\D/g, "").slice(0, 4);
+      if (d.length >= 3) d = `${d.slice(0, 2)}/${d.slice(2)}`;
+      e.target.value = d;
+    };
+    bIn.onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      const v = e.target.value.trim();
+      if (!v) {
+        playerProfile.birthdayMmDd = "";
+      } else if (/^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(v)) {
+        playerProfile.birthdayMmDd = v;
+      } else {
+        alert("Enter a valid date as MM/DD (for example, 04/18).");
+        e.target.value = playerProfile.birthdayMmDd || "";
+        return;
+      }
+      updateVisuals();
+      saveAll(true);
+    };
+    $("vis-bday-clear").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.birthdayMmDd = "";
+      bIn.value = "";
+      updateVisuals();
+      saveAll(true);
+    };
+  }
+
+  // 2. Ensure Sketchbook "Clear Page" Button Appears Right Inside #sb-draw-tools
+  const sbTools = $("sb-draw-tools");
+  if (sbTools && !$("sb-clear-page-btn")) {
+    const clrBtn = document.createElement("button");
+    clrBtn.type = "button";
+    clrBtn.id = "sb-clear-page-btn";
+    clrBtn.className = "btn mini-reset-btn";
+    clrBtn.textContent = "Clear Page";
+    clrBtn.onclick = () => {
+      if (!playerProfile || typeof window.getSketchbookCfg !== "function") return;
+      const sb = window.getSketchbookCfg(playerProfile);
+      const label = $("sb-page-indicator")?.textContent || "";
+      const match = label.match(/Page (\d+)/);
+      const idx = match ? Math.max(0, Number(match[1]) - 1) : 0;
+      const pg = sb.pages[idx];
+      if (!pg || pg.authorUid !== myUid) return;
+      pg.pixels = {};
+      const cv = $("sketch-pixel-canvas");
+      if (cv) {
+        const ctx = cv.getContext("2d");
+        const cell = cv.width / 24;
+        for (let r = 0; r < 24; r++) {
+          for (let c = 0; c < 24; c++) {
+            ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#f3f4f6";
+            ctx.fillRect(c * cell, r * cell, cell, cell);
+          }
+        }
+      }
+      if (!viewingUid && typeof saveAll === "function") saveAll(true);
+      else if (typeof firebase !== "undefined" && firebase.apps?.length) {
+        firebase.database().ref(`rooms/global-lobby/profiles/${viewingUid}/sketchbook/pages`).set(sb.pages);
+      }
+    };
+    const brushGrp = $("sb-brush-controls");
+    if (brushGrp) brushGrp.appendChild(clrBtn);
+    else sbTools.insertBefore(clrBtn, $("sb-delete-page-btn"));
+  }
+
+  // 3. Keep Visible Controls Synced with playerProfile
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    if (!playerProfile) return;
+    if ($("vis-trail-type")) $("vis-trail-type").value = playerProfile.pbg?.trailType || "none";
+    if ($("vis-trail-col")) $("vis-trail-col").value = playerProfile.pbg?.trailCol || "#ff4d94";
+    if ($("vis-grad-mode")) $("vis-grad-mode").value = playerProfile.cardGrad?.mode || "off";
+    if ($("vis-grad-col2")) $("vis-grad-col2").value = playerProfile.cardGrad?.col2 || "#60a5fa";
+    if ($("vis-grad-ang")) $("vis-grad-ang").value = playerProfile.cardGrad?.angle ?? 135;
+    if ($("vis-hdr-align")) $("vis-hdr-align").value = playerProfile.hdrAlign || "left";
+    if ($("vis-bday-mmdd") && document.activeElement !== $("vis-bday-mmdd")) {
+      $("vis-bday-mmdd").value = playerProfile.birthdayMmDd || "";
+    }
+  };
+})();
+</script>
