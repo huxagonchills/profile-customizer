@@ -12615,3 +12615,67 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (BIRTHDAY IN PERSONAL INFO MODAL) === -->
+<script>
+(() => {
+  // Remove any earlier modal birthday field if present
+  $("modal-in-birthday")?.parentElement?.parentElement?.remove();
+
+  // Locate the "Personal Info" modal by its <h3> heading
+  const personalModal = Array.from(document.querySelectorAll(".modal-backdrop")).find(
+    (m) => m.querySelector("h3")?.textContent.trim() === "Personal Info"
+  );
+  const modalBox = personalModal?.querySelector(".modal-box");
+  const modalActions = modalBox?.querySelector(".modal-actions");
+
+  if (modalBox && modalActions && !$("pi-modal-birthday")) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "width:100%;display:flex;flex-direction:column;gap:6px;text-align:left;";
+    wrap.innerHTML = `
+      <label for="pi-modal-birthday" style="font-size:.85rem;font-weight:800;color:#333">Birthday (MM/DD)</label>
+      <div style="display:flex;gap:6px;align-items:center">
+        <input id="pi-modal-birthday" type="text" placeholder="MM/DD" maxlength="5" style="flex:1;padding:9px 11px;border:1.5px solid #d4d4d4;border-radius:9px;font-size:.92rem">
+        <button type="button" id="pi-modal-clear-bday" class="btn mini-reset-btn">Clear</button>
+      </div>
+    `;
+    modalBox.insertBefore(wrap, modalActions);
+
+    const bIn = $("pi-modal-birthday");
+    bIn.oninput = (e) => {
+      let digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+      if (digits.length >= 3) digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      e.target.value = digits;
+    };
+
+    $("pi-modal-clear-bday").onclick = () => {
+      bIn.value = "";
+    };
+
+    // Sync input value whenever the Personal Info modal becomes visible
+    const obs = new MutationObserver(() => {
+      if (!personalModal.classList.contains("hidden") && playerProfile) {
+        bIn.value = playerProfile.birthdayMmDd || "";
+      }
+    });
+    obs.observe(personalModal, { attributes: true, attributeFilter: ["class"] });
+
+    // Save Birthday when clicking the modal's "Save" button
+    const saveBtn = modalActions.querySelector(".btn-primary") || modalActions.querySelectorAll("button")[1];
+    if (saveBtn) {
+      saveBtn.addEventListener("click", (e) => {
+        const val = bIn.value.trim();
+        if (val && !/^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/.test(val)) {
+          e.stopImmediatePropagation();
+          alert("Please enter a valid birthday in MM/DD format (for example, 06/23).");
+          return;
+        }
+        if (playerProfile && !viewingUid) {
+          playerProfile.birthdayMmDd = val;
+          if (typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
+        }
+      }, true);
+    }
+  }
+})();
+</script>
