@@ -12542,3 +12542,76 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (COUNTRY/GENDER LABELS + TOP-RIGHT EDITED TAG) === -->
+<script>
+(() => {
+  // 1. Add "Country:" and "Gender:" prefixes to Info Card lines
+  function labelInfoLines() {
+    const infoBody = $("info-panel-body");
+    if (!infoBody || !playerProfile) return;
+
+    const pi = playerProfile.personalInfo || {};
+    const country = (pi.country || "").trim();
+    const rawGender = pi.gender === "Custom" ? (pi.customGender || "").trim() : (pi.gender || "").trim();
+    const gender = rawGender && rawGender !== "Prefer not to say" ? rawGender : "";
+
+    Array.from(infoBody.children).forEach((el) => {
+      if (el.id === "info-views-pill" || el.id === "info-birthday-pill") return;
+      const txt = el.textContent.trim();
+
+      if (country && txt === country) {
+        el.textContent = `Country: ${country}`;
+      } else if (gender && txt === gender) {
+        el.textContent = `Gender: ${gender}`;
+      } else if (txt.startsWith("Joined ") && !txt.startsWith("Joined:")) {
+        el.textContent = `Joined: ${txt.slice("Joined ".length)}`;
+      }
+    });
+  }
+
+  // 2. Move "(edited)" tag beside the "Edit" button on the right instead of inside the message text
+  const prevRenderFeed = window.renderFeed;
+  window.renderFeed = function () {
+    if (typeof prevRenderFeed === "function") prevRenderFeed();
+
+    const listEl = $("feed-posts-list");
+    if (!listEl || !playerProfile?.fd?.posts) return;
+
+    const posts = playerProfile.fd.posts;
+    Array.from(listEl.children).forEach((cardEl, idx) => {
+      const postObj = posts[idx];
+      if (!postObj) return;
+
+      // Remove any "(edited)" tag from the message body
+      cardEl.querySelectorAll(".feed-edited-tag").forEach((t) => t.remove());
+
+      if (postObj.edited) {
+        const tag = document.createElement("span");
+        tag.className = "feed-edited-tag";
+        tag.textContent = "(edited)";
+        tag.style.cssText = "font-size:0.74rem;font-style:italic;opacity:0.72;margin-right:6px;";
+
+        const editBtn = cardEl.querySelector(".feed-edit-icon-btn");
+        const trashBtn = cardEl.querySelector("button:last-of-type");
+        if (editBtn && editBtn.parentNode) {
+          editBtn.parentNode.insertBefore(tag, editBtn);
+        } else if (trashBtn && trashBtn.parentNode) {
+          trashBtn.parentNode.insertBefore(tag, trashBtn);
+        }
+      }
+    });
+  };
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    labelInfoLines();
+    if (typeof window.renderFeed === "function") window.renderFeed();
+  };
+
+  if (playerProfile) {
+    labelInfoLines();
+    if (typeof window.renderFeed === "function") window.renderFeed();
+  }
+})();
+</script>
