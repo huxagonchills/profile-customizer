@@ -12707,3 +12707,1246 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   });
 })();
 </script>
+<!-- === FRIENDS & GIF BANNER UPDATE — PART 1 OF 3: STYLES, REQUEST MODAL, GIF SUPPORT & SETTINGS === -->
+<style>
+/* Scrollable Friends Card (Gallery-Style Horizontal Track) */
+.friends-panel-card {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+  border: 2px solid #111;
+  border-radius: 16px;
+  box-shadow: 4px 4px 0 #111;
+}
+.friends-panel-card > :not(.gpu-pattern-layer) {
+  position: relative;
+  z-index: 1;
+}
+.friends-panel-header {
+  position: relative;
+  overflow: hidden;
+  padding: 10px 18px;
+  border-bottom: 2px solid #111;
+  background: #fafafa;
+  font-size: 0.95rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.friends-panel-header > :not(.card-hdr-pat) {
+  position: relative;
+  z-index: 1;
+}
+.friends-scroll-track {
+  padding: 16px;
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 14px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  min-height: 112px;
+}
+.friend-tile-btn {
+  flex: 0 0 auto;
+  min-width: 96px;
+  max-width: 128px;
+  background: rgba(255, 255, 255, 0.72);
+  border: 1.5px solid rgba(0, 0, 0, 0.16);
+  border-radius: 12px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  gap: 5px;
+  cursor: pointer;
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.friend-tile-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.12);
+}
+.friend-tile-uname {
+  font-size: 0.82rem;
+  font-weight: 800;
+  line-height: 1.15;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.friend-tile-nick {
+  font-size: 0.72rem;
+  font-weight: 700;
+  line-height: 1.15;
+  max-width: 112px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.88;
+}
+.friend-tile-avatar {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border: 2px solid #111;
+  background: #f3f4f6;
+}
+
+/* Chat (Friend) / (Trusted) Inline Tag */
+.chat-rel-badge {
+  display: inline-block;
+  margin-left: 4px;
+  margin-right: 3px;
+  padding: 0 5px;
+  border-radius: 5px;
+  font-size: 0.68rem;
+  font-weight: 800;
+  vertical-align: baseline;
+}
+.chat-rel-badge.is-friend {
+  background: #dcfce7;
+  color: #15803d;
+  border: 1px solid #86efac;
+}
+.chat-rel-badge.is-trusted {
+  background: #dbeafe;
+  color: #1d4ed8;
+  border: 1px solid #93c5fd;
+}
+</style>
+
+<!-- Incoming Friend Request Modal -->
+<div id="friend-req-modal" class="modal-backdrop hidden" style="z-index:99997">
+  <div class="modal-box" style="max-width:380px">
+    <h3>Incoming Friend Request</h3>
+    <p id="friend-req-modal-text" style="font-size:.9rem;color:#333;text-align:center;margin:4px 0 8px 0"></p>
+    <div class="modal-actions">
+      <button type="button" id="decline-friend-req-btn" class="btn btn-danger-outline">Decline</button>
+      <button type="button" id="accept-friend-req-btn" class="btn btn-primary">Accept</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  // 1. Preserve Animated GIFs when Page Background Mode is "Top 25%"
+  const pbgFileInput = $("in-pbg-img") || document.querySelector("#settings-section input[type='file'][accept*='image']");
+  if (pbgFileInput) {
+    pbgFileInput.addEventListener("change", (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !playerProfile || viewingUid) return;
+
+      const isGif = file.type === "image/gif" || /\.gif$/i.test(file.name);
+      const modeVal = $("in-pbg-mode")?.value || playerProfile.pbg?.mode || "fullscreen";
+
+      if (isGif) {
+        if (modeVal !== "top25" && modeVal !== "banner") {
+          alert("Animated GIF backgrounds are supported when Page Background Mode is set to Top 25%! Switching mode to Top 25% automatically.");
+          if ($("in-pbg-mode")) $("in-pbg-mode").value = "top25";
+          playerProfile.pbg.mode = "top25";
+        }
+        e.stopImmediatePropagation();
+        const reader = new FileReader();
+        reader.onload = () => {
+          playerProfile.pbg = playerProfile.pbg || {};
+          playerProfile.pbg.img = reader.result;
+          playerProfile.pbg.mode = $("in-pbg-mode")?.value || "top25";
+          if (typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
+        };
+        reader.readAsDataURL(file);
+      }
+    }, true);
+  }
+
+  // 2. Add "Allow Friend Requests" Setting (On / Off)
+  const dmReqRow = $("in-allow-dm")?.closest("tr") || document.querySelector("#settings-section select[id*='dm']")?.closest("tr");
+  if (dmReqRow && !$("in-allow-friend-req")) {
+    dmReqRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Friend Requests<span class="settings-desc">Allow other users to send you friend requests</span></td>
+        <td class="settings-action-cell">
+          <select id="in-allow-friend-req" class="pattern-select">
+            <option value="on" selected>On (Default)</option>
+            <option value="off">Off</option>
+          </select>
+        </td>
+      </tr>
+    `);
+    $("in-allow-friend-req").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.allowFriendReq = e.target.value;
+      if (typeof saveAll === "function") saveAll(true);
+    };
+  }
+
+  // 3. Add "Friends Only" Option to Feed Posting Permission Dropdown
+  const feedPermSel = $("in-fd-perm") || document.querySelector("#settings-section select[id*='perm']");
+  if (feedPermSel && !Array.from(feedPermSel.options).some((o) => o.value === "friends")) {
+    const opt = document.createElement("option");
+    opt.value = "friends";
+    opt.textContent = "Friends Only";
+    feedPermSel.insertBefore(opt, feedPermSel.options[1] || null);
+  }
+})();
+</script>
+<!-- === FRIENDS & GIF BANNER UPDATE — PART 2 OF 3: FRIENDS CARD, REQUEST FLOW & FRIENDS-ONLY FEED === -->
+<script>
+(() => {
+  window.FRIENDS_CARD_DEFAULTS = {
+    title: "Friends",
+    hbg: "#fafafa",
+    hcol: "#111111",
+    hpat: "none",
+    hpatCol: "#808080",
+    hanim: false,
+    hang: 45,
+    hspd: 35,
+    bg: "#ffffff",
+    pat: "none",
+    patCol: "#808080",
+    anim: false,
+    ang: 45,
+    spd: 35,
+    brd: "#111111"
+  };
+
+  window.getFriendsCardCfg = function (prof = playerProfile) {
+    if (!prof) return { ...window.FRIENDS_CARD_DEFAULTS };
+    prof.friendsCard = { ...window.FRIENDS_CARD_DEFAULTS, ...(prof.friendsCard || {}) };
+    if (!Array.isArray(prof.friends)) prof.friends = [];
+    return prof.friendsCard;
+  };
+
+  // 1. Insert Scrollable Friends Card into Left Column Below Bio Card
+  const leftCol = $("bio-panel-card")?.parentElement;
+  if (leftCol && !$("profile-friends-card")) {
+    const fCard = document.createElement("div");
+    fCard.id = "profile-friends-card";
+    fCard.className = "friends-panel-card";
+    fCard.innerHTML = `
+      <div class="gpu-pattern-layer" id="friends-pattern-layer"></div>
+      <div class="friends-panel-header" id="friends-panel-header">
+        <div class="card-hdr-pat" id="fhdr-friends-pattern-layer"></div>
+        <span id="friends-card-hdr-title">Friends</span>
+        <span id="friends-count-badge" style="font-size:.76rem;opacity:.75">0</span>
+      </div>
+      <div class="friends-scroll-track" id="friends-scroll-track"></div>
+    `;
+    $("bio-panel-card").insertAdjacentElement("afterend", fCard);
+  }
+
+  // 2. Add "Friends Card Customization" Category in Settings
+  const setSec = $("settings-section");
+  const sbCat = $("sketchbook-settings-cat");
+  if (setSec && !$("friends-settings-cat")) {
+    const fCat = document.createElement("details");
+    fCat.id = "friends-settings-cat";
+    fCat.className = "settings-category";
+    fCat.innerHTML = `
+      <summary>Friends Card Customization<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+      <div class="sub-category-wrap">
+        <details class="sub-category">
+          <summary>Header Title, Pattern &amp; Colors<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Card Header Title<span class="settings-desc">Edit top bar title</span></td><td class="settings-action-cell"><button type="button" id="edit-friends-title-btn" class="btn">Edit Title</button></td></tr>
+            <tr><td class="settings-label-cell">Header Background<span class="settings-desc">Header bar fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fr-hbg" class="color-swatch-input" type="color" value="#fafafa"><button type="button" class="btn mini-reset-btn" data-frrst="hbg">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Header Text Color<span class="settings-desc">Header title color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fr-hcol" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-frrst="hcol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Header Pattern<span class="settings-desc">Overlay texture on header</span></td><td class="settings-action-cell"><select id="in-fr-hpat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+            <tr><td class="settings-label-cell">Header Pattern Color<span class="settings-desc">Header pattern tint</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fr-hpatcol" class="color-swatch-input" type="color" value="#808080"><button type="button" class="btn mini-reset-btn" data-frrst="hpatCol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Animate Header Pattern<span class="settings-desc">Slide header pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="fr-hanim-off" class="toggle-pill-btn active">Off</button><button type="button" id="fr-hanim-on" class="toggle-pill-btn">On</button></div></td></tr>
+            <tr><td class="settings-label-cell">Header Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-fr-hang" type="range" min="0" max="360" value="45"><span id="lbl-fr-hang" class="slider-value-tag">45°</span></div></td></tr>
+            <tr><td class="settings-label-cell">Header Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-fr-hspd" type="range" min="5" max="150" value="35"><span id="lbl-fr-hspd" class="slider-value-tag">35 px/s</span></div></td></tr>
+          </tbody></table>
+        </details>
+        <details class="sub-category">
+          <summary>Card Fill, Pattern &amp; Border<canvas class="cv-icon cv-chev" width="14" height="14"></canvas></summary>
+          <table class="settings-table"><tbody>
+            <tr><td class="settings-label-cell">Card Background<span class="settings-desc">Friends card fill color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fr-bg" class="color-swatch-input" type="color" value="#ffffff"><button type="button" class="btn mini-reset-btn" data-frrst="bg">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Card Pattern<span class="settings-desc">Overlay texture</span></td><td class="settings-action-cell"><select id="in-fr-pat" class="pattern-select"><option value="none">None (Solid)</option><option value="dots">Polka Dots</option><option value="grid">Grid</option><option value="stripes">Diagonal Stripes</option><option value="checker">Checkerboard</option></select></td></tr>
+            <tr><td class="settings-label-cell">Card Pattern Color<span class="settings-desc">Overlay pattern tint</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fr-patcol" class="color-swatch-input" type="color" value="#808080"><button type="button" class="btn mini-reset-btn" data-frrst="patCol">Reset</button></div></td></tr>
+            <tr><td class="settings-label-cell">Animate Pattern<span class="settings-desc">Slide card pattern</span></td><td class="settings-action-cell"><div class="toggle-pill-group"><button type="button" id="fr-anim-off" class="toggle-pill-btn active">Off</button><button type="button" id="fr-anim-on" class="toggle-pill-btn">On</button></div></td></tr>
+            <tr><td class="settings-label-cell">Animation Angle<span class="settings-desc">Slide direction (0°–360°)</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-fr-ang" type="range" min="0" max="360" value="45"><span id="lbl-fr-ang" class="slider-value-tag">45°</span></div></td></tr>
+            <tr><td class="settings-label-cell">Animation Speed<span class="settings-desc">Movement speed</span></td><td class="settings-action-cell"><div class="slider-control-wrap"><input id="in-fr-spd" type="range" min="5" max="150" value="35"><span id="lbl-fr-spd" class="slider-value-tag">35 px/s</span></div></td></tr>
+            <tr><td class="settings-label-cell">Card Border Color<span class="settings-desc">Outline &amp; shadow color</span></td><td class="settings-action-cell"><div class="color-control-wrap"><input id="in-fr-brd" class="color-swatch-input" type="color" value="#111111"><button type="button" class="btn mini-reset-btn" data-frrst="brd">Reset</button></div></td></tr>
+          </tbody></table>
+        </details>
+      </div>
+    `;
+    if (typeof drawVectorIcon === "function") {
+      fCat.querySelectorAll(".cv-chev").forEach((cv) => drawVectorIcon(cv, "chev_right", "#111", 14));
+    }
+    if (sbCat) sbCat.insertAdjacentElement("afterend", fCat);
+    else setSec.appendChild(fCat);
+
+    $("edit-friends-title-btn").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      const t = prompt("Enter Friends card header title:", getFriendsCardCfg().title || "Friends");
+      if (t && t.trim()) { getFriendsCardCfg().title = t.trim(); updateVisuals(); saveAll(true); }
+    };
+    [["in-fr-hbg","hbg"],["in-fr-hcol","hcol"],["in-fr-hpatcol","hpatCol"],["in-fr-bg","bg"],["in-fr-patcol","patCol"],["in-fr-brd","brd"]].forEach(([id, k]) => {
+      $(id).oninput = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg()[k] = e.target.value; updateVisuals(); };
+      $(id).onchange = () => saveAll(true);
+    });
+    $("in-fr-hpat").onchange = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().hpat = e.target.value; updateVisuals(); saveAll(true); };
+    $("fr-hanim-off").onclick = () => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().hanim = false; updateVisuals(); saveAll(true); };
+    $("fr-hanim-on").onclick = () => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().hanim = true; updateVisuals(); saveAll(true); };
+    $("in-fr-hang").oninput = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().hang = +e.target.value; updateVisuals(); saveAll(); };
+    $("in-fr-hspd").oninput = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().hspd = +e.target.value; updateVisuals(); saveAll(); };
+
+    $("in-fr-pat").onchange = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().pat = e.target.value; updateVisuals(); saveAll(true); };
+    $("fr-anim-off").onclick = () => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().anim = false; updateVisuals(); saveAll(true); };
+    $("fr-anim-on").onclick = () => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().anim = true; updateVisuals(); saveAll(true); };
+    $("in-fr-ang").oninput = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().ang = +e.target.value; updateVisuals(); saveAll(); };
+    $("in-fr-spd").oninput = (e) => { if (!playerProfile || viewingUid) return; getFriendsCardCfg().spd = +e.target.value; updateVisuals(); saveAll(); };
+
+    document.querySelectorAll("[data-frrst]").forEach((btn) => {
+      btn.onclick = () => {
+        if (!playerProfile || viewingUid) return;
+        const k = btn.dataset.frrst;
+        getFriendsCardCfg()[k] = window.FRIENDS_CARD_DEFAULTS[k];
+        updateVisuals();
+        saveAll(true);
+      };
+    });
+  }
+
+  // 3. Render Friends Scrollable Track (Auto-Shows Nickname Below Only If Set!)
+  function renderFriendsTrack() {
+    const track = $("friends-scroll-track");
+    if (!track || !playerProfile) return;
+    const friendUids = Array.isArray(playerProfile.friends) ? playerProfile.friends : [];
+    if ($("friends-count-badge")) $("friends-count-badge").textContent = String(friendUids.length);
+
+    track.innerHTML = "";
+    if (!friendUids.length) {
+      track.innerHTML = `<div class="bio-panel-empty" style="width:100%;text-align:center">No friends added yet.</div>`;
+      return;
+    }
+
+    friendUids.forEach((fUid) => {
+      const fProf = fUid === myUid ? myOwnProfile : roomProfiles?.get(fUid);
+      if (!fProf) return;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "friend-tile-btn";
+
+      const fontKey = fProf.bn?.font || "default";
+      const fontDef = typeof FONTS !== "undefined" ? FONTS.find((f) => f[0] === fontKey) : null;
+      const fontCss = fontDef ? fontDef[2] : (fontKey !== "default" ? `'${fontKey}', sans-serif` : "inherit");
+
+      // Top: Username in friend's font & username color
+      const uSpan = document.createElement("span");
+      uSpan.className = "friend-tile-uname";
+      uSpan.textContent = fProf.username || "User";
+      uSpan.style.fontFamily = fontCss;
+      uSpan.style.color = fProf.bn?.ncol || "#111111";
+      btn.appendChild(uSpan);
+
+      // Middle: Avatar image or fallback canvas
+      if (fProf.avatarDataUrl) {
+        const img = document.createElement("img");
+        img.src = fProf.avatarDataUrl;
+        img.className = "friend-tile-avatar";
+        img.style.borderRadius = fProf.avatarShape === "square" ? "10px" : "50%";
+        btn.appendChild(img);
+      } else {
+        const cv = document.createElement("canvas");
+        cv.width = 56;
+        cv.height = 56;
+        cv.className = "friend-tile-avatar";
+        cv.style.borderRadius = fProf.avatarShape === "square" ? "10px" : "50%";
+        if (typeof drawDefaultAnimal === "function") {
+          drawDefaultAnimal(cv, fProf.defaultEmoji || "cat", 56);
+        }
+        btn.appendChild(cv);
+      }
+
+      // Bottom: Nickname in friend's font & nickname color ONLY if they have a nickname set
+      const rawNick = (fProf.nickname || "").trim();
+      if (rawNick) {
+        const nSpan = document.createElement("span");
+        nSpan.className = "friend-tile-nick";
+        nSpan.textContent = typeof formatNickname === "function" ? formatNickname(rawNick, fProf.nickFmt) : rawNick;
+        nSpan.style.fontFamily = fontCss;
+        nSpan.style.color = fProf.bn?.nkcol || "#555555";
+        btn.appendChild(nSpan);
+      }
+
+      btn.onclick = () => {
+        if (fUid === myUid) {
+          viewingUid = null;
+          playerProfile = myOwnProfile;
+        } else {
+          viewingUid = fUid;
+          playerProfile = roomProfiles.get(fUid);
+        }
+        if (typeof syncAvatars === "function") syncAvatars();
+        if (typeof renderMusic === "function") renderMusic();
+        if (typeof renderGallery === "function") renderGallery();
+        if (typeof updateVisuals === "function") updateVisuals();
+      };
+
+      track.appendChild(btn);
+    });
+  }
+
+  // 4. Visitor Profile "Add Friend / Pending / Friends ✓" Button + Live Incoming Friend Request Modal
+  const navRight = document.querySelector(".top-nav-right");
+  const friendActBtn = document.createElement("button");
+  friendActBtn.type = "button";
+  friendActBtn.id = "mp-friend-req-btn";
+  friendActBtn.className = "btn hidden";
+  friendActBtn.style.cssText = "border-color:#16a34a;background:#f0fdf4;color:#15803d;font-weight:800";
+  if (navRight) navRight.appendChild(friendActBtn);
+
+  let sentPendingFriends = new Set();
+  let incomingFriendReq = null;
+
+  friendActBtn.onclick = () => {
+    if (!viewingUid || !myOwnProfile || typeof firebase === "undefined" || !firebase.apps?.length) return;
+    const fdb = firebase.database();
+    const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+    const targetProf = roomProfiles.get(viewingUid);
+    if (!targetProf) return;
+
+    myOwnProfile.friends = Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : [];
+    const alreadyFriend = myOwnProfile.friends.includes(viewingUid);
+
+    if (alreadyFriend) {
+      if (!confirm(`Remove ${targetProf.username} from your friends?`)) return;
+      myOwnProfile.friends = myOwnProfile.friends.filter((id) => id !== viewingUid);
+      if (typeof saveAll === "function") saveAll(true);
+      fdb.ref(`rooms/${activeRoom}/friendUnfriends/${viewingUid}/${myUid}`).set(Date.now());
+      updateVisuals();
+      return;
+    }
+
+    if (targetProf.allowFriendReq === "off") {
+      alert(`${targetProf.username} has friend requests turned off.`);
+      return;
+    }
+
+    if (sentPendingFriends.has(viewingUid)) return;
+    sentPendingFriends.add(viewingUid);
+    fdb.ref(`rooms/${activeRoom}/friendRequests/${viewingUid}/${myUid}`).set({
+      fromUid: myUid,
+      fromName: myOwnProfile.username,
+      ts: Date.now()
+    });
+    updateVisuals();
+  };
+
+  $("decline-friend-req-btn")?.addEventListener("click", () => {
+    if (incomingFriendReq && typeof firebase !== "undefined" && firebase.apps?.length) {
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      firebase.database().ref(`rooms/${activeRoom}/friendRequests/${myUid}/${incomingFriendReq.fromUid}`).remove();
+    }
+    incomingFriendReq = null;
+    $("friend-req-modal")?.classList.add("hidden");
+  });
+
+  $("accept-friend-req-btn")?.addEventListener("click", () => {
+    if (incomingFriendReq && myOwnProfile && typeof firebase !== "undefined" && firebase.apps?.length) {
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+      const fdb = firebase.database();
+      const senderUid = incomingFriendReq.fromUid;
+
+      myOwnProfile.friends = Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : [];
+      if (!myOwnProfile.friends.includes(senderUid)) myOwnProfile.friends.push(senderUid);
+      if (typeof saveAll === "function") saveAll(true);
+
+      fdb.ref(`rooms/${activeRoom}/friendAccepted/${senderUid}/${myUid}`).set({
+        uid: myUid,
+        name: myOwnProfile.username,
+        ts: Date.now()
+      });
+      fdb.ref(`rooms/${activeRoom}/friendRequests/${myUid}/${senderUid}`).remove();
+    }
+    incomingFriendReq = null;
+    $("friend-req-modal")?.classList.add("hidden");
+    if (typeof updateVisuals === "function") updateVisuals();
+  });
+
+  // Listen to Incoming Friend Requests, Accepted Confirmations & Unfriends in Firebase
+  let friendSyncHooked = false;
+  function pollFriendSync() {
+    if (!friendSyncHooked && typeof firebase !== "undefined" && firebase.apps?.length && myUid && myOwnProfile) {
+      friendSyncHooked = true;
+      const fdb = firebase.database();
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      fdb.ref(`rooms/${activeRoom}/friendRequests/${myUid}`).on("value", (snap) => {
+        const val = snap.val();
+        if (!val) return;
+        const firstKey = Object.keys(val)[0];
+        const req = val[firstKey];
+        if (req && req.fromUid && !incomingFriendReq) {
+          incomingFriendReq = req;
+          const txt = $("friend-req-modal-text");
+          if (txt) txt.textContent = `${req.fromName || "Someone"} sent you a friend request!`;
+          $("friend-req-modal")?.classList.remove("hidden");
+        }
+      });
+
+      fdb.ref(`rooms/${activeRoom}/friendAccepted/${myUid}`).on("value", (snap) => {
+        const val = snap.val();
+        if (!val) return;
+        Object.keys(val).forEach((accepterUid) => {
+          sentPendingFriends.delete(accepterUid);
+          myOwnProfile.friends = Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : [];
+          if (!myOwnProfile.friends.includes(accepterUid)) {
+            myOwnProfile.friends.push(accepterUid);
+            if (typeof saveAll === "function") saveAll(true);
+          }
+          fdb.ref(`rooms/${activeRoom}/friendAccepted/${myUid}/${accepterUid}`).remove();
+        });
+        if (typeof updateVisuals === "function") updateVisuals();
+      });
+
+      fdb.ref(`rooms/${activeRoom}/friendUnfriends/${myUid}`).on("value", (snap) => {
+        const val = snap.val();
+        if (!val) return;
+        Object.keys(val).forEach((remUid) => {
+          myOwnProfile.friends = (myOwnProfile.friends || []).filter((id) => id !== remUid);
+          if (typeof saveAll === "function") saveAll(true);
+          fdb.ref(`rooms/${activeRoom}/friendUnfriends/${myUid}/${remUid}`).remove();
+        });
+        if (typeof updateVisuals === "function") updateVisuals();
+      });
+    }
+    requestAnimationFrame(pollFriendSync);
+  }
+  requestAnimationFrame(pollFriendSync);
+
+  // 5. Enforce "Friends Only" Feed Posting Permission
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    if (!playerProfile) return;
+
+    const fc = window.getFriendsCardCfg(playerProfile);
+    const fCard = $("profile-friends-card");
+    if (fCard) {
+      fCard.style.backgroundColor = fc.bg;
+      fCard.style.borderColor = fc.brd;
+      fCard.style.boxShadow = `4px 4px 0 ${fc.brd}`;
+    }
+    const fHdr = $("friends-panel-header");
+    if (fHdr) {
+      fHdr.style.backgroundColor = fc.hbg;
+      fHdr.style.borderBottomColor = fc.brd;
+      fHdr.style.color = fc.hcol;
+    }
+    if ($("friends-card-hdr-title")) $("friends-card-hdr-title").textContent = fc.title || "Friends";
+
+    if (typeof window.paintPattern === "function") {
+      window.paintPattern($("friends-pattern-layer"), fc.pat, 18, fc.patCol || "#808080");
+      window.paintPattern($("fhdr-friends-pattern-layer"), fc.hpat, 14, fc.hpatCol || "#808080");
+    }
+
+    if ($("in-allow-friend-req")) $("in-allow-friend-req").value = playerProfile.allowFriendReq || "on";
+    if ($("in-fr-hbg")) $("in-fr-hbg").value = fc.hbg;
+    if ($("in-fr-hcol")) $("in-fr-hcol").value = fc.hcol;
+    if ($("in-fr-hpat")) $("in-fr-hpat").value = fc.hpat;
+    if ($("in-fr-hpatcol")) $("in-fr-hpatcol").value = fc.hpatCol || "#808080";
+    $("fr-hanim-off")?.classList.toggle("active", !fc.hanim);
+    $("fr-hanim-on")?.classList.toggle("active", Boolean(fc.hanim));
+    if ($("in-fr-hang")) $("in-fr-hang").value = fc.hang ?? 45;
+    if ($("lbl-fr-hang")) $("lbl-fr-hang").textContent = `${fc.hang ?? 45}°`;
+    if ($("in-fr-hspd")) $("in-fr-hspd").value = fc.hspd ?? 35;
+    if ($("lbl-fr-hspd")) $("lbl-fr-hspd").textContent = `${fc.hspd ?? 35} px/s`;
+
+    if ($("in-fr-bg")) $("in-fr-bg").value = fc.bg;
+    if ($("in-fr-pat")) $("in-fr-pat").value = fc.pat;
+    if ($("in-fr-patcol")) $("in-fr-patcol").value = fc.patCol || "#808080";
+    $("fr-anim-off")?.classList.toggle("active", !fc.anim);
+    $("fr-anim-on")?.classList.toggle("active", Boolean(fc.anim));
+    if ($("in-fr-ang")) $("in-fr-ang").value = fc.ang ?? 45;
+    if ($("lbl-fr-ang")) $("lbl-fr-ang").textContent = `${fc.ang ?? 45}°`;
+    if ($("in-fr-spd")) $("in-fr-spd").value = fc.spd ?? 35;
+    if ($("lbl-fr-spd")) $("lbl-fr-spd").textContent = `${fc.spd ?? 35} px/s`;
+    if ($("in-fr-brd")) $("in-fr-brd").value = fc.brd;
+
+    // Update Visitor Friend Button State
+    const isOther = Boolean(viewingUid);
+    friendActBtn.classList.toggle("hidden", !isOther);
+    if (isOther && myOwnProfile) {
+      const isFriend = (myOwnProfile.friends || []).includes(viewingUid);
+      const isPending = sentPendingFriends.has(viewingUid);
+      const reqDisabled = playerProfile.allowFriendReq === "off";
+      if (isFriend) {
+        friendActBtn.textContent = "Friends ✓";
+        friendActBtn.style.background = "#dcfce7";
+      } else if (isPending) {
+        friendActBtn.textContent = "Request Sent";
+        friendActBtn.style.background = "#fef9c3";
+      } else if (reqDisabled) {
+        friendActBtn.textContent = "Requests Off";
+        friendActBtn.style.background = "#f3f4f6";
+      } else {
+        friendActBtn.textContent = "Add Friend";
+        friendActBtn.style.background = "#f0fdf4";
+      }
+    }
+
+    // Enforce "Friends Only" Feed Posting Lock
+    if (viewingUid && playerProfile.fd?.perm === "friends") {
+      const amIFriend = (playerProfile.friends || []).includes(myUid) || (myOwnProfile?.friends || []).includes(viewingUid);
+      const fdInput = $("feed-msg-input") || document.querySelector("#feed-section input[type='text']");
+      const fdPostBtn = $("feed-post-btn") || document.querySelector("#feed-section button");
+      if (fdInput && fdPostBtn) {
+        fdInput.disabled = !amIFriend;
+        fdPostBtn.disabled = !amIFriend;
+        if (!amIFriend) fdInput.placeholder = "Friends only — become friends to post here!";
+      }
+      const permBadge = $("feed-perm-badge");
+      if (permBadge) permBadge.textContent = "Friends only";
+    }
+
+    renderFriendsTrack();
+  };
+
+  if (playerProfile) window.updateVisuals();
+})();
+</script>
+<!-- === FRIENDS & GIF BANNER UPDATE — PART 3 OF 3: CHAT BADGES & FRIENDS CARD ANIMATIONS === -->
+<script>
+(() => {
+  // 1. Display (Friend) or (Trusted) Badge Next to Usernames in Shared Room Chat & Private/Group DMs
+  // Rule: (Friend) overrides (Trusted)
+  function injectRelationshipChatBadges() {
+    if (!myOwnProfile) return;
+    const friendSet = new Set(Array.isArray(myOwnProfile.friends) ? myOwnProfile.friends : []);
+    const trustedSet = new Set(Array.isArray(myOwnProfile.trusted) ? myOwnProfile.trusted : []);
+    if (!friendSet.size && !trustedSet.size) return;
+
+    const recentRoom = (typeof chatMessages !== "undefined" ? chatMessages : []).slice(-100);
+    const roomLis = Array.from($("room-chat-messages")?.querySelectorAll(".chat-msg-line") || []);
+
+    roomLis.forEach((li, idx) => {
+      const m = recentRoom[idx];
+      if (!m || !m.senderUid || m.senderUid === myUid) return;
+
+      const isFriend = friendSet.has(m.senderUid);
+      const isTrusted = !isFriend && trustedSet.has(m.senderUid);
+      if (!isFriend && !isTrusted) {
+        li.querySelector(".chat-rel-badge")?.remove();
+        return;
+      }
+
+      const nameEl = li.querySelector("strong, .chat-sender-name") || li.firstElementChild;
+      if (!nameEl) return;
+
+      let badge = li.querySelector(".chat-rel-badge");
+      if (!badge) {
+        badge = document.createElement("span");
+        badge.className = "chat-rel-badge";
+        nameEl.insertAdjacentElement("afterend", badge);
+      }
+
+      badge.textContent = isFriend ? "(Friend)" : "(Trusted)";
+      badge.classList.toggle("is-friend", isFriend);
+      badge.classList.toggle("is-trusted", isTrusted);
+    });
+
+    // Also tag messages inside Private / Group DM drawer
+    const dmUl = $("dm-chat-messages");
+    if (dmUl) {
+      Array.from(dmUl.querySelectorAll(".chat-msg-line")).forEach((li) => {
+        const senderUid = li.dataset.senderUid || "";
+        if (!senderUid || senderUid === myUid) return;
+        const isFriend = friendSet.has(senderUid);
+        const isTrusted = !isFriend && trustedSet.has(senderUid);
+        if (!isFriend && !isTrusted) return;
+
+        const nameEl = li.querySelector("strong, .chat-sender-name") || li.firstElementChild;
+        if (!nameEl || li.querySelector(".chat-rel-badge")) return;
+
+        const badge = document.createElement("span");
+        badge.className = `chat-rel-badge ${isFriend ? "is-friend" : "is-trusted"}`;
+        badge.textContent = isFriend ? "(Friend)" : "(Trusted)";
+        nameEl.insertAdjacentElement("afterend", badge);
+      });
+    }
+  }
+
+  const prevRenderChat = window.renderChat;
+  window.renderChat = function () {
+    if (typeof prevRenderChat === "function") prevRenderChat();
+    injectRelationshipChatBadges();
+  };
+  setInterval(injectRelationshipChatBadges, 450);
+
+  // 2. Include Friends Card in Master Theme Controls, Card Opacity & Header Alignment
+  const hookMstIn = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.oninput;
+    el.oninput = (e) => {
+      if (typeof prev === "function") prev(e);
+      if (playerProfile && !viewingUid && typeof window.getFriendsCardCfg === "function") {
+        fn(window.getFriendsCardCfg(), e.target.value);
+        updateVisuals();
+      }
+    };
+  };
+  const hookMstChg = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.onchange;
+    el.onchange = (e) => {
+      if (typeof prev === "function") prev(e);
+      if (playerProfile && !viewingUid && e.target.value && typeof window.getFriendsCardCfg === "function") {
+        fn(window.getFriendsCardCfg(), e.target.value);
+        updateVisuals();
+        saveAll(true);
+      }
+    };
+  };
+  const hookMstClk = (id, fn) => {
+    const el = $(id);
+    if (!el) return;
+    const prev = el.onclick;
+    el.onclick = (e) => {
+      if (typeof prev === "function") prev(e);
+      if (playerProfile && !viewingUid && typeof window.getFriendsCardCfg === "function") {
+        fn(window.getFriendsCardCfg());
+        updateVisuals();
+        saveAll(true);
+      }
+    };
+  };
+
+  hookMstIn("mst-card-bg", (fc, v) => { fc.bg = v; });
+  hookMstIn("mst-hdr-bg", (fc, v) => { fc.hbg = v; });
+  hookMstIn("mst-hdr-col", (fc, v) => { fc.hcol = v; });
+  hookMstIn("mst-brd-col", (fc, v) => { fc.brd = v; });
+  hookMstChg("mst-body-pat", (fc, v) => { fc.pat = v; });
+  hookMstIn("mst-body-patcol", (fc, v) => { fc.patCol = v; });
+  hookMstClk("mst-banim-off", (fc) => { fc.anim = false; });
+  hookMstClk("mst-banim-on", (fc) => { fc.anim = true; });
+  hookMstIn("mst-body-ang", (fc, v) => { fc.ang = +v; });
+  hookMstIn("mst-body-spd", (fc, v) => { fc.spd = +v; });
+  hookMstChg("mst-hdr-pat", (fc, v) => { fc.hpat = v; });
+  hookMstIn("mst-hdr-patcol", (fc, v) => { fc.hpatCol = v; });
+  hookMstClk("mst-hanim-off", (fc) => { fc.hanim = false; });
+  hookMstClk("mst-hanim-on", (fc) => { fc.hanim = true; });
+  hookMstIn("mst-hdr-ang", (fc, v) => { fc.hang = +v; });
+  hookMstIn("mst-hdr-spd", (fc, v) => { fc.hspd = +v; });
+
+  // Sync Card Opacity, 2-Color Gradient & Header Alignment onto #profile-friends-card
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    const fCard = $("profile-friends-card");
+    const fHdr = $("friends-panel-header");
+    if (!fCard || !playerProfile) return;
+
+    const pct = playerProfile.pbg?.cardOpacity ?? 100;
+    fCard.style.opacity = String(Math.max(0.2, Math.min(1, pct / 100)));
+
+    const g = playerProfile.cardGrad;
+    if (g && (g.mode === "linear" || g.mode === "radial")) {
+      const c1 = playerProfile.friendsCard?.bg || "#ffffff";
+      const c2 = g.col2 || "#60a5fa";
+      const ang = Number(g.angle) || 135;
+      fCard.style.backgroundImage =
+        g.mode === "radial"
+          ? `radial-gradient(circle at top left, ${c1}, ${c2})`
+          : `linear-gradient(${ang}deg, ${c1}, ${c2})`;
+    } else {
+      fCard.style.backgroundImage = "";
+    }
+
+    if (fHdr) {
+      const align = playerProfile.hdrAlign || "left";
+      const titleSpan = $("friends-card-hdr-title");
+      const badgeSpan = $("friends-count-badge");
+      if (align === "center") {
+        fHdr.style.justifyContent = "center";
+        if (titleSpan) { titleSpan.style.flex = "1"; titleSpan.style.textAlign = "center"; }
+        if (badgeSpan) { badgeSpan.style.position = "absolute"; badgeSpan.style.right = "16px"; }
+      } else if (align === "right") {
+        fHdr.style.justifyContent = "flex-end";
+        if (titleSpan) { titleSpan.style.flex = "1"; titleSpan.style.textAlign = "right"; }
+        if (badgeSpan) { badgeSpan.style.position = "static"; badgeSpan.style.marginLeft = "10px"; }
+      } else {
+        fHdr.style.justifyContent = "space-between";
+        if (titleSpan) { titleSpan.style.flex = "0 1 auto"; titleSpan.style.textAlign = "left"; }
+        if (badgeSpan) { badgeSpan.style.position = "static"; badgeSpan.style.marginLeft = ""; }
+      }
+    }
+  };
+
+  // 3. Drive Friends Card Body & Header Pattern Animations on Master Refresh Rate
+  let frBodyX = 0, frBodyY = 0, frHdrX = 0, frHdrY = 0, lastFrAnimTs = 0;
+  const prevAnimLoop = window.animLoop;
+
+  window.animLoop = function (ts) {
+    if (typeof prevAnimLoop === "function") prevAnimLoop(ts);
+
+    const tickMs = Math.max(1, Number(window.QB_SETTINGS?.tickMs) || 10);
+    if (ts - lastFrAnimTs >= tickMs) {
+      const dtSec = Math.min((ts - lastFrAnimTs) / 1000, 0.25);
+      lastFrAnimTs = ts;
+
+      const animOn = (window.QB_SETTINGS?.bgRender || "anim_on") === "anim_on" && !document.hidden;
+      const fc = playerProfile?.friendsCard;
+      const bLayer = $("friends-pattern-layer");
+      const hLayer = $("fhdr-friends-pattern-layer");
+
+      if (bLayer && fc && animOn && fc.anim && fc.pat !== "none") {
+        const mod = 36, rad = ((fc.ang ?? 45) * Math.PI) / 180;
+        frBodyX = (((frBodyX + Math.cos(rad) * (fc.spd ?? 35) * dtSec) % mod) + mod) % mod;
+        frBodyY = (((frBodyY + Math.sin(rad) * (fc.spd ?? 35) * dtSec) % mod) + mod) % mod;
+        bLayer.style.transform = `translate3d(${frBodyX.toFixed(2)}px, ${frBodyY.toFixed(2)}px, 0)`;
+      } else if (bLayer) {
+        bLayer.style.transform = "translate3d(0px, 0px, 0px)";
+      }
+
+      if (hLayer && fc && animOn && fc.hanim && fc.hpat !== "none") {
+        const mod = 28, rad = ((fc.hang ?? 45) * Math.PI) / 180;
+        frHdrX = (((frHdrX + Math.cos(rad) * (fc.hspd ?? 35) * dtSec) % mod) + mod) % mod;
+        frHdrY = (((frHdrY + Math.sin(rad) * (fc.hspd ?? 35) * dtSec) % mod) + mod) % mod;
+        hLayer.style.transform = `translate3d(${frHdrX.toFixed(2)}px, ${frHdrY.toFixed(2)}px, 0)`;
+      } else if (hLayer) {
+        hLayer.style.transform = "translate3d(0px, 0px, 0px)";
+      }
+    }
+  };
+
+  if (playerProfile && typeof window.updateVisuals === "function") {
+    window.updateVisuals();
+  }
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SUPPORT ALL ANIMATED IMAGE FORMATS IN TOP 25%) === -->
+<script>
+(() => {
+  const pbgFileInput = $("in-pbg-img") || document.querySelector("#settings-section input[type='file'][accept*='image']");
+  if (!pbgFileInput) return;
+
+  // Allow .gif, .webp, .apng, .png, .jpg, .avif in the file picker
+  pbgFileInput.setAttribute("accept", "image/gif,image/webp,image/apng,image/png,image/jpeg,image/avif,image/*");
+
+  pbgFileInput.addEventListener("change", (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !playerProfile || viewingUid) return;
+
+    const isAnimatedCapable =
+      ["image/gif", "image/webp", "image/apng", "image/avif"].includes(file.type) ||
+      /\.(gif|webp|apng|avif)$/i.test(file.name);
+
+    const modeVal = $("in-pbg-mode")?.value || playerProfile.pbg?.mode || "fullscreen";
+
+    // Preserve raw animated file bytes whenever Top 25% is selected (or auto-switch GIF/APNG to Top 25%)
+    if (isAnimatedCapable && (modeVal === "top25" || modeVal === "banner" || /\.(gif|apng)$/i.test(file.name))) {
+      if (modeVal !== "top25" && modeVal !== "banner") {
+        if ($("in-pbg-mode")) $("in-pbg-mode").value = "top25";
+        playerProfile.pbg.mode = "top25";
+      }
+      e.stopImmediatePropagation();
+      const reader = new FileReader();
+      reader.onload = () => {
+        playerProfile.pbg = playerProfile.pbg || {};
+        playerProfile.pbg.img = reader.result;
+        playerProfile.pbg.mode = $("in-pbg-mode")?.value || "top25";
+        if (typeof updateVisuals === "function") updateVisuals();
+        if (typeof saveAll === "function") saveAll(true);
+      };
+      reader.readAsDataURL(file);
+    }
+  }, true);
+})();
+</script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (SKETCHBOOK BRUSH SIZES 1-4px, UNDO/REDO, CIRCLE & SQUARE TOOLS) === -->
+<script>
+(() => {
+  const GRID_N = 24;
+  const brushCtrls = $("sb-brush-controls");
+  const toolSel = $("in-sketch-tool");
+  const oldCv = $("sketch-pixel-canvas");
+  if (!brushCtrls || !toolSel || !oldCv) return;
+
+  // 1. Add Circle/Oval & Square/Rectangle to the Tool Mode Dropdown
+  if (!Array.from(toolSel.options).some((o) => o.value === "rect")) {
+    toolSel.innerHTML = `
+      <option value="brush" selected>Brush</option>
+      <option value="fill">Fill</option>
+      <option value="rect">Square / Rect</option>
+      <option value="circle">Circle / Oval</option>
+      <option value="eraser">Eraser</option>
+    `;
+  }
+
+  // 2. Add Brush Size Dropdown (1px, 2px, 3px, 4px)
+  if (!$("in-sketch-size")) {
+    const sizeSel = document.createElement("select");
+    sizeSel.id = "in-sketch-size";
+    sizeSel.className = "pattern-select";
+    sizeSel.title = "Brush / Eraser Size";
+    sizeSel.style.cssText = "padding:4px 6px;font-size:.78rem;font-weight:800;";
+    sizeSel.innerHTML = `
+      <option value="1" selected>1px</option>
+      <option value="2">2px</option>
+      <option value="3">3px</option>
+      <option value="4">4px</option>
+    `;
+    brushCtrls.appendChild(sizeSel);
+
+    toolSel.addEventListener("change", () => {
+      sizeSel.style.display = toolSel.value === "fill" ? "none" : "inline-block";
+    });
+  }
+
+  // 3. Add Undo & Redo Buttons into Sketchbook Tools Row
+  const toolsRow = $("sb-draw-tools");
+  if (toolsRow && !$("sb-undo-btn")) {
+    const histWrap = document.createElement("div");
+    histWrap.id = "sb-history-controls";
+    histWrap.style.cssText = "display:inline-flex;align-items:center;gap:4px;";
+    histWrap.innerHTML = `
+      <button type="button" id="sb-undo-btn" class="btn mini-reset-btn" title="Undo (Ctrl+Z)" disabled>Undo</button>
+      <button type="button" id="sb-redo-btn" class="btn mini-reset-btn" title="Redo (Ctrl+Y)" disabled>Redo</button>
+    `;
+    const delBtn = $("sb-delete-page-btn");
+    if (delBtn) toolsRow.insertBefore(histWrap, delBtn);
+    else toolsRow.appendChild(histWrap);
+  }
+
+  // Replace canvas node once so clean drag-shape, size & history handlers own all pointer events
+  const cv = oldCv.cloneNode(true);
+  oldCv.parentNode.replaceChild(cv, oldCv);
+
+  // Per-Page Undo/Redo History Stacks
+  const undoStacks = new Map();
+  const redoStacks = new Map();
+
+  function clonePixels(px) {
+    return JSON.parse(JSON.stringify(px || {}));
+  }
+
+  function getActivePageObj() {
+    if (!playerProfile || typeof window.getSketchbookCfg !== "function") return null;
+    const sb = window.getSketchbookCfg(playerProfile);
+    const label = $("sb-page-indicator")?.textContent || "";
+    const match = label.match(/Page (\d+)/);
+    const idx = match ? Math.max(0, Number(match[1]) - 1) : 0;
+    return sb.pages[idx] || null;
+  }
+
+  function persistSketchbookNow() {
+    if (!playerProfile || typeof window.getSketchbookCfg !== "function") return;
+    const sb = window.getSketchbookCfg(playerProfile);
+    if (!viewingUid && typeof saveAll === "function") {
+      saveAll(true);
+    } else if (viewingUid && typeof firebase !== "undefined" && firebase.apps?.length) {
+      firebase.database().ref(`rooms/global-lobby/profiles/${viewingUid}/sketchbook/pages`).set(sb.pages);
+    }
+  }
+
+  function syncHistoryButtons() {
+    const pg = getActivePageObj();
+    const isAuthor = pg && pg.authorUid === myUid;
+    const histBox = $("sb-history-controls");
+    if (histBox) histBox.style.visibility = isAuthor ? "visible" : "hidden";
+
+    const uBtn = $("sb-undo-btn");
+    const rBtn = $("sb-redo-btn");
+    if (!pg || !isAuthor) {
+      if (uBtn) uBtn.disabled = true;
+      if (rBtn) rBtn.disabled = true;
+      return;
+    }
+    const uList = undoStacks.get(pg.id) || [];
+    const rList = redoStacks.get(pg.id) || [];
+    if (uBtn) uBtn.disabled = uList.length === 0;
+    if (rBtn) rBtn.disabled = rList.length === 0;
+  }
+
+  function pushUndoSnapshot(pg, beforePixels) {
+    if (!pg?.id) return;
+    const stack = undoStacks.get(pg.id) || [];
+    stack.push(clonePixels(beforePixels));
+    if (stack.length > 30) stack.shift();
+    undoStacks.set(pg.id, stack);
+    redoStacks.set(pg.id, []);
+    syncHistoryButtons();
+  }
+
+  function renderGridWithPreview(page, previewMap = null) {
+    const ctx = cv.getContext("2d");
+    const cell = cv.width / GRID_N;
+
+    for (let r = 0; r < GRID_N; r++) {
+      for (let c = 0; c < GRID_N; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#ffffff" : "#f3f4f6";
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    }
+
+    const basePx = page?.pixels || {};
+    Object.entries(basePx).forEach(([k, col]) => {
+      if (!col) return;
+      const [r, c] = k.split("_").map(Number);
+      if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) {
+        ctx.fillStyle = col;
+        ctx.fillRect(c * cell, r * cell, cell, cell);
+      }
+    });
+
+    if (previewMap) {
+      Object.entries(previewMap).forEach(([k, col]) => {
+        if (!col) return;
+        const [r, c] = k.split("_").map(Number);
+        if (r >= 0 && r < GRID_N && c >= 0 && c < GRID_N) {
+          ctx.fillStyle = col;
+          ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      });
+    }
+  }
+
+  // Undo & Redo Click Handlers
+  $("sb-undo-btn")?.addEventListener("click", () => {
+    const pg = getActivePageObj();
+    if (!pg || pg.authorUid !== myUid) return;
+    const uList = undoStacks.get(pg.id) || [];
+    if (!uList.length) return;
+
+    const rList = redoStacks.get(pg.id) || [];
+    rList.push(clonePixels(pg.pixels));
+    redoStacks.set(pg.id, rList);
+
+    pg.pixels = uList.pop();
+    undoStacks.set(pg.id, uList);
+    renderGridWithPreview(pg);
+    syncHistoryButtons();
+    persistSketchbookNow();
+  });
+
+  $("sb-redo-btn")?.addEventListener("click", () => {
+    const pg = getActivePageObj();
+    if (!pg || pg.authorUid !== myUid) return;
+    const rList = redoStacks.get(pg.id) || [];
+    if (!rList.length) return;
+
+    const uList = undoStacks.get(pg.id) || [];
+    uList.push(clonePixels(pg.pixels));
+    undoStacks.set(pg.id, uList);
+
+    pg.pixels = rList.pop();
+    redoStacks.set(pg.id, rList);
+    renderGridWithPreview(pg);
+    syncHistoryButtons();
+    persistSketchbookNow();
+  });
+
+  // Keyboard Shortcuts Ctrl+Z / Ctrl+Y when Sketchbook Modal is Open
+  document.addEventListener("keydown", (e) => {
+    if ($("sketchbook-modal")?.classList.contains("hidden")) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "z" && !e.shiftKey) {
+      e.preventDefault();
+      $("sb-undo-btn")?.click();
+    } else if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === "y" || (e.key.toLowerCase() === "z" && e.shiftKey))) {
+      e.preventDefault();
+      $("sb-redo-btn")?.click();
+    }
+  });
+
+  // Shape & Brush Geometry Helpers
+  function stampBrushAt(targetMap, centerRow, centerCol, size, colOrNull) {
+    const offset = Math.floor((size - 1) / 2);
+    for (let dr = 0; dr < size; dr++) {
+      for (let dc = 0; dc < size; dc++) {
+        const r = centerRow - offset + dr;
+        const c = centerCol - offset + dc;
+        if (r < 0 || r >= GRID_N || c < 0 || c >= GRID_N) continue;
+        const k = `${r}_${c}`;
+        if (colOrNull) targetMap[k] = colOrNull;
+        else delete targetMap[k];
+      }
+    }
+  }
+
+  function buildShapePixels(mode, r0, c0, r1, c1, color) {
+    const out = {};
+    const minR = Math.min(r0, r1), maxR = Math.max(r0, r1);
+    const minC = Math.min(c0, c1), maxC = Math.max(c0, c1);
+
+    if (mode === "rect") {
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          if (r === minR || r === maxR || c === minC || c === maxC) {
+            out[`${r}_${c}`] = color;
+          }
+        }
+      }
+      return out;
+    }
+
+    if (mode === "circle") {
+      const centerR = (minR + maxR) / 2;
+      const centerC = (minC + maxC) / 2;
+      const radR = Math.max(0.5, (maxR - minR) / 2);
+      const radC = Math.max(0.5, (maxC - minC) / 2);
+
+      for (let r = minR; r <= maxR; r++) {
+        for (let c = minC; c <= maxC; c++) {
+          const normR = (r - centerR) / radR;
+          const normC = (c - centerC) / radC;
+          const dist = Math.sqrt(normR * normR + normC * normC);
+          // Outline ring of the ellipse/circle
+          if (dist <= 1.08 && dist >= 0.62) {
+            out[`${r}_${c}`] = color;
+          }
+        }
+      }
+      // Ensure 1x1 or 2x2 drags still plot cleanly
+      if (!Object.keys(out).length) out[`${r0}_${c0}`] = color;
+      return out;
+    }
+    return out;
+  }
+
+  function runFloodFill(page, sr, sc, newCol) {
+    page.pixels = page.pixels || {};
+    const target = page.pixels[`${sr}_${sc}`] || "";
+    if (target === newCol) return false;
+    const q = [[sr, sc]];
+    const seen = new Set([`${sr}_${sc}`]);
+    while (q.length) {
+      const [r, c] = q.shift();
+      page.pixels[`${r}_${c}`] = newCol;
+      for (const [nr, nc] of [[r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]]) {
+        if (nr < 0 || nr >= GRID_N || nc < 0 || nc >= GRID_N) continue;
+        const nk = `${nr}_${nc}`;
+        if (!seen.has(nk) && (page.pixels[nk] || "") === target) {
+          seen.add(nk);
+          q.push([nr, nc]);
+        }
+      }
+    }
+    return true;
+  }
+
+  function getCellCoords(e) {
+    const rect = cv.getBoundingClientRect();
+    const cx = e.touches ? e.touches[0].clientX : e.clientX;
+    const cy = e.touches ? e.touches[0].clientY : e.clientY;
+    const col = Math.max(0, Math.min(GRID_N - 1, Math.floor(((cx - rect.left) / rect.width) * GRID_N)));
+    const row = Math.max(0, Math.min(GRID_N - 1, Math.floor(((cy - rect.top) / rect.height) * GRID_N)));
+    return { row, col };
+  }
+
+  // Pointer Drag Lifecycle for Brush, Eraser, Fill, Square/Rect & Circle/Oval
+  let isDragging = false;
+  let dragStart = null;
+  let strokeStartSnapshot = null;
+  let activeShapePreview = null;
+
+  cv.addEventListener("pointerdown", (e) => {
+    const pg = getActivePageObj();
+    if (!pg || pg.authorUid !== myUid) return;
+
+    const mode = $("in-sketch-tool")?.value || "brush";
+    const color = $("in-sketch-color")?.value || "#111111";
+    const size = Number($("in-sketch-size")?.value) || 1;
+    const { row, col } = getCellCoords(e);
+
+    strokeStartSnapshot = clonePixels(pg.pixels);
+    isDragging = true;
+    dragStart = { row, col };
+
+    if (mode === "fill") {
+      if (runFloodFill(pg, row, col, color)) {
+        pushUndoSnapshot(pg, strokeStartSnapshot);
+        renderGridWithPreview(pg);
+        persistSketchbookNow();
+      }
+      isDragging = false;
+      return;
+    }
+
+    if (mode === "rect" || mode === "circle") {
+      activeShapePreview = buildShapePixels(mode, row, col, row, col, color);
+      renderGridWithPreview(pg, activeShapePreview);
+      return;
+    }
+
+    pg.pixels = pg.pixels || {};
+    stampBrushAt(pg.pixels, row, col, size, mode === "eraser" ? null : color);
+    renderGridWithPreview(pg);
+  });
+
+  cv.addEventListener("pointermove", (e) => {
+    if (!isDragging || !dragStart) return;
+    const pg = getActivePageObj();
+    if (!pg || pg.authorUid !== myUid) return;
+
+    const mode = $("in-sketch-tool")?.value || "brush";
+    const color = $("in-sketch-color")?.value || "#111111";
+    const size = Number($("in-sketch-size")?.value) || 1;
+    const { row, col } = getCellCoords(e);
+
+    if (mode === "rect" || mode === "circle") {
+      activeShapePreview = buildShapePixels(mode, dragStart.row, dragStart.col, row, col, color);
+      renderGridWithPreview(pg, activeShapePreview);
+      return;
+    }
+
+    pg.pixels = pg.pixels || {};
+    stampBrushAt(pg.pixels, row, col, size, mode === "eraser" ? null : color);
+    renderGridWithPreview(pg);
+  });
+
+  window.addEventListener("pointerup", () => {
+    if (!isDragging) return;
+    isDragging = false;
+
+    const pg = getActivePageObj();
+    if (!pg || pg.authorUid !== myUid) return;
+
+    if (activeShapePreview) {
+      pg.pixels = { ...(pg.pixels || {}), ...activeShapePreview };
+      activeShapePreview = null;
+      renderGridWithPreview(pg);
+    }
+
+    if (JSON.stringify(pg.pixels || {}) !== JSON.stringify(strokeStartSnapshot || {})) {
+      pushUndoSnapshot(pg, strokeStartSnapshot);
+      if (myOwnProfile) {
+        pg.authorName = myOwnProfile.username;
+        pg.authorFont = myOwnProfile.bn?.font || "default";
+        pg.authorColor = myOwnProfile.bn?.ncol || "#111111";
+      }
+      persistSketchbookNow();
+    }
+    dragStart = null;
+    strokeStartSnapshot = null;
+  });
+
+  // Hook Clear Page to also record an Undo snapshot so you can Undo a Clear Page!
+  const clearBtn = $("sb-clear-page-btn");
+  if (clearBtn) {
+    clearBtn.addEventListener("click", () => {
+      const pg = getActivePageObj();
+      if (pg && pg.authorUid === myUid && Object.keys(pg.pixels || {}).length > 0) {
+        pushUndoSnapshot(pg, pg.pixels);
+      }
+    }, true);
+  }
+
+  // Keep Undo/Redo button disabled states synced when flipping pages or opening the book
+  ["open-sketchbook-btn", "sb-prev-page-btn", "sb-next-page-btn", "sb-add-page-slot", "sb-delete-page-btn"].forEach((id) => {
+    $(id)?.addEventListener("click", () => setTimeout(syncHistoryButtons, 25));
+  });
+})();
+</script>
