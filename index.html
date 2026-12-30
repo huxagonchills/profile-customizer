@@ -10296,3 +10296,974 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   requestAnimationFrame(syncChatReactionsLoop);
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (AUTO-EMOJI "VIEW CONTENTS" MODAL) === -->
+<div id="ae-contents-modal" class="modal-backdrop hidden" style="z-index:99999">
+  <div class="modal-box" style="max-width:410px">
+    <h3 id="ae-contents-title">Auto-Emoji Set Contents</h3>
+    <div id="ae-contents-list" style="width:100%;max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px"></div>
+    <div class="modal-actions">
+      <button type="button" id="close-ae-contents-btn" class="btn btn-primary">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const AE_RULES_LS = "pc_saved_auto_emoji_rules_v1";
+  const AE_PREFS_LS = "pc_auto_emoji_prefs_v1";
+  const IMG_EXT_RE = /\.(png|jpe?g|gif|webp|svg|bmp|ico)(\?.*)?$/i;
+
+  const setRowEl = $("qb-auto-emoji-set-row");
+  const toggleEl = $("qb-auto-emoji-toggle");
+  const setSelEl = $("qb-auto-emoji-set");
+
+  // 1. Add "View Contents" Button Right Next to the Auto-Emoji Set Dropdown
+  if (setRowEl && setSelEl && !$("view-ae-contents-btn")) {
+    const wrap = document.createElement("div");
+    wrap.style.cssText = "display:inline-flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end";
+    setSelEl.parentNode.insertBefore(wrap, setSelEl);
+    wrap.appendChild(setSelEl);
+
+    const viewBtn = document.createElement("button");
+    viewBtn.type = "button";
+    viewBtn.id = "view-ae-contents-btn";
+    viewBtn.className = "btn mini-reset-btn";
+    viewBtn.textContent = "View Contents";
+    wrap.appendChild(viewBtn);
+
+    viewBtn.onclick = openAeContentsModal;
+  }
+
+  function getActiveRulesAndSet() {
+    let prefs = { enabled: "off", activeSet: "" };
+    try { prefs = { ...prefs, ...JSON.parse(localStorage.getItem(AE_PREFS_LS) || "{}") }; } catch (e) {}
+
+    const activeSet = (setSelEl?.value || prefs.activeSet || "").trim();
+    const isEnabled = (toggleEl?.value || prefs.enabled) === "on";
+
+    let rules = Array.isArray(window.AUTO_EMOJI_RULES) ? window.AUTO_EMOJI_RULES : [];
+    if (!rules.length) {
+      try {
+        const cached = JSON.parse(localStorage.getItem(AE_RULES_LS) || "[]");
+        if (Array.isArray(cached)) rules = cached;
+      } catch (e) {}
+    }
+
+    const matching = rules.filter(
+      (r) => r && r.changeFrom && r.changeTo && r.insideSet && r.insideSet.trim() === activeSet
+    );
+    return { isEnabled, activeSet, matching };
+  }
+
+  function openAeContentsModal() {
+    const { isEnabled, activeSet, matching } = getActiveRulesAndSet();
+    if (!isEnabled) return;
+
+    const titleEl = $("ae-contents-title");
+    const listEl = $("ae-contents-list");
+    if (!titleEl || !listEl) return;
+
+    titleEl.textContent = activeSet ? `Set: ${activeSet}` : "Auto-Emoji Set Contents";
+    listEl.innerHTML = "";
+
+    if (!matching.length) {
+      listEl.innerHTML = `<div class="bio-panel-empty" style="text-align:center;padding:14px">No shortcuts in this set yet.</div>`;
+    } else {
+      matching.forEach((rule) => {
+        const row = document.createElement("div");
+        row.style.cssText = "display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 11px;border:1px solid #e2e8f0;border-radius:8px;background:#fafafa;font-size:.86rem;";
+
+        const rep = rule.changeTo.trim();
+        const rightHtml = IMG_EXT_RE.test(rep)
+          ? `<span style="display:inline-flex;align-items:center;gap:6px"><img src="${esc(rep)}" alt="${esc(rule.changeFrom)}" class="inline-custom-emote"><span style="font-size:.74rem;color:#64748b">(${esc(rep)})</span></span>`
+          : `<strong>${esc(rule.changeTo)}</strong>`;
+
+        row.innerHTML = `
+          <code style="background:#eef2ff;color:#1e293b;padding:2px 7px;border-radius:5px;font-weight:800">${esc(rule.changeFrom)}</code>
+          <span style="color:#94a3b8;font-weight:800">&rarr;</span>
+          ${rightHtml}
+        `;
+        listEl.appendChild(row);
+      });
+    }
+
+    $("ae-contents-modal").classList.remove("hidden");
+  }
+
+  $("close-ae-contents-btn")?.addEventListener("click", () => {
+    $("ae-contents-modal").classList.add("hidden");
+  });
+
+  // Ensure the View Contents row hides whenever Auto-Emojis is Off
+  function syncViewBtnVisibility() {
+    const isOn = (toggleEl?.value || "off") === "on";
+    setRowEl?.classList.toggle("hidden", !isOn);
+    $("view-ae-contents-btn")?.classList.toggle("hidden", !isOn);
+  }
+
+  toggleEl?.addEventListener("change", syncViewBtnVisibility);
+  $("menu-qb-btn")?.addEventListener("click", () => setTimeout(syncViewBtnVisibility, 25));
+  syncViewBtnVisibility();
+})();
+</script>
+<!-- === NEW FEATURES PART 1 OF 3: CURSOR TRAIL CANVAS, STYLES & SETTINGS UI === -->
+<style>
+/* Fullscreen Pointer-Events-None Canvas for Custom Cursor Trails */
+#cursor-trail-canvas {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+  z-index: 99990;
+}
+
+/* Highlighted @username Mention Line in Shared Room Chat */
+.chat-msg-line.is-mention-me {
+  background: rgba(250, 204, 21, 0.24) !important;
+  border-left: 3px solid #eab308;
+  padding-left: 6px;
+}
+
+/* System Command Result Line (/8ball & /roll) */
+.chat-msg-line.is-bot-cmd {
+  background: rgba(59, 130, 246, 0.10);
+  border-left: 3px solid #3b82f6;
+  padding-left: 6px;
+  font-style: italic;
+}
+</style>
+
+<canvas id="cursor-trail-canvas"></canvas>
+
+<script>
+(() => {
+  // 1. Add Master "Cursor Trails" Toggle (On / Off) inside Menu -> Settings (Quality)
+  const TRAIL_PREF_KEY = "pc_cursor_trail_enabled_v1";
+  window.CURSOR_TRAIL_ENABLED = localStorage.getItem(TRAIL_PREF_KEY) !== "off";
+
+  const qbList = document.querySelector("#qb-modal .qb-scroll-list");
+  if (qbList && !$("qb-cursor-trail")) {
+    qbList.insertAdjacentHTML("beforeend", `
+      <div class="qb-row">
+        <span>Cursor Trails</span>
+        <select id="qb-cursor-trail" class="pattern-select">
+          <option value="on" selected>On (Default)</option>
+          <option value="off">Off</option>
+        </select>
+      </div>
+    `);
+    $("qb-cursor-trail").value = window.CURSOR_TRAIL_ENABLED ? "on" : "off";
+    $("qb-cursor-trail").onchange = () => {
+      window.CURSOR_TRAIL_ENABLED = $("qb-cursor-trail").value === "on";
+      localStorage.setItem(TRAIL_PREF_KEY, window.CURSOR_TRAIL_ENABLED ? "on" : "off");
+    };
+  }
+
+  // 2. Add User-Page "Cursor Trail Style" & "Cursor Trail Color" inside "Page Background" Settings
+  const pbgCardOpRow = $("in-card-opacity")?.closest("tr") || $("in-pbg-mode")?.closest("tr");
+  if (pbgCardOpRow && !$("in-pbg-trail-type")) {
+    pbgCardOpRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Cursor Trail (On Your Page)<span class="settings-desc">Trail shown to visitors on your profile</span></td>
+        <td class="settings-action-cell">
+          <select id="in-pbg-trail-type" class="pattern-select">
+            <option value="none">Off (None)</option>
+            <option value="solid_fade">Solid Line (3s Fade)</option>
+            <option value="sparkles">Sparkles</option>
+            <option value="hearts">Hearts</option>
+            <option value="slamos">Mini Slamos</option>
+          </select>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Cursor Trail Color<span class="settings-desc">Color of your solid trail or particles</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap">
+            <input id="in-pbg-trail-col" class="color-swatch-input" type="color" value="#ff4d94">
+            <button type="button" class="btn mini-reset-btn" id="rst-pbg-trail-col">Reset</button>
+          </div>
+        </td>
+      </tr>
+    `);
+
+    $("in-pbg-trail-type").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg = playerProfile.pbg || {};
+      playerProfile.pbg.trailType = e.target.value;
+      saveAll(true);
+    };
+
+    $("in-pbg-trail-col").oninput = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg = playerProfile.pbg || {};
+      playerProfile.pbg.trailCol = e.target.value;
+    };
+    $("in-pbg-trail-col").onchange = () => saveAll(true);
+
+    $("rst-pbg-trail-col").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.pbg = playerProfile.pbg || {};
+      playerProfile.pbg.trailCol = "#ff4d94";
+      $("in-pbg-trail-col").value = "#ff4d94";
+      saveAll(true);
+    };
+  }
+})();
+</script>
+<!-- === NEW FEATURES PART 2 OF 3: CURSOR TRAIL RENDERER & PROFILE VIEW COUNTER === -->
+<script>
+(() => {
+  // 1. Custom Cursor Trail Renderer (Solid 3s Fade Line + Sparkles / Hearts / Mini Slamos)
+  const cv = $("cursor-trail-canvas");
+  const ctx = cv ? cv.getContext("2d") : null;
+  const lineNodes = [];   // { x, y, ts } for 3-second fading solid line
+  const particles = [];   // { x, y, vx, vy, size, ts, life, type }
+
+  function resizeTrailCanvas() {
+    if (!cv) return;
+    cv.width = window.innerWidth;
+    cv.height = window.innerHeight;
+  }
+  window.addEventListener("resize", resizeTrailCanvas);
+  resizeTrailCanvas();
+
+  function hexToRgbTuple(hex) {
+    if (!hex || hex[0] !== "#" || hex.length < 7) return [255, 77, 148];
+    return [
+      parseInt(hex.slice(1, 3), 16),
+      parseInt(hex.slice(3, 5), 16),
+      parseInt(hex.slice(5, 7), 16)
+    ];
+  }
+
+  let lastSpawnTs = 0;
+  window.addEventListener("pointermove", (e) => {
+    if (!window.CURSOR_TRAIL_ENABLED || !playerProfile || $("profile-view")?.classList.contains("hidden")) return;
+    const style = playerProfile.pbg?.trailType || "none";
+    if (style === "none") return;
+
+    const now = performance.now();
+    if (style === "solid_fade") {
+      lineNodes.push({ x: e.clientX, y: e.clientY, ts: now });
+      if (lineNodes.length > 420) lineNodes.shift();
+    } else if (now - lastSpawnTs >= 24) {
+      lastSpawnTs = now;
+      particles.push({
+        x: e.clientX + (Math.random() - 0.5) * 6,
+        y: e.clientY + (Math.random() - 0.5) * 6,
+        vx: (Math.random() - 0.5) * 0.65,
+        vy: -0.35 - Math.random() * 0.65,
+        size: 7 + Math.random() * 4,
+        ts: now,
+        life: 1100,
+        type: style
+      });
+    }
+  });
+
+  function drawParticleShape(x, y, sz, type, rgbStr, alpha) {
+    if (!ctx) return;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.globalAlpha = alpha;
+
+    if (type === "sparkles") {
+      ctx.fillStyle = `rgb(${rgbStr})`;
+      ctx.beginPath();
+      const rOuter = sz * 0.65, rInner = sz * 0.22;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i * Math.PI) / 4;
+        const r = i % 2 === 0 ? rOuter : rInner;
+        if (i === 0) ctx.moveTo(Math.cos(ang) * r, Math.sin(ang) * r);
+        else ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r);
+      }
+      ctx.closePath();
+      ctx.fill();
+    } else if (type === "hearts") {
+      ctx.fillStyle = `rgb(${rgbStr})`;
+      const s = sz / 12;
+      ctx.scale(s, s);
+      ctx.beginPath();
+      ctx.moveTo(0, 5);
+      ctx.bezierCurveTo(-6, 0, -6, -5, -2.5, -5.5);
+      ctx.bezierCurveTo(-0.8, -5.8, 0, -4, 0, -3);
+      ctx.bezierCurveTo(0, -4, 0.8, -5.8, 2.5, -5.5);
+      ctx.bezierCurveTo(6, -5, 6, 0, 0, 5);
+      ctx.fill();
+    } else if (type === "slamos") {
+      const s = sz / 12;
+      ctx.scale(s, s);
+      ctx.fillStyle = `rgb(${rgbStr})`;
+      ctx.beginPath();
+      ctx.roundRect(-6, -6, 12, 12, 3);
+      ctx.fill();
+      ctx.fillStyle = "#111";
+      ctx.fillRect(-3.6, -2.6, 1.2, 3.6);
+      ctx.fillRect(-4.8, -1.4, 3.6, 1.2);
+      ctx.fillRect(2.4, -2.2, 1.2, 3.6);
+      ctx.fillRect(1.2, -1.0, 3.6, 1.2);
+      ctx.fillRect(-1.4, 2.2, 1, 1.4);
+      ctx.fillRect(0.4, 2.2, 1, 1.4);
+      ctx.fillRect(-0.8, 3.2, 1.6, 1);
+    }
+    ctx.restore();
+  }
+
+  function renderCursorTrailFrame(now) {
+    if (ctx && cv) {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+
+      const enabled = window.CURSOR_TRAIL_ENABLED && playerProfile && !$("profile-view")?.classList.contains("hidden");
+      const style = playerProfile?.pbg?.trailType || "none";
+      const colHex = playerProfile?.pbg?.trailCol || "#ff4d94";
+      const [r, g, b] = hexToRgbTuple(colHex);
+      const rgbStr = `${r},${g},${b}`;
+
+      // 1. Solid Line Trail (Fades out smoothly over 3000ms / 3 seconds)
+      const FADE_MS = 3000;
+      while (lineNodes.length && now - lineNodes[0].ts > FADE_MS) {
+        lineNodes.shift();
+      }
+      if (enabled && style === "solid_fade" && lineNodes.length > 1) {
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        for (let i = 1; i < lineNodes.length; i++) {
+          const p0 = lineNodes[i - 1], p1 = lineNodes[i];
+          const age = now - p1.ts;
+          // Break stroke if cursor lifted/teleported (> 120ms gap)
+          if (p1.ts - p0.ts > 120) continue;
+          const alpha = Math.max(0, 1 - age / FADE_MS);
+          ctx.strokeStyle = `rgba(${rgbStr},${alpha.toFixed(3)})`;
+          ctx.lineWidth = Math.max(1.5, 4.5 * alpha);
+          ctx.beginPath();
+          ctx.moveTo(p0.x, p0.y);
+          ctx.lineTo(p1.x, p1.y);
+          ctx.stroke();
+        }
+      }
+
+      // 2. Particle Trails (Sparkles, Hearts, Mini Slamos)
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        const age = now - pt.ts;
+        if (age >= pt.life || !enabled) {
+          particles.splice(i, 1);
+          continue;
+        }
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        const alpha = Math.max(0, 1 - age / pt.life);
+        drawParticleShape(pt.x, pt.y, pt.size, pt.type, rgbStr, alpha);
+      }
+    }
+    requestAnimationFrame(renderCursorTrailFrame);
+  }
+  requestAnimationFrame(renderCursorTrailFrame);
+
+  // 2. Profile View Counter ("Views: X") inside Info Card
+  const infoBody = $("info-panel-body");
+  let viewsChip = $("info-views-pill");
+  if (infoBody && !viewsChip) {
+    viewsChip = document.createElement("span");
+    viewsChip.id = "info-views-pill";
+    viewsChip.className = "info-chip";
+    viewsChip.textContent = "Views: 0";
+    infoBody.appendChild(viewsChip);
+  }
+
+  let currentViewCount = 0;
+  let watchedViewsUid = "";
+  const countedVisitsThisSession = new Set();
+
+  function syncProfileViewCounter() {
+    const targetUid = viewingUid || myUid;
+    if (!targetUid || typeof firebase === "undefined" || !firebase.apps?.length) return;
+    const fdb = firebase.database();
+
+    // Increment view count once per session when visiting someone else's profile
+    if (viewingUid && viewingUid !== myUid && !countedVisitsThisSession.has(viewingUid)) {
+      countedVisitsThisSession.add(viewingUid);
+      fdb.ref(`profileViews/${viewingUid}`).transaction((cur) => (Number(cur) || 0) + 1);
+    }
+
+    if (targetUid !== watchedViewsUid) {
+      if (watchedViewsUid) fdb.ref(`profileViews/${watchedViewsUid}`).off();
+      watchedViewsUid = targetUid;
+      fdb.ref(`profileViews/${targetUid}`).on("value", (snap) => {
+        currentViewCount = Number(snap.val()) || 0;
+        const el = $("info-views-pill");
+        if (el) el.textContent = `Views: ${currentViewCount.toLocaleString()}`;
+      });
+    }
+  }
+
+  // Sync Settings Inputs & Views Chip on every updateVisuals()
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    if (playerProfile) {
+      const tt = $("in-pbg-trail-type");
+      const tc = $("in-pbg-trail-col");
+      if (tt) tt.value = playerProfile.pbg?.trailType || "none";
+      if (tc) tc.value = playerProfile.pbg?.trailCol || "#ff4d94";
+    }
+    const el = $("info-views-pill");
+    if (el) {
+      el.textContent = `Views: ${currentViewCount.toLocaleString()}`;
+      if ($("info-panel-body") && !$("info-panel-body").contains(el)) {
+        $("info-panel-body").appendChild(el);
+      }
+    }
+    syncProfileViewCounter();
+  };
+
+  setInterval(syncProfileViewCounter, 800);
+})();
+</script>
+<!-- === NEW FEATURES PART 3 OF 3: @USERNAME MENTIONS + /8BALL & /ROLL CHAT COMMANDS === -->
+<script>
+(() => {
+  const EIGHT_BALL_ANSWERS = [
+    "It is certain.",
+    "It is decidedly so.",
+    "Without a doubt.",
+    "Yes definitely.",
+    "You may rely on it.",
+    "As I see it, yes.",
+    "Most likely.",
+    "Outlook good.",
+    "Yes.",
+    "Signs point to yes.",
+    "Reply hazy, try again.",
+    "Ask again later.",
+    "Better not tell you now.",
+    "Cannot predict now.",
+    "Concentrate and ask again.",
+    "Don't count on it.",
+    "My reply is no.",
+    "My sources say no.",
+    "Outlook not so good.",
+    "Very doubtful."
+  ];
+
+  // Subtle Web Audio Chime when someone @mentions you in Shared Room Chat
+  let mentionAudioCtx = null;
+  function playMentionPing() {
+    if ((window.QB_SETTINGS?.slamoSfx || "on") === "off") return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!mentionAudioCtx) mentionAudioCtx = new AC();
+      if (mentionAudioCtx.state === "suspended") mentionAudioCtx.resume();
+
+      const now = mentionAudioCtx.currentTime;
+      [660, 880].forEach((freq, idx) => {
+        const osc = mentionAudioCtx.createOscillator();
+        const gain = mentionAudioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+        gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+        gain.gain.linearRampToValueAtTime(0.11, now + idx * 0.09 + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.09 + 0.22);
+        osc.connect(gain);
+        gain.connect(mentionAudioCtx.destination);
+        osc.start(now + idx * 0.09);
+        osc.stop(now + idx * 0.09 + 0.23);
+      });
+    } catch (e) {}
+  }
+
+  // Intercept /8ball and /roll commands in Shared Room Chat before sending
+  const chatInput = $("room-chat-input");
+  const chatSendBtn = $("room-chat-send");
+
+  function handleSlashCommandIfPresent() {
+    if (!chatInput || !myOwnProfile) return false;
+    const raw = chatInput.value.trim();
+    if (!raw.startsWith("/")) return false;
+
+    const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+    const fdb = typeof firebase !== "undefined" && firebase.apps?.length ? firebase.database() : null;
+
+    // 1. /8ball <question>
+    if (/^\/8ball(\s+|$)/i.test(raw)) {
+      const question = raw.replace(/^\/8ball\s*/i, "").trim();
+      if (!question) {
+        chatInput.placeholder = "Usage: /8ball will i hit milestone 7?";
+        chatInput.value = "";
+        return true;
+      }
+      const reply = EIGHT_BALL_ANSWERS[Math.floor(Math.random() * EIGHT_BALL_ANSWERS.length)];
+      const formatted = `[8-Ball] ${myOwnProfile.username} asked: "${question}" -> ${reply}`;
+      chatInput.value = "";
+      if (fdb) {
+        fdb.ref(`rooms/${activeRoom}/chat`).push({
+          name: "Magic 8-Ball",
+          color: "#2563eb",
+          text: formatted,
+          isBotCmd: true,
+          ts: Date.now()
+        });
+      }
+      return true;
+    }
+
+    // 2. /roll <maxNumber>
+    if (/^\/roll(\s+|$)/i.test(raw)) {
+      const arg = raw.replace(/^\/roll\s*/i, "").trim();
+      const maxNum = Math.floor(Number(arg));
+      if (!arg || isNaN(maxNum) || maxNum < 1 || maxNum > 1000000000) {
+        chatInput.placeholder = "Usage: /roll 10 (picks 1 to 10)";
+        chatInput.value = "";
+        return true;
+      }
+      const rolled = Math.floor(Math.random() * maxNum) + 1;
+      const formatted = `[Dice Roll] ${myOwnProfile.username} rolled 1–${maxNum.toLocaleString()} and got: ${rolled.toLocaleString()}!`;
+      chatInput.value = "";
+      if (fdb) {
+        fdb.ref(`rooms/${activeRoom}/chat`).push({
+          name: "Dice Bot",
+          color: "#16a34a",
+          text: formatted,
+          isBotCmd: true,
+          ts: Date.now()
+        });
+      }
+      return true;
+    }
+
+    return false;
+  }
+
+  if (chatSendBtn) {
+    chatSendBtn.addEventListener("click", (e) => {
+      if (handleSlashCommandIfPresent()) {
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  }
+
+  if (chatInput) {
+    chatInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && handleSlashCommandIfPresent()) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+      }
+    }, true);
+  }
+
+  // Highlight @username Mentions & System Bot Messages + Ping Mentioned User
+  const pingedMsgKeys = new Set();
+  let initialChatLoaded = false;
+  setTimeout(() => { initialChatLoaded = true; }, 2500);
+
+  function decorateMentionsAndBotMessages() {
+    const ul = $("room-chat-messages");
+    if (!ul || !myOwnProfile?.username) return;
+
+    const myNameLower = myOwnProfile.username.toLowerCase();
+    const mentionNeedle = `@${myNameLower}`;
+    const recent = (typeof chatMessages !== "undefined" ? chatMessages : []).slice(-100);
+    const lis = Array.from(ul.querySelectorAll(".chat-msg-line"));
+
+    lis.forEach((li, idx) => {
+      const m = recent[idx];
+      const textLower = (m?.text || li.textContent || "").toLowerCase();
+
+      if (m?.isBotCmd || textLower.startsWith("magic 8-ball:") || textLower.startsWith("dice bot:")) {
+        li.classList.add("is-bot-cmd");
+      }
+
+      if (textLower.includes(mentionNeedle)) {
+        li.classList.add("is-mention-me");
+        const key = m?.fbKey || `${m?.ts}_${m?.text}`;
+        if (initialChatLoaded && m?.senderUid !== myUid && !pingedMsgKeys.has(key)) {
+          pingedMsgKeys.add(key);
+          playMentionPing();
+        }
+      }
+    });
+  }
+
+  setInterval(decorateMentionsAndBotMessages, 300);
+})();
+</script>
+<!-- === BATCH 2 PART 1: 2-COLOR GRADIENTS, SKETCHBOOK CLEAR, TAB TITLE/FAVICON & FEED EDIT === -->
+<style>
+.feed-edited-tag {
+  font-size: .72rem;
+  opacity: .72;
+  font-style: italic;
+  margin-left: 4px;
+}
+
+.feed-edit-btn {
+  margin-left: 6px;
+  padding: 2px 7px;
+  font-size: .72rem;
+  border-radius: 6px;
+  border: 1px solid currentColor;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+</style>
+
+<script>
+(() => {
+  // 1. 2-Color Card Gradients (#3)
+  const gradStyle = document.createElement("style");
+  gradStyle.id = "pc-card-gradient-style";
+  document.head.appendChild(gradStyle);
+
+  const cardOpRow = $("in-card-opacity")?.closest("tr");
+  if (cardOpRow && !$("in-card-grad-enabled")) {
+    cardOpRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">2-Color Card Gradient<span class="settings-desc">Blend a second color across profile cards</span></td>
+        <td class="settings-action-cell">
+          <select id="in-card-grad-enabled" class="pattern-select">
+            <option value="off">Off</option>
+            <option value="linear">Linear</option>
+            <option value="radial">Radial</option>
+          </select>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Gradient Color & Angle<span class="settings-desc">Second color and rotation angle</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap" style="gap:6px">
+            <input id="in-card-grad-col2" class="color-swatch-input" type="color" value="#60a5fa">
+            <input id="in-card-grad-angle" type="range" min="0" max="360" value="135" style="width:90px">
+          </div>
+        </td>
+      </tr>
+    `);
+
+    const syncGradInputs = () => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.cardGrad = {
+        mode: $("in-card-grad-enabled").value,
+        col2: $("in-card-grad-col2").value,
+        angle: Number($("in-card-grad-angle").value) || 135
+      };
+      applyCardGradient();
+      saveAll(true);
+    };
+
+    $("in-card-grad-enabled").onchange = syncGradInputs;
+    $("in-card-grad-col2").oninput = syncGradInputs;
+    $("in-card-grad-angle").oninput = syncGradInputs;
+  }
+
+  function applyCardGradient() {
+    const g = playerProfile?.cardGrad;
+    if (!g || g.mode === "off") {
+      gradStyle.textContent = "";
+      return;
+    }
+    const c1 = playerProfile?.cardBg || "#ffffff";
+    const c2 = g.col2 || "#60a5fa";
+    const angle = Number(g.angle) || 135;
+    const bg = g.mode === "radial"
+      ? `radial-gradient(circle at top left, ${c1}, ${c2})`
+      : `linear-gradient(${angle}deg, ${c1}, ${c2})`;
+
+    gradStyle.textContent = `
+      #profile-view .panel-card {
+        background-image: ${bg} !important;
+      }
+    `;
+  }
+
+  // 2. Sketchbook Clear Page Button (#10 - only page clear)
+  function ensureSketchClearBtn() {
+    const modal = $("sketchbook-modal") || document.querySelector("[id*='sketch'][class*='modal']");
+    if (!modal || $("sb-clear-page-btn")) return;
+    const actions = modal.querySelector(".modal-actions, .sb-toolbar, .sketch-actions") || modal.firstElementChild;
+    if (!actions) return;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "sb-clear-page-btn";
+    btn.className = "btn mini-reset-btn";
+    btn.textContent = "Clear Page";
+    btn.onclick = () => {
+      const canvas = modal.querySelector("canvas");
+      if (!canvas) return;
+      const c = canvas.getContext("2d");
+      c.clearRect(0, 0, canvas.width, canvas.height);
+      canvas.dispatchEvent(new Event("change", { bubbles: true }));
+      canvas.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    };
+    actions.appendChild(btn);
+  }
+
+  // 3. Dynamic Tab Title & Avatar Favicon (#14)
+  const baseTitle = document.title;
+  const origFaviconHref = document.querySelector('link[rel*="icon"]')?.href || "";
+
+  function syncTabMeta() {
+    const prof = viewingUid ? roomProfiles?.get(viewingUid) : playerProfile;
+    const name = prof?.username;
+    document.title = name ? `${name}'s Profile` : baseTitle;
+
+    const iconLink = document.querySelector('link[rel*="icon"]');
+    if (!iconLink) return;
+    const avatarUrl = prof?.avatarUrl || prof?.photoUrl;
+    if (avatarUrl) {
+      iconLink.href = avatarUrl;
+    } else if (origFaviconHref) {
+      iconLink.href = origFaviconHref;
+    }
+  }
+
+  // 4. Feed Post Editing with "(edited)" (#15)
+  function wireFeedEditing() {
+    const list = $("feed-posts-list");
+    if (!list || viewingUid) return;
+
+    list.querySelectorAll("[data-post-id], .feed-post").forEach((postEl, idx) => {
+      if (postEl.dataset.editWired === "1") return;
+      const bodyEl = postEl.querySelector(".feed-post-body") || postEl;
+      const postId = postEl.dataset.postId || String(idx);
+      const isOwn = postEl.dataset.authorUid ? postEl.dataset.authorUid === myUid : !viewingUid;
+      if (!isOwn) return;
+
+      postEl.dataset.editWired = "1";
+      const editBtn = document.createElement("button");
+      editBtn.type = "button";
+      editBtn.className = "feed-edit-btn";
+      editBtn.textContent = "Edit";
+      editBtn.onclick = () => {
+        const currentText = postEl.dataset.rawText || bodyEl.textContent.replace(/\(edited\)\s*$/i, "").trim();
+        const nextText = prompt("Edit your post:", currentText);
+        if (nextText === null) return;
+        const trimmed = nextText.trim();
+        if (!trimmed || trimmed === currentText) return;
+
+        postEl.dataset.rawText = trimmed;
+        bodyEl.textContent = trimmed;
+        if (!bodyEl.querySelector(".feed-edited-tag")) {
+          const tag = document.createElement("span");
+          tag.className = "feed-edited-tag";
+          tag.textContent = "(edited)";
+          bodyEl.appendChild(tag);
+        }
+
+        const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+        if (myUid && typeof firebase !== "undefined" && firebase.apps?.length) {
+          firebase.database().ref(`rooms/${activeRoom}/feed/${myUid}/${postId}`).update({
+            text: trimmed,
+            edited: true,
+            editedAt: Date.now()
+          }).catch(() => {});
+        }
+      };
+
+      bodyEl.appendChild(editBtn);
+    });
+  }
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    const g = playerProfile?.cardGrad;
+    if ($("in-card-grad-enabled") && g) {
+      $("in-card-grad-enabled").value = g.mode || "off";
+      $("in-card-grad-col2").value = g.col2 || "#60a5fa";
+      $("in-card-grad-angle").value = g.angle ?? 135;
+    }
+    applyCardGradient();
+    syncTabMeta();
+    ensureSketchClearBtn();
+    wireFeedEditing();
+  };
+
+  setInterval(() => {
+    syncTabMeta();
+    ensureSketchClearBtn();
+    wireFeedEditing();
+  }, 600);
+})();
+</script>
+<!-- === BATCH 2 PART 2: AUTO-IDLE AFK DETECTION, CARD HEADER ALIGNMENT & MM/DD BIRTHDAY CHIP === -->
+<style>
+#info-birthday-pill.is-birthday-today {
+  background: rgba(244, 114, 182, 0.25);
+  border: 1.5px solid #ec4899;
+  font-weight: 800;
+}
+</style>
+
+<script>
+(() => {
+  // 1. Card Header Alignment (#19)
+  const hdrAlignStyle = document.createElement("style");
+  hdrAlignStyle.id = "pc-hdr-align-style";
+  document.head.appendChild(hdrAlignStyle);
+
+  const gradRow = $("in-card-grad-angle")?.closest("tr") || $("in-card-opacity")?.closest("tr");
+  if (gradRow && !$("in-card-hdr-align")) {
+    gradRow.insertAdjacentHTML("afterend", `
+      <tr>
+        <td class="settings-label-cell">Card Header Alignment<span class="settings-desc">Align titles inside your card headers</span></td>
+        <td class="settings-action-cell">
+          <select id="in-card-hdr-align" class="pattern-select">
+            <option value="left">Left (Default)</option>
+            <option value="center">Center</option>
+            <option value="right">Right</option>
+          </select>
+        </td>
+      </tr>
+      <tr>
+        <td class="settings-label-cell">Birthday (MM/DD)<span class="settings-desc">Shown on your Info card without a year</span></td>
+        <td class="settings-action-cell">
+          <div class="color-control-wrap" style="gap:6px">
+            <input id="in-info-birthday" type="text" placeholder="MM/DD" maxlength="5" style="width:76px;padding:4px 7px;border:1.5px solid #cbd5e1;border-radius:7px;font-size:.82rem">
+            <button type="button" class="btn mini-reset-btn" id="rst-info-birthday">Clear</button>
+          </div>
+        </td>
+      </tr>
+    `);
+
+    $("in-card-hdr-align").onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.hdrAlign = e.target.value;
+      applyHeaderAlignment();
+      saveAll(true);
+    };
+
+    const bdayInput = $("in-info-birthday");
+    bdayInput.oninput = (e) => {
+      let digits = e.target.value.replace(/\D/g, "").slice(0, 4);
+      if (digits.length >= 3) {
+        digits = `${digits.slice(0, 2)}/${digits.slice(2)}`;
+      }
+      e.target.value = digits;
+    };
+    bdayInput.onchange = (e) => {
+      if (!playerProfile || viewingUid) return;
+      const val = e.target.value.trim();
+      if (!val) {
+        playerProfile.birthdayMmDd = "";
+      } else {
+        const m = val.match(/^(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])$/);
+        if (!m) {
+          alert("Please enter a valid date in MM/DD format (for example, 04/18).");
+          e.target.value = playerProfile.birthdayMmDd || "";
+          return;
+        }
+        playerProfile.birthdayMmDd = val;
+      }
+      syncBirthdayChip();
+      saveAll(true);
+    };
+
+    $("rst-info-birthday").onclick = () => {
+      if (!playerProfile || viewingUid) return;
+      playerProfile.birthdayMmDd = "";
+      bdayInput.value = "";
+      syncBirthdayChip();
+      saveAll(true);
+    };
+  }
+
+  function applyHeaderAlignment() {
+    const align = playerProfile?.hdrAlign || "left";
+    const justify = align === "center" ? "center" : align === "right" ? "flex-end" : "space-between";
+    hdrAlignStyle.textContent = `
+      #profile-view .panel-header {
+        justify-content: ${justify} !important;
+        text-align: ${align} !important;
+      }
+      #profile-view .panel-header > span:first-of-type {
+        text-align: ${align} !important;
+      }
+    `;
+  }
+
+  // 2. Birthday Chip (MM/DD only, no year) (#20)
+  function syncBirthdayChip() {
+    const infoBody = $("info-panel-body");
+    if (!infoBody) return;
+    let chip = $("info-birthday-pill");
+    const bday = (playerProfile?.birthdayMmDd || "").trim();
+
+    if (!bday) {
+      chip?.remove();
+      return;
+    }
+
+    if (!chip) {
+      chip = document.createElement("span");
+      chip.id = "info-birthday-pill";
+      chip.className = "info-chip";
+      infoBody.appendChild(chip);
+    }
+
+    const now = new Date();
+    const todayMmDd = `${String(now.getMonth() + 1).padStart(2, "0")}/${String(now.getDate()).padStart(2, "0")}`;
+    const isToday = bday === todayMmDd;
+
+    chip.classList.toggle("is-birthday-today", isToday);
+    chip.textContent = isToday ? `Birthday: ${bday} (Today!)` : `Birthday: ${bday}`;
+  }
+
+  // 3. Chat AFK / Auto-Idle Detection (#17)
+  const AFK_TIMEOUT_MS = 5 * 60 * 1000;
+  let lastActivityTs = Date.now();
+  let wasAutoIdled = false;
+
+  function setPresenceStatus(status) {
+    if (!myOwnProfile || viewingUid) return;
+    const sel = $("in-presence") || $("presence-select");
+    if (sel && Array.from(sel.options).some((o) => o.value === status)) {
+      sel.value = status;
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      return;
+    }
+    myOwnProfile.presence = status;
+    if (typeof updateVisuals === "function") updateVisuals();
+    if (typeof saveAll === "function") saveAll(true);
+  }
+
+  function recordUserActivity() {
+    lastActivityTs = Date.now();
+    if (wasAutoIdled && myOwnProfile?.presence === "idle") {
+      wasAutoIdled = false;
+      setPresenceStatus("online");
+    }
+  }
+
+  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((evt) => {
+    window.addEventListener(evt, recordUserActivity, { passive: true });
+  });
+
+  setInterval(() => {
+    if (!myOwnProfile) return;
+    const currentStatus = myOwnProfile.presence || "online";
+    if (currentStatus === "online" && Date.now() - lastActivityTs >= AFK_TIMEOUT_MS) {
+      wasAutoIdled = true;
+      setPresenceStatus("idle");
+    }
+  }, 15000);
+
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+    if ($("in-card-hdr-align") && playerProfile) {
+      $("in-card-hdr-align").value = playerProfile.hdrAlign || "left";
+    }
+    if ($("in-info-birthday") && playerProfile && document.activeElement !== $("in-info-birthday")) {
+      $("in-info-birthday").value = playerProfile.birthdayMmDd || "";
+    }
+    applyHeaderAlignment();
+    syncBirthdayChip();
+  };
+
+  applyHeaderAlignment();
+  syncBirthdayChip();
+})();
+</script>
