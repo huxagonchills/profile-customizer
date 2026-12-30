@@ -12679,3 +12679,31 @@ chatMsgsUl.parentNode.insertBefore(pinDiv, chatMsgsUl);
   }
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (COLLAPSE EXTRAS DROPDOWN + ACCURATE LABELS & BLURBS) === -->
+<script>
+(() => {
+  // 1. Collapse the Extras dropdown by default & rename it to match its current contents
+  const extrasCat = $("pc-extras-settings-cat");
+  if (extrasCat) {
+    extrasCat.open = false;
+    extrasCat.removeAttribute("open");
+
+    const summary = extrasCat.querySelector("summary");
+    if (summary) {
+      const chev = summary.querySelector("canvas");
+      summary.textContent = "Cursor Trails & Header Alignment";
+      if (chev) summary.appendChild(chev);
+    }
+  }
+
+  // 2. Update the Personal Info setting blurb in Info Card Customization to include Birthday
+  document.querySelectorAll("#settings-section .settings-label-cell").forEach((cell) => {
+    if (cell.firstChild && cell.firstChild.textContent.trim() === "Personal Info") {
+      const desc = cell.querySelector(".settings-desc");
+      if (desc) {
+        desc.textContent = "Set your country, gender, and birthday";
+      }
+    }
+  });
+})();
+</script>
