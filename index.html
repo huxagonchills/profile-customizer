@@ -9811,3 +9811,241 @@ body.has-global-ticker #pbg-pattern-wrap {
   syncSetsDropdownAndRulesList();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (FIX CONSOLE ERRORS + GUARANTEED CHAT MESSAGE CLICK MENU) === -->
+<script>
+(() => {
+  // 1. Define NEWS_TICKER_MESSAGES globally so line 3416 never throws ReferenceError
+  if (typeof window.NEWS_TICKER_MESSAGES === "undefined") {
+    window.NEWS_TICKER_MESSAGES = Array.isArray(window.LIVE_NT_MESSAGES) ? window.LIVE_NT_MESSAGES : [];
+  }
+
+  // 2. Add a crisp Canvas Slamo Favicon so GitHub Pages never logs a 404 for favicon.ico
+  if (!document.querySelector('link[rel*="icon"]')) {
+    const fc = document.createElement("canvas");
+    fc.width = 32; fc.height = 32;
+    const fx = fc.getContext("2d");
+    fx.fillStyle = "#d8d8d8";
+    fx.beginPath(); fx.roundRect(2, 2, 28, 28, 7); fx.fill();
+    fx.fillStyle = "#111";
+    fx.fillRect(8, 10, 3, 9); fx.fillRect(5, 13, 9, 3);
+    fx.fillRect(21, 11, 3, 9); fx.fillRect(18, 14, 9, 3);
+    fx.fillRect(13, 21, 2, 3); fx.fillRect(17, 21, 2, 3); fx.fillRect(14, 23, 4, 2);
+    const link = document.createElement("link");
+    link.rel = "icon";
+    link.href = fc.toDataURL("image/png");
+    document.head.appendChild(link);
+  }
+
+  // 3. Bulletproof Delegated Click Handler on Shared Room Chat Messages
+  // Works 100% reliably on every message without depending on wrapper scripts!
+  const STICKERS = [
+    { id: "heart", title: "Heart" },
+    { id: "star", title: "Star" },
+    { id: "slamo", title: "Slamo" },
+    { id: "up", title: "Like" }
+  ];
+
+  function renderStickerIcon(c, type, sz = 16) {
+    if (!c) return;
+    c.width = sz; c.height = sz;
+    const x = c.getContext("2d");
+    x.clearRect(0, 0, sz, sz);
+    x.save();
+    x.scale(sz / 16, sz / 16);
+
+    if (type === "slamo") {
+      x.fillStyle = "#d8d8d8";
+      x.beginPath(); x.roundRect(1, 1, 14, 14, 3.5); x.fill();
+      x.strokeStyle = "#888"; x.lineWidth = 0.8; x.stroke();
+      x.fillStyle = "#111";
+      x.fillRect(4, 5, 1.5, 4.5); x.fillRect(2.5, 6.5, 4.5, 1.5);
+      x.fillRect(10.5, 5.5, 1.5, 4.5); x.fillRect(9, 7, 4.5, 1.5);
+      x.fillRect(6.5, 10.2, 1.1, 1.6); x.fillRect(8.4, 10.2, 1.1, 1.6); x.fillRect(7.2, 11.4, 1.6, 1.1);
+    } else if (type === "heart") {
+      x.fillStyle = "#ef4444";
+      x.beginPath();
+      x.moveTo(8, 14);
+      x.bezierCurveTo(2, 9.5, 1.5, 4.5, 5, 3.2);
+      x.bezierCurveTo(6.8, 2.5, 8, 4.2, 8, 5.2);
+      x.bezierCurveTo(8, 4.2, 9.2, 2.5, 11, 3.2);
+      x.bezierCurveTo(14.5, 4.5, 14, 9.5, 8, 14);
+      x.fill();
+    } else if (type === "star") {
+      x.fillStyle = "#f59e0b";
+      x.beginPath();
+      for (let i = 0; i < 5; i++) {
+        const a1 = ((i * 72 - 90) * Math.PI) / 180;
+        const a2 = ((i * 72 - 54) * Math.PI) / 180;
+        if (i === 0) x.moveTo(8 + Math.cos(a1) * 6.5, 8 + Math.sin(a1) * 6.5);
+        else x.lineTo(8 + Math.cos(a1) * 6.5, 8 + Math.sin(a1) * 6.5);
+        x.lineTo(8 + Math.cos(a2) * 2.8, 8 + Math.sin(a2) * 2.8);
+      }
+      x.closePath(); x.fill();
+    } else {
+      x.fillStyle = "#3b82f6";
+      x.beginPath(); x.roundRect(4, 7, 8, 6.5, 1.5); x.fill();
+      x.beginPath(); x.roundRect(6.5, 2.5, 2.6, 5, 1.2); x.fill();
+    }
+    x.restore();
+  }
+
+  let menuEl = $("chat-msg-context-menu");
+  if (!menuEl) {
+    menuEl = document.createElement("div");
+    menuEl.id = "chat-msg-context-menu";
+    menuEl.className = "hidden";
+    document.body.appendChild(menuEl);
+  }
+
+  // Ensure menu styles exist even if an earlier block stopped
+  menuEl.style.cssText = "position:fixed;z-index:99999;background:#fff;border:2px solid #111;border-radius:12px;box-shadow:4px 4px 0 #111;padding:6px;min-width:175px;flex-direction:column;gap:4px;";
+
+  function hideMenu() {
+    menuEl.classList.add("hidden");
+    menuEl.style.display = "none";
+  }
+
+  document.addEventListener("click", (e) => {
+    // 1. Close menu if clicking outside
+    if (!menuEl.contains(e.target) && !e.target.closest("#room-chat-messages .chat-msg-line")) {
+      hideMenu();
+      return;
+    }
+
+    // 2. Check if user clicked a chat message inside #room-chat-messages
+    const li = e.target.closest("#room-chat-messages .chat-msg-line");
+    if (!li) return;
+    if (e.target.closest(".chat-rx-pill") || e.target.closest("img")) return;
+
+    const allLis = Array.from($("room-chat-messages").querySelectorAll(".chat-msg-line"));
+    const idx = allLis.indexOf(li);
+    const recent = (typeof chatMessages !== "undefined" ? chatMessages : []).slice(-100);
+    const msgObj = recent[idx];
+    if (!msgObj) return;
+
+    e.stopPropagation();
+    menuEl.innerHTML = "";
+
+    // Top row: 4 Canvas Sticker Reaction Buttons
+    const rxStrip = document.createElement("div");
+    rxStrip.style.cssText = "display:flex;align-items:center;justify-content:space-around;gap:4px;padding:4px 2px 6px 2px;border-bottom:1px solid #e5e7eb;";
+
+    STICKERS.forEach(({ id, title }) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.title = `React with ${title}`;
+      btn.style.cssText = "border:1.5px solid #e5e7eb;background:#f9fafb;border-radius:8px;padding:5px 7px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;";
+      btn.innerHTML = `<canvas width="16" height="16"></canvas>`;
+      renderStickerIcon(btn.querySelector("canvas"), id, 16);
+
+      btn.onclick = () => {
+        hideMenu();
+        if (!msgObj.fbKey || !myUid || typeof firebase === "undefined" || !firebase.apps?.length) return;
+        const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+        const rRef = firebase.database().ref(`rooms/${activeRoom}/chat/${msgObj.fbKey}/reactions/${id}/${myUid}`);
+        const already = Boolean(msgObj.reactions?.[id]?.[myUid]);
+        already ? rRef.remove() : rRef.set(true);
+      };
+      rxStrip.appendChild(btn);
+    });
+    menuEl.appendChild(rxStrip);
+
+    // Owner-Only Options: Pin, Warn, Delete
+    if (typeof verifiedByGoogle !== "undefined" && verifiedByGoogle) {
+      const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+
+      const makeItem = (label, color, onClick) => {
+        const b = document.createElement("button");
+        b.type = "button";
+        b.textContent = label;
+        b.style.cssText = `width:100%;text-align:left;background:transparent;border:none;border-radius:7px;padding:6px 9px;font-size:.8rem;font-weight:800;color:${color};cursor:pointer;`;
+        b.onmouseenter = () => { b.style.background = "#f3f4f6"; };
+        b.onmouseleave = () => { b.style.background = "transparent"; };
+        b.onclick = () => { hideMenu(); onClick(); };
+        return b;
+      };
+
+      menuEl.appendChild(makeItem("Pin Message", "#111", () => {
+        firebase.database().ref(`rooms/${activeRoom}/pinnedChat`).set({
+          name: msgObj.name || "Owner",
+          text: msgObj.text || (msgObj.imageUrl ? "[Image]" : "")
+        });
+      }));
+
+      if (msgObj.senderUid && msgObj.senderUid !== myUid) {
+        menuEl.appendChild(makeItem(`Warn ${msgObj.name || "User"}`, "#b45309", () => {
+          const reason = prompt(`Send warning to ${msgObj.name}:`, "Please follow the Community Guidelines.");
+          if (reason && reason.trim()) {
+            firebase.database().ref(`rooms/${activeRoom}/warnings/${msgObj.senderUid}`).set({
+              reason: reason.trim(),
+              ts: Date.now()
+            });
+          }
+        }));
+      }
+
+      if (msgObj.fbKey) {
+        menuEl.appendChild(makeItem("Delete Message", "#c53030", () => {
+          firebase.database().ref(`rooms/${activeRoom}/chat/${msgObj.fbKey}`).remove();
+        }));
+      }
+    }
+
+    menuEl.classList.remove("hidden");
+    menuEl.style.display = "flex";
+
+    const menuW = 185;
+    const menuH = menuEl.offsetHeight || 135;
+    const left = Math.max(8, Math.min(window.innerWidth - menuW - 8, e.clientX - menuW / 2));
+    const top = e.clientY - menuH - 10 > 8 ? e.clientY - menuH - 10 : Math.min(window.innerHeight - menuH - 8, e.clientY + 12);
+    menuEl.style.left = `${left}px`;
+    menuEl.style.top = `${top}px`;
+  }, true);
+
+  // Also ensure the MSN Group DM "+ Invite" button is safely added to #dm-drawer-toggle without NotFoundError
+  const dmHdr = $("dm-drawer-toggle");
+  if (dmHdr && !$("dm-invite-more-btn")) {
+    const invBtn = document.createElement("button");
+    invBtn.type = "button";
+    invBtn.id = "dm-invite-more-btn";
+    invBtn.className = "dm-hdr-close-btn";
+    invBtn.style.cssText = "background:#23a55a;border-color:#23a55a;margin-left:auto;margin-right:6px;";
+    invBtn.textContent = "+ Invite";
+    dmHdr.appendChild(invBtn);
+
+    invBtn.onclick = (e) => {
+      e.stopPropagation();
+      if (!activeDmPairId || !myOwnProfile) return;
+      const listEl = $("dm-invite-user-list");
+      if (!listEl) return;
+      listEl.innerHTML = "";
+
+      const candidates = Array.from(roomProfiles.entries()).filter(([uid, p]) => uid !== myUid && p?.username && p.allowDmReq !== "off");
+      if (!candidates.length) {
+        listEl.innerHTML = `<div class="bio-panel-empty" style="text-align:center;padding:12px">No other users available to invite.</div>`;
+      } else {
+        candidates.forEach(([targetUid, prof]) => {
+          const row = document.createElement("div");
+          row.className = "ban-mgr-row";
+          row.innerHTML = `<strong>${esc(prof.username)}</strong><button type="button" class="btn btn-primary mini-reset-btn">Invite</button>`;
+          row.querySelector("button").onclick = () => {
+            const activeRoom = ($("mp-room-input")?.value || roomName || "global-lobby").trim() || "global-lobby";
+            firebase.database().ref(`rooms/${activeRoom}/dmRequests/${targetUid}/${myUid}`).set({
+              fromUid: myUid,
+              fromName: `${myOwnProfile.username} (Group DM)`,
+              pairId: activeDmPairId,
+              isGroupInvite: true,
+              status: "pending",
+              ts: Date.now()
+            });
+            row.querySelector("button").textContent = "Invited!";
+            row.querySelector("button").disabled = true;
+          };
+          listEl.appendChild(row);
+        });
+      }
+      $("dm-invite-modal")?.classList.remove("hidden");
+    };
+  }
+})();
+</script>
