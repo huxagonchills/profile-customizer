@@ -15227,3 +15227,178 @@ body.has-global-ticker #pbg-animated-banner-img {
   applyBadgesEverywhere();
 })();
 </script>
+<!-- === PASTE AT THE VERY BOTTOM OF index.html (WORKING TOP 25% ANIMATED GIFS + GLOBAL noimg.png FALLBACK AVATAR) === -->
+<style>
+#pbg-animated-banner-img {
+  position: fixed !important;
+  top: 0 !important;
+  left: 270px !important;
+  width: calc(100vw - 270px) !important;
+  height: 25vh !important;
+  object-fit: cover !important;
+  pointer-events: none !important;
+  z-index: 0 !important;
+  display: block;
+}
+#pbg-animated-banner-img.hidden {
+  display: none !important;
+}
+body.sidebar-hidden #pbg-animated-banner-img {
+  left: 0 !important;
+  width: 100vw !important;
+}
+body.has-global-ticker #pbg-animated-banner-img {
+  top: 30px !important;
+}
+</style>
+
+<script>
+(() => {
+  // =========================================================================
+  // 1. Global "noimg.png" Fallback Avatar Renderer (Auto-Scaled to Any Size)
+  // =========================================================================
+  const noImgAsset = new Image();
+  noImgAsset.src = "noimg.png";
+
+  function drawScaledNoImg(canvas, sizeOverride) {
+    if (!canvas) return;
+    const w = sizeOverride || canvas.width || 56;
+    const h = sizeOverride || canvas.height || 56;
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    ctx.clearRect(0, 0, w, h);
+
+    if (noImgAsset.complete && noImgAsset.naturalWidth > 0) {
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(noImgAsset, 0, 0, w, h);
+    } else {
+      // Soft placeholder until noimg.png finishes loading, then auto-redraw
+      ctx.fillStyle = "#e5e7eb";
+      ctx.fillRect(0, 0, w, h);
+      noImgAsset.addEventListener("load", () => {
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(noImgAsset, 0, 0, w, h);
+      }, { once: true });
+    }
+  }
+
+  // Override drawDefaultAnimal globally so Banner, Sidebar, Friends Card & Modals all use noimg.png
+  window.drawDefaultAnimal = function (canvas, _animal, size) {
+    drawScaledNoImg(canvas, size);
+  };
+
+  // Repaint any existing fallback avatar canvases immediately once noimg.png loads
+  noImgAsset.addEventListener("load", () => {
+    if (typeof syncAvatars === "function") syncAvatars();
+    if (typeof renderSidebar === "function") renderSidebar();
+    document.querySelectorAll("canvas.friend-tile-avatar").forEach((cv) => drawScaledNoImg(cv, 56));
+  });
+
+  // =========================================================================
+  // 2. Fix Animated .gif / .webp / .apng Page Backgrounds in Top 25% Mode
+  // =========================================================================
+  let animBanner = $("pbg-animated-banner-img");
+  if (!animBanner && $("main-stage")) {
+    animBanner = document.createElement("img");
+    animBanner.id = "pbg-animated-banner-img";
+    animBanner.className = "hidden";
+    $("main-stage").insertBefore(animBanner, $("main-stage").firstChild);
+  }
+
+  // Find the Page Background file input inside the Page Background settings category
+  const pbgCat = Array.from(document.querySelectorAll("#settings-section details.settings-category")).find((d) =>
+    d.querySelector("summary")?.textContent.trim().startsWith("Page Background")
+  );
+  const rawPbgInput = $("in-pbg-img") || pbgCat?.querySelector("input[type='file']");
+
+  if (rawPbgInput) {
+    // Clone input to clear any old static-canvas-only listeners that stripped GIF animation
+    const cleanPbgInput = rawPbgInput.cloneNode(true);
+    cleanPbgInput.setAttribute("accept", "image/gif,image/webp,image/apng,image/png,image/jpeg,image/avif,image/*");
+    rawPbgInput.parentNode.replaceChild(cleanPbgInput, rawPbgInput);
+
+    cleanPbgInput.onchange = (e) => {
+      const file = e.target.files?.[0];
+      if (!file || !playerProfile || viewingUid) return;
+
+      const isAnimFile =
+        ["image/gif", "image/webp", "image/apng", "image/avif"].includes(file.type) ||
+        /\.(gif|webp|apng|avif)$/i.test(file.name);
+
+      const modeSel = $("in-pbg-mode") || pbgCat?.querySelector("select");
+      let curMode = modeSel?.value || playerProfile.pbg?.mode || "fullscreen";
+
+      const reader = new FileReader();
+      reader.onload = () => {
+        playerProfile.pbg = playerProfile.pbg || {};
+
+        if (isAnimFile) {
+          // Force Top 25% mode for animated GIFs so animation plays cleanly
+          if (curMode !== "top25" && curMode !== "fandom" && curMode !== "banner") {
+            curMode = "top25";
+            if (modeSel) modeSel.value = "top25";
+          }
+          playerProfile.pbg.mode = curMode;
+          playerProfile.pbg.img = reader.result;
+          playerProfile.pbg.isAnimatedBanner = true;
+          if (typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
+          return;
+        }
+
+        // Standard static image handling
+        playerProfile.pbg.isAnimatedBanner = false;
+        if (typeof compressDataUrl === "function") {
+          compressDataUrl(reader.result, 1280, 0.85, (compressed) => {
+            playerProfile.pbg.img = compressed;
+            if (typeof updateVisuals === "function") updateVisuals();
+            if (typeof saveAll === "function") saveAll(true);
+          });
+        } else {
+          playerProfile.pbg.img = reader.result;
+          if (typeof updateVisuals === "function") updateVisuals();
+          if (typeof saveAll === "function") saveAll(true);
+        }
+      };
+      reader.readAsDataURL(file);
+    };
+  }
+
+  // Ensure updateVisuals always displays #pbg-animated-banner-img for Top 25% animated files & repaints noimg.png
+  const prevUpd = window.updateVisuals;
+  window.updateVisuals = function () {
+    if (typeof prevUpd === "function") prevUpd();
+
+    const pg = playerProfile?.pbg;
+    const mode = pg?.mode || "fullscreen";
+    const isTop25 = mode === "top25" || mode === "fandom" || mode === "banner";
+    const isAnimUrl = Boolean(
+      pg?.img && (pg.isAnimatedBanner || /^data:image\/(gif|webp|apng|avif)/i.test(pg.img) || /\.(gif|webp|apng|avif)(\?.*)?$/i.test(pg.img))
+    );
+
+    if (animBanner) {
+      if (isTop25 && isAnimUrl && !$("profile-view")?.classList.contains("hidden")) {
+        if (animBanner.src !== pg.img) animBanner.src = pg.img;
+        animBanner.classList.remove("hidden");
+        if ($("fandom-bg-layer")) $("fandom-bg-layer").style.backgroundImage = "none";
+        if ($("main-stage")) $("main-stage").style.backgroundImage = "none";
+      } else {
+        animBanner.classList.add("hidden");
+      }
+    }
+
+    // Repaint fallback avatars in Friends Card with noimg.png
+    const list = Array.isArray(playerProfile?.friends) ? playerProfile.friends : [];
+    Array.from($("friends-scroll-track")?.querySelectorAll(".friend-tile-btn") || []).forEach((btn, idx) => {
+      const fUid = list[idx];
+      const fp = fUid === myUid ? myOwnProfile : roomProfiles?.get(fUid);
+      if (!fp || fp.avatarDataUrl) return;
+      const cv = btn.querySelector("canvas.friend-tile-avatar");
+      if (cv) drawScaledNoImg(cv, 56);
+    });
+  };
+
+  if (playerProfile) window.updateVisuals();
+})();
+</script>
